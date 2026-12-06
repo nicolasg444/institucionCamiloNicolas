@@ -1,0 +1,12 @@
+# Datos reales de estudiantes y copia original (contienen información personal y claves antiguas)
+_privado/
+_respaldo_original_*/
+# Contraseñas: nunca en el repositorio público
+docs/CREDENCIALES.md
+# Scripts de migración de un solo uso (contienen las claves antiguas que se retiraron)
+scripts/migracion_*/
+__pycache__/
+.claude/
+.vercel/
+.wrangler/
+node_modules/

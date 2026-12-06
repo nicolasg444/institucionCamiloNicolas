@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caracterización Estudiantil Institucional</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #2563eb;
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #cbd5e1;
+            --success: #059669;
+            --danger: #dc2626;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); line-height: 1.5; padding: 15px; }
+        .container { max-width: 900px; margin: 0 auto; }
+
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 22px 28px;
+            border-radius: 12px 12px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        header h1 { font-size: 1.35rem; font-weight: 700; }
+        header p { font-size: 0.88rem; opacity: 0.85; }
+
+        .mode-switch { display: flex; gap: 8px; background: rgba(255,255,255,0.15); padding: 4px; border-radius: 8px; }
+        .mode-btn {
+            background: transparent; border: none; color: white; padding: 8px 14px;
+            border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem; transition: 0.2s;
+        }
+        .mode-btn.active { background: white; color: var(--primary); }
+
+        .progress-container { background: var(--surface); padding: 15px 28px; border-bottom: 1px solid var(--border); }
+        .steps-indicator { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+        .steps-indicator span.active { color: var(--primary-light); }
+        .progress-bar { height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--primary-light); width: 16.6%; transition: width 0.3s ease; }
+
+        .card { background: var(--surface); padding: 28px; border-radius: 0 0 12px 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .step-section { display: none; animation: fadeIn 0.3s ease; }
+        .step-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { color: var(--primary); font-size: 1.15rem; margin-bottom: 6px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+        .section-desc { color: var(--muted); font-size: 0.88rem; margin-bottom: 20px; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group.full { grid-column: 1 / -1; }
+
+        label { font-size: 0.86rem; font-weight: 600; color: #334155; }
+        .req { color: var(--danger); }
+
+        input[type="text"], input[type="number"], select, textarea {
+            padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 0.95rem; color: var(--text); background: #f8fafc;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-light); background: white; }
+
+        .checkbox-group {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+        }
+        .checkbox-item { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer; }
+
+        .legal-box {
+            background: #eff6ff; border-left: 4px solid var(--primary-light); padding: 15px;
+            border-radius: 6px; font-size: 0.85rem; color: #1e3a8a; margin-bottom: 15px;
+        }
+
+        .actions { display: flex; justify-content: space-between; margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border); }
+        .btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; border: none; transition: 0.2s; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-secondary { background: #e2e8f0; color: #334155; }
+        .btn-primary { background: var(--primary-light); color: white; }
+        .btn-success { background: var(--success); color: white; }
+
+        #admin-view { display: none; }
+        .stats-bar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+        .stat-card { background: #f8fafc; border: 1px solid var(--border); padding: 14px 18px; border-radius: 8px; flex: 1; min-width: 140px; }
+        .stat-card span { display: block; font-size: 0.78rem; color: var(--muted); }
+        .stat-card strong { font-size: 1.4rem; color: var(--primary); }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 15px; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: #f1f5f9; color: var(--primary); font-weight: 700; }
+        .table-wrapper { overflow-x: auto; }
+        
+        .success-screen { text-align: center; padding: 40px 20px; display: none; }
+        .success-screen h2 { border: none; color: var(--success); font-size: 1.5rem; }
+    </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>Caracterización Estudiantil</h1>
+            <p>Instrumento Institucional de Diagnóstico y Seguimiento Pedagógico</p>
+        </div>
+        <div class="mode-switch">
+            <button class="mode-btn active" id="btn-form-view" onclick="switchView('form')">Formulario</button>
+            <button class="mode-btn" id="btn-admin-view" style="display:none" onclick="accesoInstitucional()">Consolidado institucional</button>
+        </div>
+    </header>
+
+    <!-- VISTA FORMULARIO -->
+    <div id="form-view">
+        <div class="progress-container" id="progress-box">
+            <div class="steps-indicator">
+                <span id="ind-1" class="active">1. Identificación</span>
+                <span id="ind-2">2. Salud</span>
+                <span id="ind-3">3. Académico</span>
+                <span id="ind-4">4. Socioemocional</span>
+                <span id="ind-5">5. Conectividad</span>
+                <span id="ind-6">6. Aval Legal</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        </div>
+
+        <form id="char-form" class="card" onsubmit="handleSubmit(event)">
+            <!-- PASO 1 -->
+            <div class="step-section active" id="step-1">
+                <h2>1. Identificación y Contexto Sociodemográfico</h2>
+                <p class="section-desc">Información básica del estudiante y su red de acompañamiento familiar.</p>
+                <div class="grid">
+                    <div class="form-group">
+                        <label>Nombres y Apellidos del Estudiante <span class="req">*</span></label>
+                        <input type="text" name="nombre" required placeholder="Ej. Sofía Martínez Gómez">
+                    </div>
+                    <div class="form-group">
+                        <label>Documento de Identidad <span class="req">*</span></label>
+                        <input type="text" name="documento" required placeholder="TI / RC / NUIP">
+                    </div>
+                    <div class="form-group">
+                        <label>Curso / Grado <span class="req">*</span></label>
+                        <select name="curso" required>
+                            <option value="">Seleccione...</option>
+                            <option value="Preescolar">Preescolar</option>
+                            <option value="1°">Primero (1°)</option>
+                            <option value="2°">Segundo (2°)</option>
+                            <option value="3°">Tercero (3°)</option>
+                            <option value="4°">Cuarto (4°)</option>
+                            <option value="5°">Quinto (5°)</option>
+                            <option value="6°">Sexto (6°)</option>
+                            <option value="7°">Séptimo (7°)</option>
+                            <option value="8°">Octavo (8°)</option>
+                            <option value="9°">Noveno (9°)</option>
+                            <option value="10°">Décimo (10°)</option>
+                            <option value="11°">Undécimo (11°)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Edad (años) <span class="req">*</span></label>
+                        <input type="number" name="edad" min="4" max="22" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Barrio / Vereda de Residencia <span class="req">*</span></label>
+                        <input type="text" name="barrio" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Tiempo de desplazamiento al colegio <span class="req">*</span></label>
+                        <select name="desplazamiento" required>
+                            <option value="Menos de 15 min">Menos de 15 minutos</option>
+                            <option value="15 a 30 min">15 a 30 minutos</option>
+                            <option value="30 a 60 min">30 a 60 minutos</option>
+                            <option value="Más de 1 hora">Más de 1 hora</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>¿Con quién vive principalmente? <span class="req">*</span></label>
+                        <select name="convivencia" required>
+                            <option value="Padre y madre">Ambos padres</option>
+                            <option value="Solo madre">Solo madre</option>
+                            <option value="Solo padre">Solo padre</option>
+                            <option value="Abuelos u otros familiares">Abuelos u otros familiares</option>
+                            <option value="Otro">Otro acudiente</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>¿Quién acompaña las tareas en casa? <span class="req">*</span></label>
+                        <select name="acompanamiento" required>
+                            <option value="Madre / Padre">Madre o Padre</option>
+                            <option value="Hermanos / Familiares">Hermanos u otros familiares</option>
+                            <option value="Estudia solo">Estudia de forma autónoma</option>
+                            <option value="Nadie / Sin apoyo">No cuenta con acompañamiento</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 2 -->
+            <div class="step-section" id="step-2">
+                <h2>2. Salud, Bienestar y Alertas de Apoyo</h2>
+                <p class="section-desc">Datos reservados para activar rutas de bienestar o ajustes razonables (PIAR).</p>
+                <div class="grid">
+                    <div class="form-group">
+                        <label>EPS o Régimen de Salud <span class="req">*</span></label>
+                        <input type="text" name="eps" required placeholder="Ej. Compensar / Capital Salud / Ninguna">
+                    </div>
+                    <div class="form-group">
+                        <label>¿Cuenta con diagnóstico médico o pedagógico? <span class="req">*</span></label>
+                        <select name="diagnostico" required>
+                            <option value="Ninguno">Ninguno reportado</option>
+                            <option value="Visual / Auditivo">Discapacidad visual o auditiva</option>
+                            <option value="Física / Motora">Discapacidad física o motora</option>
+                            <option value="Cognitivo / Aprendizaje">Trastorno del aprendizaje / TDAH / TEA</option>
+                            <option value="Condición médica crónica">Condición médica crónica (asma, epilepsia, etc.)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Apoyos técnicos que utiliza</label>
+                        <select name="apoyo_tecnico">
+                            <option value="Ninguno">Ninguno</option>
+                            <option value="Gafas formuladas">Gafas formuladas</option>
+                            <option value="Audífonos">Audífonos</option>
+                            <option value="Apoyo movilidad">Silla de ruedas / Caminador / Bastón</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>¿Desayuna antes de iniciar la jornada escolar? <span class="req">*</span></label>
+                        <select name="desayuno" required>
+                            <option value="Siempre">Siempre</option>
+                            <option value="Algunas veces">Algunas veces</option>
+                            <option value="Rara vez o nunca">Rara vez o nunca</option>
+                        </select>
+                    </div>
+                    <div class="form-group full">
+                        <label>Alergias, medicamentos permanentes u observaciones de salud</label>
+                        <textarea name="obs_salud" rows="2" placeholder="Especifique si requiere cuidados especiales en el colegio..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 3 -->
+            <div class="step-section" id="step-3">
+                <h2>3. Trayectoria Académica y Hábitos de Estudio</h2>
+                <p class="section-desc">Información para orientar la planeación didáctica del docente.</p>
+                <div class="grid">
+                    <div class="form-group">
+                        <label>¿Ha repetido algún grado escolar? <span class="req">*</span></label>
+                        <select name="repitencia" required>
+                            <option value="No">No</option>
+                            <option value="Sí, una vez">Sí, una vez</option>
+                            <option value="Sí, dos o más veces">Sí, dos o más veces</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Tiempo diario dedicado a estudiar/leer en casa <span class="req">*</span></label>
+                        <select name="tiempo_estudio" required>
+                            <option value="Menos de 30 min">Menos de 30 minutos</option>
+                            <option value="30 min a 1 hora">30 minutos a 1 hora</option>
+                            <option value="1 a 2 horas">1 a 2 horas</option>
+                            <option value="Más de 2 horas">Más de 2 horas</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Área con mayor facilidad o gusto <span class="req">*</span></label>
+                        <select name="area_fuerte" required>
+                            <option value="Matemáticas y Lógica">Matemáticas y Lógica</option>
+                            <option value="Lenguaje y Lectura">Lenguaje y Lectura</option>
+                            <option value="Ciencias Naturales">Ciencias Naturales</option>
+                            <option value="Ciencias Sociales">Ciencias Sociales</option>
+                            <option value="Artes y Educación Física">Artes y Educación Física</option>
+                            <option value="Tecnología e Idiomas">Tecnología e Idiomas</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Área que le representa mayor dificultad <span class="req">*</span></label>
+                        <select name="area_debil" required>
+                            <option value="Ninguna en especial">Ninguna en especial</option>
+                            <option value="Matemáticas">Matemáticas</option>
+                            <option value="Comprensión Lectora / Escritura">Comprensión Lectora / Escritura</option>
+                            <option value="Inglés">Inglés</option>
+                            <option value="Ciencias">Ciencias Naturales / Física / Química</option>
+                            <option value="Sociales">Ciencias Sociales</option>
+                        </select>
+                    </div>
+                    <div class="form-group full">
+                        <label>¿Cómo aprende mejor el estudiante? (Marque máximo 2)</label>
+                        <div class="checkbox-group">
+                            <label class="checkbox-item"><input type="checkbox" name="estilo" value="Visual"> Viendo videos, esquemas o gráficos</label>
+                            <label class="checkbox-item"><input type="checkbox" name="estilo" value="Práctico"> Haciendo experimentos o ejercicios</label>
+                            <label class="checkbox-item"><input type="checkbox" name="estilo" value="Auditivo"> Escuchando explicaciones</label>
+                            <label class="checkbox-item"><input type="checkbox" name="estilo" value="Colaborativo"> Trabajando en equipo</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 4 -->
+            <div class="step-section" id="step-4">
+                <h2>4. Dimensión Socioemocional y Convivencia</h2>
+                <p class="section-desc">Intereses, habilidades sociales y percepción del entorno escolar.</p>
+                <div class="grid">
+                    <div class="form-group">
+                        <label>Interés principal en tiempo libre <span class="req">*</span></label>
+                        <select name="interes" required>
+                            <option value="Deportes / Actividad física">Deportes / Actividad física</option>
+                            <option value="Música / Arte / Dibujo">Música / Arte / Dibujo</option>
+                            <option value="Videojuegos / Redes sociales">Videojuegos / Redes sociales</option>
+                            <option value="Lectura / Escritura">Lectura / Escritura</option>
+                            <option value="Compartir en familia">Compartir en familia</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Relación con sus compañeros <span class="req">*</span></label>
+                        <select name="socializacion" required>
+                            <option value="Muy buena, hace amigos fácil">Muy buena, hace amigos con facilidad</option>
+                            <option value="Normal, grupo pequeño">Normal, tiene un grupo pequeño cercano</option>
+                            <option value="Tímido / Le cuesta integrarse">Tímido o le cuesta integrarse</option>
+                            <option value="Conflictiva / Dificultades">Presenta conflictos frecuentes</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>¿Cómo maneja la frustración o el estrés académico? <span class="req">*</span></label>
+                        <select name="manejo_emocional" required>
+                            <option value="Busca ayuda y persiste">Busca ayuda y persiste</option>
+                            <option value="Se desanima pero continúa">Se desanima pero continúa</option>
+                            <option value="Se bloquea o abandona la tarea">Se bloquea o abandona la tarea</option>
+                            <option value="Reacciona con enojo o llanto">Reacciona con enojo o llanto</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>¿Ha vivido situaciones de acoso escolar (bullying)? <span class="req">*</span></label>
+                        <select name="bullying" required>
+                            <option value="No">No</option>
+                            <option value="En años anteriores">Sí, en años anteriores</option>
+                            <option value="Actualmente">Sí, actualmente (Requiere atención)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 5 -->
+            <div class="step-section" id="step-5">
+                <h2>5. Conectividad y Acceso Tecnológico</h2>
+                <p class="section-desc">Información clave para asignar actividades digitales sin generar brechas.</p>
+                <div class="grid">
+                    <div class="form-group">
+                        <label>Acceso a Internet en el hogar <span class="req">*</span></label>
+                        <select name="internet" required>
+                            <option value="Wi-Fi fijo ilimitado">Wi-Fi fijo ilimitado</option>
+                            <option value="Datos móviles suficientes">Solo datos móviles suficientes</option>
+                            <option value="Datos limitados / Recargas">Datos móviles limitados (recargas)</option>
+                            <option value="Sin acceso en casa">Sin acceso a internet en casa</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Dispositivo principal para tareas <span class="req">*</span></label>
+                        <select name="dispositivo" required>
+                            <option value="Computador / Portátil propio">Computador o portátil propio</option>
+                            <option value="Computador compartido">Computador compartido en familia</option>
+                            <option value="Celular propio">Celular inteligente propio</option>
+                            <option value="Celular del acudiente">Celular prestado del acudiente</option>
+                            <option value="Ninguno">No cuenta con dispositivo</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 6 -->
+            <div class="step-section" id="step-6">
+                <h2>6. Autorización de Tratamiento de Datos</h2>
+                <p class="section-desc">Cumplimiento de la Ley Estatutaria 1581 de 2012 (Protección de Datos Personales).</p>
+                <div class="legal-box">
+                    <strong>Aviso de Privacidad Institucional:</strong> Los datos recolectados en este formulario serán tratados bajo estricta confidencialidad por la institución educativa únicamente con fines pedagógicos, de bienestar estudiantil, activación de rutas de atención y diseño de ajustes razonables.
+                </div>
+                <div class="grid">
+                    <div class="form-group">
+                        <label>Nombre completo de quien diligencia <span class="req">*</span></label>
+                        <input type="text" name="diligenciado_por" required placeholder="Nombre del acudiente o estudiante">
+                    </div>
+                    <div class="form-group">
+                        <label>Parentesco / Rol <span class="req">*</span></label>
+                        <select name="rol_diligencia" required>
+                            <option value="Madre / Padre">Madre o Padre</option>
+                            <option value="Acudiente legal">Acudiente legal</option>
+                            <option value="Estudiante (Bachillerato)">Estudiante (con aval del acudiente)</option>
+                        </select>
+                    </div>
+                    <div class="form-group full">
+                        <label class="checkbox-item" style="background: #f8fafc; padding: 12px; border: 1px solid var(--border); border-radius: 8px;">
+                            <input type="checkbox" required>
+                            <span>Autorizo de manera libre, previa y expresa el tratamiento de los datos suministrados para los fines pedagógicos descritos. <span class="req">*</span></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button type="button" class="btn btn-secondary" id="prev-btn" onclick="changeStep(-1)" style="visibility: hidden;">Anterior</button>
+                <button type="button" class="btn btn-primary" id="next-btn" onclick="changeStep(1)">Siguiente</button>
+                <button type="submit" class="btn btn-success" id="submit-btn" style="display: none;">Enviar Caracterización</button>
+            </div>
+        </form>
+
+        <!-- PANTALLA DE CONFIRMACIÓN -->
+        <div id="success-screen" class="card success-screen">
+            <h2>¡Registro Enviado Exitosamente!</h2>
+            <p style="margin: 15px 0; color: var(--muted);">Muchas gracias. La información ha quedado registrada en la base de datos institucional.</p>
+            <button class="btn btn-primary" onclick="location.reload()">Registrar otro estudiante</button>
+        </div>
+    </div>
+
+    <!-- VISTA CONSOLIDADO INSTITUCIONAL -->
+    <div id="admin-view" class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
+            <div>
+                <h2 style="border:none; margin:0;">Base de Datos en la Nube</h2>
+                <p class="section-desc" style="margin:0;">Respuestas enviadas por padres y acudientes en tiempo real.</p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-primary" onclick="cargarDatosNube()">Actualizar</button>
+                <button class="btn btn-success" onclick="exportCSV()">Descargar Excel (CSV)</button>
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-card"><span>Total Caracterizados</span><strong id="stat-total">0</strong></div>
+            <div class="stat-card"><span>Sin Wi-Fi Fijo</span><strong id="stat-net">0</strong></div>
+            <div class="stat-card"><span>Alertas Salud/PIAR</span><strong id="stat-health">0</strong></div>
+            <div class="stat-card"><span>Con Repitencia</span><strong id="stat-rep">0</strong></div>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Curso</th>
+                        <th>Estudiante</th>
+                        <th>Documento</th>
+                        <th>Diagnóstico/Apoyo</th>
+                        <th>Área Dificultad</th>
+                        <th>Internet</th>
+                        <th>Alerta Convivencia</th>
+                    </tr>
+                </thead>
+                <tbody id="records-table"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+  // ==============================================
+  // CONFIGURACIÓN DE SUPABASE (DESDE config.js)
+  // ==============================================
+  const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+  const useCloud = Boolean(supabaseClient);
+  // ==============================================
+
+  let currentStep = 1;
+  const totalSteps = 6;
+  let cloudRecords = [];
+
+    function changeStep(dir) {
+        const currentSection = document.getElementById(`step-${currentStep}`);
+        if (dir === 1) {
+            const inputs = currentSection.querySelectorAll('[required]');
+            for (let input of inputs) {
+                if (!input.checkValidity()) {
+                    input.reportValidity();
+                    return;
+                }
+            }
+        }
+
+        currentSection.classList.remove('active');
+        document.getElementById(`ind-${currentStep}`).classList.remove('active');
+        currentStep += dir;
+        document.getElementById(`step-${currentStep}`).classList.add('active');
+        document.getElementById(`ind-${currentStep}`).classList.add('active');
+
+        document.getElementById('progress-fill').style.width = `${(currentStep / totalSteps) * 100}%`;
+        document.getElementById('prev-btn').style.visibility = currentStep === 1 ? 'hidden' : 'visible';
+        document.getElementById('next-btn').style.display = currentStep === totalSteps ? 'none' : 'inline-block';
+        document.getElementById('submit-btn').style.display = currentStep === totalSteps ? 'inline-block' : 'none';
+    }
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+        const btn = document.getElementById('submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+
+        const formData = new FormData(e.target);
+        const entry = {};
+        const estilos = [];
+
+        formData.forEach((value, key) => {
+            if (key === 'estilo') estilos.push(value);
+            else if (key === 'edad') entry[key] = parseInt(value, 10);
+            else entry[key] = value;
+        });
+        entry.estilos_aprendizaje = estilos.join(' / ') || 'No especificado';
+        entry.colegio_id = window.getColegioId();
+        entry.anio = window.SUITE_CONFIG.ANIO_LECTIVO;
+
+        if (!supabaseClient) {
+            alert('Sin conexión con la base de datos institucional. Intente de nuevo en unos minutos.');
+            btn.disabled = false;
+            btn.textContent = 'Enviar Caracterización';
+            return;
+        }
+
+        const { error } = await supabaseClient
+            .from('caracterizacion_estudiantes')
+            .insert([entry]);
+
+        if (error) {
+            alert('Error al guardar: ' + error.message);
+            btn.disabled = false;
+            btn.textContent = 'Enviar Caracterización';
+            return;
+        }
+
+        document.getElementById('char-form').style.display = 'none';
+        document.getElementById('progress-box').style.display = 'none';
+        document.getElementById('success-screen').style.display = 'block';
+    }
+
+    // El consolidado solo lo ven Directivos y Orientación (sesión única)
+    function accesoInstitucional() {
+        const s = Suite.sesion();
+        if (!s || (s.rol !== 'directivo' && s.rol !== 'orientacion')) return;
+        switchView('admin');
+        cargarDatosNube();
+    }
+
+    // Familias: el formulario llega precargado con su estudiante
+    function precargarFamilia(est) {
+        const f = document.getElementById('char-form');
+        f.elements.nombre.value = est.nombre;
+        f.elements.documento.value = est.documento;
+        f.elements.nombre.readOnly = true;
+        f.elements.documento.readOnly = true;
+        const sel = f.elements.curso;
+        const opt = document.createElement('option');
+        opt.value = est.curso;
+        opt.textContent = 'Curso ' + est.curso;
+        sel.appendChild(opt);
+        sel.value = est.curso;
+        const s = Suite.sesion();
+        if (s && f.elements.diligenciado_por && !f.elements.diligenciado_por.value) f.elements.diligenciado_por.value = s.nombre;
+    }
+
+    function switchView(view) {
+        document.getElementById('btn-form-view').classList.toggle('active', view === 'form');
+        document.getElementById('btn-admin-view').classList.toggle('active', view === 'admin');
+        document.getElementById('form-view').style.display = view === 'form' ? 'block' : 'none';
+        document.getElementById('admin-view').style.display = view === 'admin' ? 'block' : 'none';
+    }
+
+    async function cargarDatosNube() {
+        const tbody = document.getElementById('records-table');
+        tbody.innerHTML = '<tr><td colspan="7">Cargando registros...</td></tr>';
+
+        const { data, error } = await supabaseClient
+            .from('caracterizacion_estudiantes')
+            .select('*')
+            .eq('colegio_id', window.getColegioId())
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            tbody.innerHTML = `<tr><td colspan="7" style="color:red;">Error: ${error.message}</td></tr>`;
+            return;
+        }
+
+        cloudRecords = data;
+        tbody.innerHTML = '';
+        let sinWifi = 0, conSalud = 0, conRep = 0;
+
+        data.forEach(r => {
+            if (r.internet !== 'Wi-Fi fijo ilimitado') sinWifi++;
+            if (r.diagnostico !== 'Ninguno') conSalud++;
+            if (r.repitencia !== 'No') conRep++;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${r.curso}</strong></td>
+                <td>${r.nombre}</td>
+                <td>${r.documento}</td>
+                <td>${r.diagnostico}</td>
+                <td>${r.area_debil}</td>
+                <td>${r.internet}</td>
+                <td>${r.bullying === 'Actualmente' ? '<span style="color:#dc2626;font-weight:bold;">Alerta</span>' : r.bullying}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('stat-total').textContent = data.length;
+        document.getElementById('stat-net').textContent = sinWifi;
+        document.getElementById('stat-health').textContent = conSalud;
+        document.getElementById('stat-rep').textContent = conRep;
+    }
+
+    function exportCSV() {
+        if (cloudRecords.length === 0) return alert('No hay registros para exportar.');
+        const headers = Object.keys(cloudRecords[0]);
+        const csvRows = [headers.join(';')];
+
+        cloudRecords.forEach(row => {
+            const values = headers.map(h => `"${(row[h] ?? '').toString().replace(/"/g, '""')}"`);
+            csvRows.push(values.join(';'));
+        });
+
+        const blob = new Blob(["\uFEFF" + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Caracterizacion_Colegio_${new Date().toISOString().slice(0,10)}.csv`;
+        a.click();
+    }
+</script>
+
+  <script>
+    Suite.integrar({
+      entrar: (rol, s) => {
+        if (rol === 'directivo' || rol === 'orientacion') {
+          document.getElementById('btn-admin-view').style.display = '';
+          accesoInstitucional();
+        }
+        if (rol === 'acudiente' && s.estudiante) precargarFamilia(s.estudiante);
+      }
+    });
+  </script>
+</body>
+</html>

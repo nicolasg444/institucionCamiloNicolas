@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Alerta Temprana Escolar | Riesgo y Deserción</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO INSTITUCIONAL -->
+  <header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-10 h-10 flex items-center justify-center text-base shadow">
+          SAT
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Sistema de Alerta Temprana (SAT Escolar)</h1>
+          <p class="text-xs text-blue-200">Cruza el directorio de estudiantes con notas, asistencia y observador</p>
+        </div>
+      </div>
+
+      <div id="headerControls" class="hidden flex items-center gap-3 flex-wrap">
+        <span id="colegioBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dirBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full">0 estudiantes en directorio</span>
+        <span id="dbStatus" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- TABLERO PRINCIPAL -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- TARJETAS KPI -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Estudiantes Monitoreados</p>
+        <p id="kpiTotal" class="text-2xl font-extrabold text-blue-950 mt-1">0</p>
+        <p class="text-xs text-slate-400 mt-1">Corte activo consolidado</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-red-600 border-y border-r border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-bold text-red-700 uppercase">Riesgo Crítico (≥ 70%)</p>
+        <p id="kpiCritico" class="text-2xl font-extrabold text-red-600 mt-1">0</p>
+        <p class="text-xs text-slate-500 mt-1">Activación inmediata de ruta</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-amber-500 border-y border-r border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-bold text-amber-700 uppercase">Riesgo Alto (50% – 69%)</p>
+        <p id="kpiAlto" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        <p class="text-xs text-slate-500 mt-1">Citación preventiva a familia</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-emerald-600 border-y border-r border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-bold text-emerald-700 uppercase">Casos Intervenidos</p>
+        <p id="kpiIntervenidos" class="text-2xl font-extrabold text-emerald-700 mt-1">0%</p>
+        <p class="text-xs text-slate-500 mt-1">Con seguimiento registrado</p>
+      </div>
+    </div>
+
+    <!-- GRÁFICO Y CARGA DE DATOS -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Gráfico de Distribución de Riesgo -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 flex flex-col justify-between">
+        <div>
+          <h3 class="text-base font-bold text-blue-900">Distribución del Índice de Riesgo Escolar</h3>
+          <p class="text-xs text-slate-500 mb-3">Ponderación: Asistencia (35%), Académico (35%), Convivencia (20%), Psicosocial (10%)</p>
+        </div>
+        <div class="h-56 flex items-center justify-center">
+          <canvas id="riskChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Evaluación Rápida / Sincronización Suite / Cargue Excel -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-7 space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-blue-900">Evaluar estudiante o consolidar datos de la plataforma</h3>
+            <p class="text-xs text-slate-500">Cruza automáticamente <strong>core_estudiantes</strong>, <strong>notas_calificaciones</strong> y <strong>obs_registros</strong></p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="sincronizarRiesgoDesdeSuite()" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition">
+              ⚡ Calcular Riesgo en Vivo desde Suite
+            </button>
+            <label class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-lg cursor-pointer transition">
+              Importar Excel (.xlsx)
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="importarExcel(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Autocompletado desde el directorio -->
+        <div class="bg-blue-50/70 border border-blue-200 rounded-lg p-2.5 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+          <label class="font-bold text-blue-950 shrink-0">Cargar desde el directorio:</label>
+          <select id="selDirectorioAlerta" onchange="autocompletarEstudianteAlerta(this.value)" class="flex-1 border border-blue-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-800">
+            <option value="">-- Seleccionar estudiante matriculado --</option>
+          </select>
+        </div>
+
+        <form id="formEvaluar" onsubmit="guardarEvaluacion(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Documento *</label>
+            <input type="text" id="evDoc" required placeholder="1025487963" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Nombre Completo *</label>
+            <input type="text" id="evNombre" required placeholder="Apellidos y Nombres" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Curso *</label>
+            <input type="text" id="evCurso" required placeholder="Ej. 703" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Fallas Acumuladas *</label>
+            <input type="number" id="evFallas" required min="0" value="4" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Clases del Periodo *</label>
+            <input type="number" id="evClases" required min="1" value="40" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Promedio (1.0 - 5.0) *</label>
+            <input type="number" id="evPromedio" required step="0.1" min="1" max="5" value="2.8" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Áreas Perdidas *</label>
+            <input type="number" id="evPerdidas" required min="0" max="15" value="3" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Reportes Convivencia *</label>
+            <input type="number" id="evConvivencia" required min="0" value="2" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div class="flex flex-col justify-end">
+            <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+              <input type="checkbox" id="evPsicosocial" />
+              <span class="font-semibold text-slate-700">Alerta Psicosocial / Familiar</span>
+            </label>
+          </div>
+          <div class="sm:col-span-3 flex justify-end pt-1">
+            <button type="submit" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-5 py-2.5 rounded-lg transition">
+              Calcular Riesgo y Registrar en Matriz
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MATRIZ PRIORIZADA DE ALERTAS -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-blue-900">Matriz Priorizada de Intervención Temprana</h3>
+          <p class="text-xs text-slate-500">Ordenada automáticamente de mayor a menor Índice de Riesgo Escolar (IRE)</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <select id="filterNivel" onchange="renderTabla()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+            <option value="TODOS">Todos los niveles</option>
+            <option value="CRÍTICO">Solo Crítico (≥ 70%)</option>
+            <option value="ALTO">Solo Alto (50% - 69%)</option>
+            <option value="MODERADO">Solo Moderado (30% - 49%)</option>
+            <option value="BAJO">Solo Bajo (&lt; 30%)</option>
+          </select>
+          <input type="text" id="filterSearch" onkeyup="renderTabla()" placeholder="Filtrar curso o nombre..."
+            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 uppercase">
+            <tr>
+              <th class="p-3 border-b">Nivel / IRE</th>
+              <th class="p-3 border-b">Estudiante y Curso</th>
+              <th class="p-3 border-b">Inasistencia</th>
+              <th class="p-3 border-b">Académico</th>
+              <th class="p-3 border-b">Convivencia / Social</th>
+              <th class="p-3 border-b">Estado Intervención</th>
+              <th class="p-3 border-b text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tablaRiesgoBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- MODAL DE INTERVENCIÓN PSICOSOCIAL / ORIENTACIÓN -->
+  <div id="modalIntervencion" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="text-base font-bold text-blue-900">Registrar Seguimiento / Activación de Ruta</h3>
+        <button onclick="cerrarModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <p id="modalEstInfo" class="text-xs font-semibold text-slate-600 bg-blue-50 p-2.5 rounded-lg"></p>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Estado de Gestión</label>
+          <select id="modEstado" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+            <option value="Citación a acudiente enviada">Citación a acudiente enviada</option>
+            <option value="En seguimiento por Orientación">En seguimiento por Orientación</option>
+            <option value="Remitido a Comisión de Evaluación / PIAR">Remitido a Comisión de Evaluación / PIAR</option>
+            <option value="Ruta externa activada (ICBF / Salud)">Ruta externa activada (ICBF / Salud)</option>
+            <option value="Caso estabilizado">Caso estabilizado</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Responsable del Seguimiento</label>
+          <input type="text" id="modResponsable" placeholder="Ej. Orientación Escolar / Coord. Convivencia" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Acuerdos y Observaciones de Intervención</label>
+          <textarea id="modAccion" rows="3" placeholder="Describa las acciones acordadas con la familia y el estudiante..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="cerrarModal()" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button onclick="guardarIntervencion()" class="bg-blue-800 hover:bg-blue-900 text-white px-4 py-2 rounded-lg text-xs font-bold">Guardar Seguimiento</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE DESDE config.js
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+
+    let COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+    let directorioEstudiantes = [];
+    let registros = [];
+    let chartInstance = null;
+    let editingId = null;
+
+    // =========================================================================
+    // MODELO ESTADÍSTICO DE CÁLCULO DE RIESGO ESCOLAR (0 a 100)
+    // =========================================================================
+    function calcularIndiceRiesgo({ fallas, clases, promedio, areasPerdidas, reportesConv, psicosocial }) {
+      const pctInasistencia = Math.min(100, (fallas / Math.max(1, clases)) * 100);
+      const scoreAsistencia = Math.min(35, (pctInasistencia / 25) * 35);
+
+      const deficitPromedio = Math.max(0, (3.6 - promedio) / 2.6);
+      const scorePerdidas = Math.min(20, areasPerdidas * 5);
+      const scoreAcademico = Math.min(35, (deficitPromedio * 15) + scorePerdidas);
+
+      const scoreConvivencia = Math.min(20, reportesConv * 5);
+      const scoreSocial = psicosocial ? 10 : 0;
+
+      const total = Math.round((scoreAsistencia + scoreAcademico + scoreConvivencia + scoreSocial) * 10) / 10;
+
+      let nivel = 'BAJO';
+      if (total >= 70) nivel = 'CRÍTICO';
+      else if (total >= 50) nivel = 'ALTO';
+      else if (total >= 30) nivel = 'MODERADO';
+
+      return { indice: total, nivel, pctInasistencia: Math.round(pctInasistencia * 10) / 10 };
+    }
+
+    function generarDemo() {
+      const base = [
+        { id: '1', documento: '1023456111', nombre_completo: 'Julián Andrés Castro Mendoza', curso: '902', fallas_acumuladas: 11, total_clases_periodo: 40, promedio_academico: 2.3, areas_perdidas: 4, reportes_convivencia: 3, factor_psicosocial_externo: true, estado_intervencion: 'Sin intervenir', accion_realizada: '', responsable_seguimiento: '' },
+        { id: '2', documento: '1023456222', nombre_completo: 'Valeria Sofía Ortiz Pérez', curso: '701', fallas_acumuladas: 8, total_clases_periodo: 40, promedio_academico: 2.7, areas_perdidas: 3, reportes_convivencia: 1, factor_psicosocial_externo: false, estado_intervencion: 'Citación a acudiente enviada', accion_realizada: 'Citada para el viernes 7:00 a.m.', responsable_seguimiento: 'Orientación' }
+      ];
+      return base.map(r => {
+        const calc = calcularIndiceRiesgo({
+          fallas: r.fallas_acumuladas, clases: r.total_clases_periodo,
+          promedio: r.promedio_academico, areasPerdidas: r.areas_perdidas,
+          reportesConv: r.reportes_convivencia, psicosocial: r.factor_psicosocial_externo
+        });
+        return { ...r, colegio_id: COLEGIO_ID, indice_riesgo: calc.indice, nivel_riesgo: calc.nivel };
+      });
+    }
+
+    // =========================================================================
+    // LOGIN Y CARGA
+    // =========================================================================
+    function login() {
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('headerControls').classList.remove('hidden');
+      document.getElementById('colegioBadge').textContent = window.SUITE_CONFIG.NOMBRE_INSTITUCION;
+
+      const dbBadge = document.getElementById('dbStatus');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+      cargarDatos();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    async function cargarDatos() {
+      if (useCloud) {
+        const [alRes, dirRes] = await Promise.all([
+          supabaseClient
+            .from('alerta_estudiantes_riesgo')
+            .select('*')
+            .eq('colegio_id', COLEGIO_ID)
+            .order('indice_riesgo', { ascending: false }),
+          supabaseClient
+            .from('core_estudiantes')
+            .select('*')
+            .eq('colegio_id', COLEGIO_ID)
+            .eq('estado', 'Activo')
+            .order('apellidos', { ascending: true })
+        ]);
+
+        registros = alRes.data || [];
+        directorioEstudiantes = (dirRes.data || []).map(e => ({
+          documento: String(e.documento || '').trim(),
+          nombre_completo: (e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`).trim().toUpperCase(),
+          curso: String(e.curso || '').trim(),
+          tiene_piar: Boolean(e.tiene_piar)
+        }));
+
+        document.getElementById('dirBadge').textContent = `${directorioEstudiantes.length} estudiantes en directorio`;
+
+        const selDir = document.getElementById('selDirectorioAlerta');
+        if (selDir) {
+          selDir.innerHTML = '<option value="">-- Seleccionar estudiante matriculado --</option>' +
+            directorioEstudiantes.map(d => `<option value="${d.documento}">[${d.curso}] ${d.nombre_completo} (Doc: ${d.documento})</option>`).join('');
+        }
+      } else {
+        registros = [];
+        Suite.aviso('Sin conexión con la base de datos: no se pudieron cargar las alertas.', 'error');
+      }
+      actualizarDashboard();
+    }
+
+    function autocompletarEstudianteAlerta(doc) {
+      if (!doc) return;
+      const est = directorioEstudiantes.find(d => d.documento === doc);
+      if (!est) return;
+      document.getElementById('evDoc').value = est.documento;
+      document.getElementById('evNombre').value = est.nombre_completo;
+      document.getElementById('evCurso').value = est.curso;
+    }
+
+    // Cruza core_estudiantes + notas_calificaciones + obs_registros para calcular el IRE automáticamente
+    async function sincronizarRiesgoDesdeSuite() {
+      if (!useCloud) {
+        alert('Sin conexión con la base de datos institucional.');
+        return;
+      }
+
+      const [dirRes, noRes, obsRes] = await Promise.all([
+        supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo'),
+        supabaseClient.from('notas_calificaciones').select('*').eq('colegio_id', COLEGIO_ID),
+        supabaseClient.from('obs_registros').select('*')
+      ]);
+
+      const listaDir = dirRes.data || [];
+      if (!listaDir.length) {
+        alert('No hay estudiantes activos en el directorio de estudiantes.');
+        return;
+      }
+
+      const notas = noRes.data || [];
+      const obsList = obsRes.data || [];
+      const previosMap = {};
+      registros.forEach(r => { previosMap[String(r.documento).trim()] = r; });
+
+      const lote = listaDir.map(e => {
+        const doc = String(e.documento || '').trim();
+        const nombre = (e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`).trim().toUpperCase();
+        const curso = String(e.curso || '').trim();
+
+        const notasEst = notas.filter(n => String(n.documento_estudiante).trim() === doc);
+        const fallas = notasEst.reduce((s, n) => s + Number(n.fallas || 0), 0);
+        const clases = 40;
+        const promedio = notasEst.length
+          ? Math.round((notasEst.reduce((s, n) => s + Number(n.nota_definitiva || 3.5), 0) / notasEst.length) * 10) / 10
+          : 3.5;
+        const areasPerdidas = notasEst.filter(n => Number(n.nota_definitiva || 0) < 3.0).length;
+
+        const reportesConv = obsList.filter(o =>
+          String(o.student_id || '').endsWith('-' + doc) &&
+          o.tipo !== 'Reconocimiento'
+        ).length;
+
+        const previo = previosMap[doc];
+        const psicosocial = previo ? Boolean(previo.factor_psicosocial_externo) : Boolean(e.tiene_piar);
+
+        const calc = calcularIndiceRiesgo({
+          fallas,
+          clases,
+          promedio,
+          areasPerdidas,
+          reportesConv,
+          psicosocial
+        });
+
+        return {
+          colegio_id: COLEGIO_ID,
+          documento: doc,
+          nombre_completo: nombre,
+          curso,
+          fallas_acumuladas: fallas,
+          total_clases_periodo: clases,
+          promedio_academico: promedio,
+          areas_perdidas: areasPerdidas,
+          reportes_convivencia: reportesConv,
+          factor_psicosocial_externo: psicosocial,
+          indice_riesgo: calc.indice,
+          nivel_riesgo: calc.nivel,
+          estado_intervencion: previo ? previo.estado_intervencion : 'Sin intervenir',
+          accion_realizada: previo ? previo.accion_realizada : '',
+          responsable_seguimiento: previo ? previo.responsable_seguimiento : ''
+        };
+      });
+
+      const { error } = await supabaseClient
+        .from('alerta_estudiantes_riesgo')
+        .upsert(lote, { onConflict: 'colegio_id,documento' });
+
+      if (error) {
+        alert('Error sincronizando SAT con la suite: ' + error.message);
+        return;
+      }
+
+      await cargarDatos();
+      alert(`¡Consolidado completado! Se actualizó el Índice de Riesgo Escolar de ${lote.length} estudiantes.`);
+    }
+
+    // =========================================================================
+    // REGISTRO INDIVIDUAL E IMPORTACIÓN EXCEL
+    // =========================================================================
+    async function guardarEvaluacion(e) {
+      e.preventDefault();
+      const fallas = parseInt(document.getElementById('evFallas').value, 10);
+      const clases = parseInt(document.getElementById('evClases').value, 10);
+      const promedio = parseFloat(document.getElementById('evPromedio').value);
+      const areasPerdidas = parseInt(document.getElementById('evPerdidas').value, 10);
+      const reportesConv = parseInt(document.getElementById('evConvivencia').value, 10);
+      const psicosocial = document.getElementById('evPsicosocial').checked;
+
+      const calc = calcularIndiceRiesgo({ fallas, clases, promedio, areasPerdidas, reportesConv, psicosocial });
+
+      const payload = {
+        colegio_id: COLEGIO_ID,
+        documento: document.getElementById('evDoc').value.trim(),
+        nombre_completo: document.getElementById('evNombre').value.trim().toUpperCase(),
+        curso: document.getElementById('evCurso').value.trim(),
+        fallas_acumuladas: fallas,
+        total_clases_periodo: clases,
+        promedio_academico: promedio,
+        areas_perdidas: areasPerdidas,
+        reportes_convivencia: reportesConv,
+        factor_psicosocial_externo: psicosocial,
+        indice_riesgo: calc.indice,
+        nivel_riesgo: calc.nivel,
+        estado_intervencion: 'Sin intervenir'
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('alerta_estudiantes_riesgo')
+          .upsert([payload], { onConflict: 'colegio_id,documento' })
+          .select();
+        if (error) { alert('No se pudo guardar: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        payload.id = 'loc-' + Date.now();
+        registros = registros.filter(r => r.documento !== payload.documento);
+        registros.push(payload);
+        actualizarDashboard();
+      }
+      document.getElementById('formEvaluar').reset();
+    }
+
+    function importarExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        if (!rows.length) { alert('El archivo Excel está vacío.'); return; }
+
+        const procesados = rows.map((row, idx) => {
+          const fallas = Number(row.fallas || 0);
+          const clases = Number(row.clases_totales || 40);
+          const promedio = Number(row.promedio || 3.5);
+          const areasPerdidas = Number(row.areas_perdidas || 0);
+          const reportesConv = Number(row.reportes_convivencia || 0);
+          const psicosocial = Boolean(row.alerta_psicosocial);
+          const calc = calcularIndiceRiesgo({ fallas, clases, promedio, areasPerdidas, reportesConv, psicosocial });
+
+          return {
+            id: 'xls-' + Date.now() + '-' + idx,
+            colegio_id: COLEGIO_ID,
+            documento: String(row.documento || ('DOC-' + idx)),
+            nombre_completo: String(row.nombre || 'Estudiante Sin Nombre').toUpperCase(),
+            curso: String(row.curso || 'N/A'),
+            fallas_acumuladas: fallas,
+            total_clases_periodo: clases,
+            promedio_academico: promedio,
+            areas_perdidas: areasPerdidas,
+            reportes_convivencia: reportesConv,
+            factor_psicosocial_externo: psicosocial,
+            indice_riesgo: calc.indice,
+            nivel_riesgo: calc.nivel,
+            estado_intervencion: 'Sin intervenir'
+          };
+        });
+
+        if (useCloud) {
+          const cleanCloud = procesados.map(({ id, ...rest }) => rest);
+          const { error } = await supabaseClient
+            .from('alerta_estudiantes_riesgo')
+            .upsert(cleanCloud, { onConflict: 'colegio_id,documento' });
+          if (error) { alert('No se pudo importar: ' + error.message); return; }
+          await cargarDatos();
+        } else {
+          registros = [...procesados, ...registros];
+          actualizarDashboard();
+        }
+        alert(`Se procesaron ${procesados.length} estudiantes correctamente.`);
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    // =========================================================================
+    // RENDERIZADO KPI, GRÁFICO Y TABLA
+    // =========================================================================
+    function actualizarDashboard() {
+      registros.sort((a, b) => b.indice_riesgo - a.indice_riesgo);
+
+      const total = registros.length;
+      const criticos = registros.filter(r => r.nivel_riesgo === 'CRÍTICO').length;
+      const altos = registros.filter(r => r.nivel_riesgo === 'ALTO').length;
+      const moderados = registros.filter(r => r.nivel_riesgo === 'MODERADO').length;
+      const bajos = registros.filter(r => r.nivel_riesgo === 'BAJO').length;
+      const intervenidos = registros.filter(r => r.estado_intervencion && r.estado_intervencion !== 'Sin intervenir').length;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiCritico').textContent = criticos;
+      document.getElementById('kpiAlto').textContent = altos;
+      document.getElementById('kpiIntervenidos').textContent = total ? Math.round((intervenidos / total) * 100) + '%' : '0%';
+
+      renderChart([criticos, altos, moderados, bajos]);
+      renderTabla();
+    }
+
+    function renderChart(counts) {
+      const ctx = document.getElementById('riskChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Crítico (≥70%)', 'Alto (50-69%)', 'Moderado (30-49%)', 'Bajo (<30%)'],
+          datasets: [{
+            data: counts,
+            backgroundColor: ['#dc2626', '#f59e0b', '#3b82f6', '#10b981'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'right', labels: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function badgeNivel(nivel) {
+      const map = {
+        'CRÍTICO': 'bg-red-100 text-red-800 border-red-300',
+        'ALTO': 'bg-amber-100 text-amber-800 border-amber-300',
+        'MODERADO': 'bg-blue-100 text-blue-800 border-blue-300',
+        'BAJO': 'bg-emerald-100 text-emerald-800 border-emerald-300'
+      };
+      return map[nivel] || 'bg-slate-100 text-slate-700';
+    }
+
+    function renderTabla() {
+      const fNivel = document.getElementById('filterNivel').value;
+      const fText = (document.getElementById('filterSearch').value || '').toLowerCase();
+
+      const filtrados = registros.filter(r => {
+        const matchNivel = fNivel === 'TODOS' || r.nivel_riesgo === fNivel;
+        const matchText = r.nombre_completo.toLowerCase().includes(fText) || r.curso.toLowerCase().includes(fText) || r.documento.includes(fText);
+        return matchNivel && matchText;
+      });
+
+      const tbody = document.getElementById('tablaRiesgoBody');
+      if (!filtrados.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">No hay registros para el filtro seleccionado. Presiona <strong>⚡ Calcular Riesgo en Vivo desde Suite</strong> para analizar tus estudiantes.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map(r => {
+        const pctFallas = Math.round((r.fallas_acumuladas / Math.max(1, r.total_clases_periodo)) * 100);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3">
+              <span class="inline-block border px-2 py-0.5 rounded font-bold text-[11px] ${badgeNivel(r.nivel_riesgo)}">
+                ${r.nivel_riesgo} • ${r.indice_riesgo}%
+              </span>
+            </td>
+            <td class="p-3">
+              <p class="font-bold text-slate-900">${r.nombre_completo}</p>
+              <p class="text-slate-500">Curso: <strong>${r.curso}</strong> • Doc: ${r.documento}</p>
+            </td>
+            <td class="p-3">
+              <span class="font-semibold ${pctFallas >= 20 ? 'text-red-600' : 'text-slate-700'}">${r.fallas_acumuladas} / ${r.total_clases_periodo} (${pctFallas}%)</span>
+            </td>
+            <td class="p-3">
+              <p>Prom: <strong class="${r.promedio_academico < 3.0 ? 'text-red-600' : 'text-slate-800'}">${r.promedio_academico}</strong></p>
+              <p class="text-slate-500">${r.areas_perdidas} áreas perdidas</p>
+            </td>
+            <td class="p-3">
+              <p>${r.reportes_convivencia} reportes conv.</p>
+              ${r.factor_psicosocial_externo ? '<span class="text-[10px] bg-purple-100 text-purple-800 font-bold px-1.5 py-0.5 rounded">Factor psicosocial / PIAR</span>' : ''}
+            </td>
+            <td class="p-3">
+              <span class="font-semibold ${r.estado_intervencion === 'Sin intervenir' ? 'text-slate-400' : 'text-blue-800'}">
+                ${r.estado_intervencion}
+              </span>
+              ${r.accion_realizada ? `<p class="text-[11px] text-slate-500 truncate max-w-[180px]">${r.accion_realizada}</p>` : ''}
+            </td>
+            <td class="p-3 text-right">
+              <button onclick="abrirModal('${r.id}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3 py-1.5 rounded-lg transition">
+                Intervenir
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // MODAL DE SEGUIMIENTO
+    // =========================================================================
+    function abrirModal(id) {
+      editingId = id;
+      const est = registros.find(r => r.id === id);
+      if (!est) return;
+      document.getElementById('modalEstInfo').textContent = `${est.nombre_completo} (Curso ${est.curso}) — Índice de Riesgo: ${est.indice_riesgo}% (${est.nivel_riesgo})`;
+      document.getElementById('modEstado').value = est.estado_intervencion === 'Sin intervenir' ? 'Citación a acudiente enviada' : est.estado_intervencion;
+      document.getElementById('modResponsable').value = est.responsable_seguimiento || 'Orientación Escolar';
+      document.getElementById('modAccion').value = est.accion_realizada || '';
+      document.getElementById('modalIntervencion').classList.remove('hidden');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalIntervencion').classList.add('hidden');
+      editingId = null;
+    }
+
+    async function guardarIntervencion() {
+      if (!editingId) return;
+      const estado = document.getElementById('modEstado').value;
+      const responsable = document.getElementById('modResponsable').value.trim();
+      const accion = document.getElementById('modAccion').value.trim();
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('alerta_estudiantes_riesgo')
+          .update({ estado_intervencion: estado, responsable_seguimiento: responsable, accion_realizada: accion, updated_at: new Date().toISOString() })
+          .eq('id', editingId);
+        if (error) { alert('Error actualizando: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        const idx = registros.findIndex(r => r.id === editingId);
+        if (idx !== -1) {
+          registros[idx].estado_intervencion = estado;
+          registros[idx].responsable_seguimiento = responsable;
+          registros[idx].accion_realizada = accion;
+        }
+        actualizarDashboard();
+      }
+      cerrarModal();
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      entrar: () => login()
+    });
+  </script>
+</body>
+</html>

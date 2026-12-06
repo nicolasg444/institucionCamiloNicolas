@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planeador Anual de Actividades y Calendario Institucional</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; font-size: 10px !important; }
+      .print-clean { box-shadow: none !important; border: 1px solid #94a3b8 !important; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO INSTITUCIONAL -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-11 h-10 flex items-center justify-center text-xs shadow">
+          CAL
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Planeador Anual de Actividades Institucionales</h1>
+          <p class="text-xs text-blue-200">Calendario Escolar, Cronograma por Periodos y Seguimiento de Metas</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3">
+        <span id="roleBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dbBadge" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- BARRA DE PESTAÑAS Y ACCIONES -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
+      <div class="flex flex-wrap gap-2">
+        <button id="tabCalendario" onclick="switchTab('calendario')" class="px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm">
+          1. Calendario Mensual Interactivo
+        </button>
+        <button id="tabCronograma" onclick="switchTab('cronograma')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          2. Cronograma Anual y Seguimiento
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnNuevaActividad" onclick="abrirModalActividad()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition">
+          + Programar Actividad
+        </button>
+        <button onclick="exportarExcel()" class="bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold px-3 py-2 rounded-lg transition">
+          Exportar Excel
+        </button>
+        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-lg transition">
+          Imprimir PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- LEYENDA DE CATEGORÍAS -->
+    <div class="flex flex-wrap gap-2 text-[11px] font-bold no-print">
+      <span class="bg-blue-100 text-blue-900 px-2.5 py-1 rounded-full">Académico</span>
+      <span class="bg-purple-100 text-purple-900 px-2.5 py-1 rounded-full">Evaluación / SIEE</span>
+      <span class="bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full">Convivencia</span>
+      <span class="bg-slate-200 text-slate-800 px-2.5 py-1 rounded-full">Gobierno Escolar</span>
+      <span class="bg-emerald-100 text-emerald-900 px-2.5 py-1 rounded-full">Proyectos Transversales</span>
+      <span class="bg-rose-100 text-rose-900 px-2.5 py-1 rounded-full">Cultural / Izadas</span>
+      <span class="bg-cyan-100 text-cyan-900 px-2.5 py-1 rounded-full">Padres de Familia</span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: CALENDARIO MENSUAL INTERACTIVO                               -->
+    <!-- ===================================================================== -->
+    <div id="viewCalendario" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm print-clean space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2 no-print">
+          <button onclick="cambiarMes(-1)" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3 py-1.5 rounded-lg text-xs">
+            ← Anterior
+          </button>
+          <button onclick="irHoy()" class="bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold px-3 py-1.5 rounded-lg text-xs">
+            Hoy
+          </button>
+          <button onclick="cambiarMes(1)" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-3 py-1.5 rounded-lg text-xs">
+            Siguiente →
+          </button>
+        </div>
+
+        <h2 id="tituloMesAnio" class="text-lg font-extrabold text-blue-950 uppercase tracking-wide"></h2>
+
+        <select id="filtroCatCal" onchange="renderCalendario()" class="no-print border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+          <option value="TODAS">Todas las categorías</option>
+          <option value="Académico">Académico</option>
+          <option value="Evaluación / SIEE">Evaluación / SIEE</option>
+          <option value="Convivencia">Convivencia</option>
+          <option value="Gobierno Escolar">Gobierno Escolar</option>
+          <option value="Proyectos Transversales">Proyectos Transversales</option>
+          <option value="Cultural / Izadas">Cultural / Izadas</option>
+          <option value="Padres de Familia">Padres de Familia</option>
+        </select>
+      </div>
+
+      <!-- Cabecera días de la semana -->
+      <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-600 uppercase bg-slate-100 rounded-lg py-2">
+        <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
+      </div>
+
+      <!-- Celdas del mes -->
+      <div id="calendarioGrid" class="grid grid-cols-7 gap-1.5 min-h-[480px]"></div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: CRONOGRAMA ANUAL (TABLA POR PERIODO Y SEGUIMIENTO)           -->
+    <!-- ===================================================================== -->
+    <div id="viewCronograma" class="hidden bg-white rounded-xl border border-slate-200 p-5 shadow-sm print-clean space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-blue-900">Cronograma Anual Consolidado</h3>
+          <p class="text-xs text-slate-500">Listado cronológico de actividades institucionales</p>
+        </div>
+        <div class="flex flex-wrap gap-2 no-print">
+          <select id="filtroPerTabla" onchange="renderTabla()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white">
+            <option value="TODOS">Todos los periodos</option>
+            <option value="PERIODO I">PERIODO I</option>
+            <option value="PERIODO II">PERIODO II</option>
+            <option value="PERIODO III">PERIODO III</option>
+            <option value="PERIODO IV">PERIODO IV</option>
+            <option value="INSTITUCIONAL">INSTITUCIONAL</option>
+          </select>
+          <select id="filtroEstTabla" onchange="renderTabla()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white">
+            <option value="TODOS">Todos los estados</option>
+            <option value="Programada">Programada</option>
+            <option value="En curso">En curso</option>
+            <option value="Realizada">Realizada</option>
+            <option value="Aplazada">Aplazada</option>
+          </select>
+          <input type="text" id="filtroTxtTabla" onkeyup="renderTabla()" placeholder="Buscar actividad..."
+            class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-blue-900 text-white uppercase">
+            <tr>
+              <th class="p-2.5 border border-slate-300">Fecha / Hora</th>
+              <th class="p-2.5 border border-slate-300">Actividad y Descripción</th>
+              <th class="p-2.5 border border-slate-300">Categoría / Periodo</th>
+              <th class="p-2.5 border border-slate-300">Responsable y Público</th>
+              <th class="p-2.5 border border-slate-300">Estado</th>
+              <th class="p-2.5 border border-slate-300 text-right no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tablaCronogramaBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- MODAL CREAR / EDITAR ACTIVIDAD -->
+  <div id="modalActividad" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 id="modalTitulo" class="text-base font-bold text-blue-900">Programar Actividad Institucional</h3>
+        <button onclick="cerrarModal()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+      </div>
+
+      <form id="formActividad" onsubmit="guardarActividad(event)" class="space-y-3">
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Nombre de la Actividad *</label>
+          <input type="text" id="actTitulo" required placeholder="Ej. Primera Entrega de Boletines / Simulacro Distrital GR-CC" class="w-full border border-slate-300 rounded-lg px-3 py-2 font-semibold" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Categoría *</label>
+            <select id="actCategoria" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+              <option value="Académico">Académico</option>
+              <option value="Evaluación / SIEE">Evaluación / SIEE</option>
+              <option value="Convivencia">Convivencia</option>
+              <option value="Gobierno Escolar">Gobierno Escolar</option>
+              <option value="Proyectos Transversales">Proyectos Transversales</option>
+              <option value="Cultural / Izadas">Cultural / Izadas</option>
+              <option value="Padres de Familia">Padres de Familia</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Periodo *</label>
+            <select id="actPeriodo" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+              <option value="PERIODO I">PERIODO I</option>
+              <option value="PERIODO II">PERIODO II</option>
+              <option value="PERIODO III">PERIODO III</option>
+              <option value="PERIODO IV">PERIODO IV</option>
+              <option value="INSTITUCIONAL">INSTITUCIONAL</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Fecha Inicio *</label>
+            <input type="date" id="actFechaIni" required class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Fecha Fin</label>
+            <input type="date" id="actFechaFin" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Hora</label>
+            <input type="text" id="actHora" placeholder="Ej. 7:00 a.m." class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Responsable / Área *</label>
+            <input type="text" id="actResponsable" required placeholder="Ej. Coordinación / Área Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Público Objetivo</label>
+            <select id="actPublico" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+              <option value="Toda la comunidad">Toda la comunidad</option>
+              <option value="Estudiantes">Estudiantes</option>
+              <option value="Docentes">Docentes</option>
+              <option value="Padres de Familia">Padres de Familia</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Lugar</label>
+            <input type="text" id="actLugar" placeholder="Ej. Patio central / Aulas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Estado</label>
+            <select id="actEstado" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+              <option value="Programada">Programada</option>
+              <option value="En curso">En curso</option>
+              <option value="Realizada">Realizada</option>
+              <option value="Aplazada">Aplazada</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Descripción / Logística</label>
+          <textarea id="actDesc" rows="2" placeholder="Detalles logísticos o indicaciones..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="cerrarModal()" class="px-4 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" class="bg-blue-800 hover:bg-blue-900 text-white px-5 py-2 rounded-lg font-bold shadow">Guardar Actividad</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+    const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const COLOR_CAT = {
+      'Académico': 'bg-blue-100 text-blue-900 border-blue-300',
+      'Evaluación / SIEE': 'bg-purple-100 text-purple-900 border-purple-300',
+      'Convivencia': 'bg-amber-100 text-amber-900 border-amber-300',
+      'Gobierno Escolar': 'bg-slate-200 text-slate-800 border-slate-400',
+      'Proyectos Transversales': 'bg-emerald-100 text-emerald-900 border-emerald-300',
+      'Cultural / Izadas': 'bg-rose-100 text-rose-900 border-rose-300',
+      'Padres de Familia': 'bg-cyan-100 text-cyan-900 border-cyan-300'
+    };
+
+    let COLEGIO_ID = 'tomas-carrasquilla-ied';
+    let currentRole = null;
+    let actividades = [];
+    let editingId = null;
+
+    const hoy = new Date();
+    let mesActual = hoy.getMonth();
+    let anioActual = hoy.getFullYear();
+
+    // =========================================================================
+    // LOGIN Y PERMISOS
+    // =========================================================================
+    function login(role) {
+      COLEGIO_ID = window.getColegioId();
+
+      currentRole = role;
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+
+      const labels = { directivo: 'Gestión Directiva', docente: 'Docente / Proyecto', comunidad: 'Consulta Comunidad' };
+      document.getElementById('roleBadge').textContent = labels[role];
+      document.getElementById('btnNuevaActividad').classList.toggle('hidden', role === 'comunidad');
+
+      const dbBadge = document.getElementById('dbBadge');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+
+      cargarActividades();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    function switchTab(tab) {
+      document.getElementById('viewCalendario').classList.toggle('hidden', tab !== 'calendario');
+      document.getElementById('viewCronograma').classList.toggle('hidden', tab !== 'cronograma');
+      document.getElementById('tabCalendario').className = tab === 'calendario'
+        ? 'px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm'
+        : 'px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      document.getElementById('tabCronograma').className = tab === 'cronograma'
+        ? 'px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm'
+        : 'px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+    }
+
+    async function cargarActividades() {
+      if (useCloud) {
+        const { data } = await supabaseClient
+          .from('cronograma_actividades')
+          .select('*')
+          .eq('colegio_id', COLEGIO_ID)
+          .order('fecha_inicio', { ascending: true });
+        actividades = data || [];
+      }
+      renderCalendario();
+      renderTabla();
+    }
+
+    // =========================================================================
+    // CALENDARIO MENSUAL INTERACTIVO
+    // =========================================================================
+    function cambiarMes(delta) {
+      mesActual += delta;
+      if (mesActual < 0) { mesActual = 11; anioActual--; }
+      if (mesActual > 11) { mesActual = 0; anioActual++; }
+      renderCalendario();
+    }
+
+    function irHoy() {
+      const now = new Date();
+      mesActual = now.getMonth();
+      anioActual = now.getFullYear();
+      renderCalendario();
+    }
+
+    function renderCalendario() {
+      document.getElementById('tituloMesAnio').textContent = `${MESES[mesActual]} ${anioActual}`;
+      const fCat = document.getElementById('filtroCatCal').value;
+      const grid = document.getElementById('calendarioGrid');
+      grid.innerHTML = '';
+
+      const primerDia = new Date(anioActual, mesActual, 1).getDay();
+      const diasEnMes = new Date(anioActual, mesActual + 1, 0).getDate();
+
+      // Espacios vacíos iniciales
+      for (let i = 0; i < primerDia; i++) {
+        grid.innerHTML += '<div class="bg-slate-50/60 border border-slate-100 rounded-lg min-h-[85px]"></div>';
+      }
+
+      const hoyStr = new Date().toISOString().split('T')[0];
+
+      for (let dia = 1; dia <= diasEnMes; dia++) {
+        const fechaStr = `${anioActual}-${String(mesActual + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+        const esHoy = fechaStr === hoyStr;
+
+        const delDia = actividades.filter(a => {
+          const matchCat = fCat === 'TODAS' || a.categoria === fCat;
+          const ini = a.fecha_inicio;
+          const fin = a.fecha_fin || a.fecha_inicio;
+          return matchCat && fechaStr >= ini && fechaStr <= fin;
+        });
+
+        const pills = delDia.map(a => `
+          <div onclick="event.stopPropagation(); editarActividad('${a.id}')"
+            class="border px-1.5 py-0.5 rounded text-[10px] font-semibold truncate cursor-pointer hover:opacity-80 ${COLOR_CAT[a.categoria] || 'bg-slate-100'}"
+            title="${a.titulo} (${a.responsable})">
+            ${a.hora_actividad ? a.hora_actividad + ' • ' : ''}${a.titulo}
+          </div>
+        `).join('');
+
+        grid.innerHTML += `
+          <div onclick="${currentRole !== 'comunidad' ? `abrirModalActividad('${fechaStr}')` : ''}"
+            class="border ${esHoy ? 'border-blue-600 bg-blue-50/40' : 'border-slate-200 bg-white'} rounded-lg p-1.5 min-h-[88px] flex flex-col gap-1 ${currentRole !== 'comunidad' ? 'cursor-pointer hover:border-blue-400' : ''} transition">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-bold ${esHoy ? 'bg-blue-800 text-white w-5 h-5 rounded-full flex items-center justify-center' : 'text-slate-700'}">${dia}</span>
+              ${delDia.length ? `<span class="text-[10px] text-slate-400 font-semibold">${delDia.length}</span>` : ''}
+            </div>
+            <div class="space-y-1 overflow-y-auto max-h-20">${pills}</div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // TABLA CRONOGRAMA ANUAL
+    // =========================================================================
+    function renderTabla() {
+      const fPer = document.getElementById('filtroPerTabla').value;
+      const fEst = document.getElementById('filtroEstTabla').value;
+      const fTxt = (document.getElementById('filtroTxtTabla').value || '').toLowerCase();
+
+      const lista = actividades
+        .filter(a => {
+          const mPer = fPer === 'TODOS' || a.periodo === fPer;
+          const mEst = fEst === 'TODOS' || a.estado === fEst;
+          const mTxt = a.titulo.toLowerCase().includes(fTxt) || a.responsable.toLowerCase().includes(fTxt) || (a.descripcion || '').toLowerCase().includes(fTxt);
+          return mPer && mEst && mTxt;
+        })
+        .sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
+
+      const tbody = document.getElementById('tablaCronogramaBody');
+      if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">No hay actividades programadas para este filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lista.map(a => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 border border-slate-200 align-top whitespace-nowrap">
+            <p class="font-bold text-slate-900">${a.fecha_inicio}</p>
+            ${a.fecha_fin && a.fecha_fin !== a.fecha_inicio ? `<p class="text-[11px] text-slate-500">al ${a.fecha_fin}</p>` : ''}
+            ${a.hora_actividad ? `<p class="text-[11px] text-blue-800 font-semibold">${a.hora_actividad}</p>` : ''}
+          </td>
+          <td class="p-2.5 border border-slate-200 align-top">
+            <p class="font-bold text-blue-950">${a.titulo}</p>
+            ${a.descripcion ? `<p class="text-[11px] text-slate-600 mt-0.5">${a.descripcion}</p>` : ''}
+            ${a.lugar ? `<p class="text-[11px] text-slate-500">Lugar: ${a.lugar}</p>` : ''}
+          </td>
+          <td class="p-2.5 border border-slate-200 align-top">
+            <span class="inline-block border px-2 py-0.5 rounded text-[11px] font-bold ${COLOR_CAT[a.categoria] || ''}">${a.categoria}</span>
+            <p class="text-[11px] font-semibold text-slate-600 mt-1">${a.periodo}</p>
+          </td>
+          <td class="p-2.5 border border-slate-200 align-top">
+            <p class="font-semibold text-slate-800">${a.responsable}</p>
+            <p class="text-[11px] text-slate-500">${a.publico_objetivo}</p>
+          </td>
+          <td class="p-2.5 border border-slate-200 align-top">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${a.estado === 'Realizada' ? 'bg-emerald-100 text-emerald-800' : a.estado === 'Aplazada' ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-900'}">
+              ${a.estado}
+            </span>
+          </td>
+          <td class="p-2.5 border border-slate-200 align-top text-right no-print">
+            ${currentRole !== 'comunidad' ? `
+              <button onclick="editarActividad('${a.id}')" class="text-blue-800 hover:underline font-bold mr-2">Editar</button>
+              <button onclick="eliminarActividad('${a.id}')" class="text-red-600 hover:underline font-bold">Borrar</button>
+            ` : '<span class="text-slate-400">Solo lectura</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // MODAL CREAR / EDITAR / ELIMINAR
+    // =========================================================================
+    function abrirModalActividad(fechaPre = null) {
+      if (currentRole === 'comunidad') return;
+      editingId = null;
+      document.getElementById('modalTitulo').textContent = 'Programar Nueva Actividad';
+      document.getElementById('formActividad').reset();
+      if (fechaPre) {
+        document.getElementById('actFechaIni').value = fechaPre;
+      } else {
+        document.getElementById('actFechaIni').valueAsDate = new Date();
+      }
+      document.getElementById('modalActividad').classList.remove('hidden');
+    }
+
+    function editarActividad(id) {
+      const a = actividades.find(x => x.id === id);
+      if (!a) return;
+      if (currentRole === 'comunidad') {
+        alert(`${a.titulo}\nFecha: ${a.fecha_inicio} ${a.hora_actividad || ''}\nResponsable: ${a.responsable}\nLugar: ${a.lugar || 'Por definir'}\n${a.descripcion || ''}`);
+        return;
+      }
+      editingId = id;
+      document.getElementById('modalTitulo').textContent = 'Editar Actividad Institucional';
+      document.getElementById('actTitulo').value = a.titulo;
+      document.getElementById('actCategoria').value = a.categoria;
+      document.getElementById('actPeriodo').value = a.periodo;
+      document.getElementById('actFechaIni').value = a.fecha_inicio;
+      document.getElementById('actFechaFin').value = a.fecha_fin || '';
+      document.getElementById('actHora').value = a.hora_actividad || '';
+      document.getElementById('actResponsable').value = a.responsable;
+      document.getElementById('actPublico').value = a.publico_objetivo;
+      document.getElementById('actLugar').value = a.lugar || '';
+      document.getElementById('actEstado').value = a.estado;
+      document.getElementById('actDesc').value = a.descripcion || '';
+      document.getElementById('modalActividad').classList.remove('hidden');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalActividad').classList.add('hidden');
+      editingId = null;
+    }
+
+    async function guardarActividad(e) {
+      e.preventDefault();
+      const payload = {
+        colegio_id: COLEGIO_ID,
+        anio: anioActual,
+        titulo: document.getElementById('actTitulo').value.trim(),
+        categoria: document.getElementById('actCategoria').value,
+        periodo: document.getElementById('actPeriodo').value,
+        fecha_inicio: document.getElementById('actFechaIni').value,
+        fecha_fin: document.getElementById('actFechaFin').value || null,
+        hora_actividad: document.getElementById('actHora').value.trim(),
+        responsable: document.getElementById('actResponsable').value.trim(),
+        publico_objetivo: document.getElementById('actPublico').value,
+        lugar: document.getElementById('actLugar').value.trim(),
+        estado: document.getElementById('actEstado').value,
+        descripcion: document.getElementById('actDesc').value.trim()
+      };
+
+      if (useCloud) {
+        if (editingId) {
+          const { error } = await supabaseClient.from('cronograma_actividades').update(payload).eq('id', editingId);
+          if (error) { alert('Error actualizando: ' + error.message); return; }
+        } else {
+          const { error } = await supabaseClient.from('cronograma_actividades').insert([payload]);
+          if (error) { alert('Error guardando: ' + error.message); return; }
+        }
+        await cargarActividades();
+      } else {
+        if (editingId) {
+          const idx = actividades.findIndex(x => x.id === editingId);
+          if (idx !== -1) actividades[idx] = { ...actividades[idx], ...payload };
+        } else {
+          actividades.push({ id: 'act-' + Date.now(), ...payload });
+        }
+        renderCalendario();
+        renderTabla();
+      }
+      cerrarModal();
+    }
+
+    async function eliminarActividad(id) {
+      if (!confirm('¿Eliminar esta actividad del cronograma?')) return;
+      if (useCloud) {
+        await supabaseClient.from('cronograma_actividades').delete().eq('id', id);
+        await cargarActividades();
+      } else {
+        actividades = actividades.filter(a => a.id !== id);
+        renderCalendario();
+        renderTabla();
+      }
+    }
+
+    // =========================================================================
+    // EXPORTAR CRONOGRAMA A EXCEL (.xlsx)
+    // =========================================================================
+    function exportarExcel() {
+      if (!actividades.length) { alert('No hay actividades registradas para exportar.'); return; }
+      const filas = actividades.map(a => ({
+        Fecha_Inicio: a.fecha_inicio,
+        Fecha_Fin: a.fecha_fin || a.fecha_inicio,
+        Hora: a.hora_actividad || '',
+        Periodo: a.periodo,
+        Categoria: a.categoria,
+        Actividad: a.titulo,
+        Responsable: a.responsable,
+        Publico: a.publico_objetivo,
+        Lugar: a.lugar || '',
+        Estado: a.estado,
+        Descripcion: a.descripcion || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(filas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Cronograma_Anual');
+      XLSX.writeFile(wb, `Cronograma_Institucional_${COLEGIO_ID}_${anioActual}.xlsx`);
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'directivo', orientacion: 'docente', docente: 'docente', acudiente: 'comunidad' },
+      entrar: (rol) => login(rol)
+    });
+  </script>
+</body>
+</html>

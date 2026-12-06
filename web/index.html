@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1733" />
+  <title>Portal institucional · Suite Escolar</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+  <style>
+    body { background: var(--suite-fondo); color: var(--suite-texto); }
+    .panel-marca {
+      background:
+        radial-gradient(1200px 500px at -10% -10%, rgba(242, 182, 50, .16), transparent 60%),
+        radial-gradient(900px 600px at 110% 110%, rgba(37, 99, 235, .35), transparent 60%),
+        linear-gradient(160deg, #0b1733 0%, #10224a 55%, #17306a 100%);
+    }
+    .escudo {
+      width: 64px; height: 72px;
+      clip-path: polygon(50% 0, 100% 14%, 100% 58%, 50% 100%, 0 58%, 0 14%);
+      background: linear-gradient(180deg, #f2b632, #d99a12);
+    }
+    .perfil[aria-checked="true"] { border-color: #10224a; background: #10224a; color: #fff; box-shadow: 0 8px 20px rgba(16, 34, 74, .25); }
+    .perfil[aria-checked="true"] .perfil-sub { color: #cbd5e1; }
+    .modulo { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+    .modulo:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(15, 23, 42, .09); border-color: #c7d2fe; }
+    .modulo:hover .modulo-flecha { opacity: 1; transform: translateX(0); }
+    .modulo-flecha { opacity: 0; transform: translateX(-4px); transition: all .15s ease; }
+    .campo { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 13px; font-size: 14px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+    .campo:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 4px rgba(37, 99, 235, .12); }
+    .girar { animation: girar 0.8s linear infinite; }
+    @keyframes girar { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ======================================================================
+       INICIO DE SESIÓN ÚNICO
+       ====================================================================== -->
+  <div id="cargandoInicio" class="min-h-screen flex items-center justify-center gap-2 text-sm text-slate-400">
+    <svg class="girar" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg> Cargando…
+  </div>
+  <main id="vistaLogin" class="hidden min-h-screen grid lg:grid-cols-[1.05fr_1fr]">
+
+    <!-- Panel institucional -->
+    <section class="panel-marca hidden lg:flex flex-col justify-between p-12 text-white">
+      <div class="flex items-center gap-4">
+        <div class="escudo flex items-center justify-center text-[#0b1733] font-extrabold text-sm" data-sigla></div>
+        <div>
+          <p class="text-xs uppercase tracking-[.2em] text-amber-300 font-semibold">Plataforma institucional</p>
+          <h1 class="text-xl font-bold" data-institucion></h1>
+        </div>
+      </div>
+
+      <div class="max-w-lg">
+        <h2 class="text-4xl font-extrabold leading-tight tracking-tight">Toda la gestión escolar en un solo lugar.</h2>
+        <p class="mt-4 text-slate-300 leading-relaxed">
+          Matrícula, notas, asistencia, convivencia, inclusión y comunicación con las familias,
+          conectados a una misma base de datos y con un único inicio de sesión.
+        </p>
+        <ul class="mt-8 space-y-3 text-sm text-slate-200">
+          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Un directorio de estudiantes compartido por todos los módulos</li>
+          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Permisos por perfil: directivos, orientación, docentes y familias</li>
+          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Acceso desde computador o celular, sin instalar nada</li>
+        </ul>
+      </div>
+
+      <p class="text-xs text-slate-400"><span data-lema></span> · <span data-ciudad></span></p>
+    </section>
+
+    <!-- Formulario -->
+    <section class="flex items-center justify-center p-5 sm:p-10">
+      <div class="w-full max-w-md">
+        <div class="lg:hidden flex items-center gap-3 mb-8">
+          <div class="escudo !w-11 !h-12 flex items-center justify-center text-[#0b1733] font-extrabold text-[10px]" data-sigla></div>
+          <div>
+            <p class="text-[11px] uppercase tracking-[.18em] text-slate-500 font-semibold">Plataforma institucional</p>
+            <h1 class="text-base font-bold text-slate-900" data-institucion></h1>
+          </div>
+        </div>
+
+        <p id="avisoLogin" class="hidden mb-5 text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2.5"></p>
+        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Iniciar sesión</h2>
+        <p id="subtituloAcceso" class="text-sm text-slate-500 mt-1">Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.</p>
+
+        <form id="formLogin" class="mt-7 space-y-5" novalidate>
+          <fieldset>
+            <legend class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Perfil</legend>
+            <div id="perfiles" role="radiogroup" class="grid grid-cols-2 gap-2.5"></div>
+          </fieldset>
+
+          <!-- Modo cuentas: documento propio -->
+          <div id="grupoDocPropio" class="hidden">
+            <label for="inDocPropio" id="lblDocPropio" class="block text-sm font-semibold text-slate-700 mb-1.5">Número de documento</label>
+            <input id="inDocPropio" inputmode="numeric" autocomplete="username" class="campo" placeholder="Sin puntos ni espacios" />
+          </div>
+
+          <!-- Personal institucional -->
+          <div id="camposPersonal" class="space-y-4">
+            <div id="grupoCorreo" class="hidden">
+              <label for="inCorreo" class="block text-sm font-semibold text-slate-700 mb-1.5">Correo institucional</label>
+              <input id="inCorreo" type="email" autocomplete="username" class="campo" placeholder="nombre@colegio.edu.co" />
+            </div>
+            <div id="grupoNombre">
+              <label for="inNombre" class="block text-sm font-semibold text-slate-700 mb-1.5">Nombre completo</label>
+              <input id="inNombre" list="listaDocentes" autocomplete="name" class="campo" placeholder="Escriba su nombre completo" />
+              <datalist id="listaDocentes"></datalist>
+              <p class="text-xs text-slate-400 mt-1.5">Aparecerá en las notas, actas y registros que usted firme.</p>
+            </div>
+          </div>
+
+          <!-- Familias -->
+          <div id="camposFamilia" class="hidden">
+            <label for="inDocumento" class="block text-sm font-semibold text-slate-700 mb-1.5">Documento del estudiante</label>
+            <input id="inDocumento" inputmode="numeric" autocomplete="off" class="campo" placeholder="Número de tarjeta de identidad o registro civil" />
+          </div>
+
+          <div>
+            <label for="inClave" class="block text-sm font-semibold text-slate-700 mb-1.5">Contraseña</label>
+            <div class="relative">
+              <input id="inClave" type="password" autocomplete="current-password" class="campo pr-20" placeholder="••••••••••" />
+              <button type="button" id="btnVerClave" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-md">Mostrar</button>
+            </div>
+          </div>
+
+          <p id="loginError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+
+          <button id="btnIngresar" type="submit" class="w-full flex items-center justify-center gap-2 bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">
+            <span>Ingresar</span>
+          </button>
+
+          <p id="ayudaLocal" class="text-xs text-slate-500 text-center">¿Olvidó su contraseña? Solicítela en Coordinación o Secretaría.</p>
+          <div id="ayudaCuentas" class="hidden space-y-3 text-center">
+            <button type="button" id="btnIrActivar" class="text-sm font-semibold text-blue-700 hover:underline">¿Primera vez u olvidó su contraseña? Use su código</button>
+            <button type="button" id="btnIrRegistro" class="hidden w-full border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold py-2.5 rounded-xl transition">
+              Soy familia nueva: crear mi cuenta
+            </button>
+          </div>
+        </form>
+
+        <!-- ACTIVAR CUENTA CON CÓDIGO -->
+        <form id="formActivar" class="hidden mt-7 space-y-4" novalidate>
+          <div class="bg-slate-100 rounded-xl p-3.5 text-sm text-slate-600 leading-relaxed">
+            El colegio le entregó un <strong>código de 6 letras y números</strong>. Con él usted crea su propia contraseña.
+            Si lo perdió, pida uno nuevo en secretaría.
+          </div>
+          <div>
+            <label for="acDocumento" id="lblAcDocumento" class="block text-sm font-semibold text-slate-700 mb-1.5">Número de documento</label>
+            <input id="acDocumento" inputmode="numeric" autocomplete="username" class="campo" placeholder="Sin puntos ni espacios" />
+          </div>
+          <div>
+            <label for="acCodigo" class="block text-sm font-semibold text-slate-700 mb-1.5">Código de activación</label>
+            <input id="acCodigo" maxlength="7" autocomplete="one-time-code" class="campo uppercase tracking-[.3em] font-bold text-center text-lg" placeholder="ABC123" />
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label for="acClave" class="block text-sm font-semibold text-slate-700 mb-1.5">Nueva contraseña</label>
+              <input id="acClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
+            </div>
+            <div>
+              <label for="acClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+              <input id="acClave2" type="password" autocomplete="new-password" class="campo" />
+            </div>
+          </div>
+          <p id="acError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+          <button id="btnActivar" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">Activar y entrar</button>
+          <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
+        </form>
+
+        <!-- REGISTRO DE FAMILIA (2 pasos) -->
+        <div id="panelRegistro" class="hidden mt-7">
+          <ol class="flex items-center gap-2 text-xs font-semibold mb-5">
+            <li id="rgPaso1Tag" class="px-2.5 py-1 rounded-full bg-[#10224a] text-white">1. Estudiante</li>
+            <li class="text-slate-300">—</li>
+            <li id="rgPaso2Tag" class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-500">2. Sus datos</li>
+          </ol>
+
+          <form id="formRgPaso1" class="space-y-4" novalidate>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900 leading-relaxed">
+              Necesita el <strong>código de su hijo(a)</strong> (6 letras y números). El colegio lo entrega en la matrícula
+              o junto con el boletín. Si no lo tiene, pídalo en secretaría.
+            </div>
+            <div>
+              <label for="rgDocEst" class="block text-sm font-semibold text-slate-700 mb-1.5">Documento del estudiante</label>
+              <input id="rgDocEst" inputmode="numeric" class="campo" placeholder="Tarjeta de identidad o registro civil" />
+            </div>
+            <div>
+              <label for="rgCodigo" class="block text-sm font-semibold text-slate-700 mb-1.5">Código del estudiante</label>
+              <input id="rgCodigo" maxlength="7" class="campo uppercase tracking-[.3em] font-bold text-center text-lg" placeholder="ABC123" />
+            </div>
+            <p id="rg1Error" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+            <button id="btnRgPaso1" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Continuar</button>
+            <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Ya tengo cuenta</button>
+          </form>
+
+          <form id="formRgPaso2" class="hidden space-y-4" novalidate>
+            <div class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+              <span class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold">✓</span>
+              <div class="text-sm">
+                <p class="font-bold text-emerald-900" id="rgEstNombre"></p>
+                <p class="text-emerald-800" id="rgEstCurso"></p>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <div class="sm:col-span-2">
+                <label for="rgNombre" class="block text-sm font-semibold text-slate-700 mb-1.5">Su nombre completo</label>
+                <input id="rgNombre" autocomplete="name" class="campo" />
+              </div>
+              <div>
+                <label for="rgCedula" class="block text-sm font-semibold text-slate-700 mb-1.5">Su cédula</label>
+                <input id="rgCedula" inputmode="numeric" autocomplete="username" class="campo" placeholder="Con ella ingresará" />
+              </div>
+              <div>
+                <label for="rgParentesco" class="block text-sm font-semibold text-slate-700 mb-1.5">Parentesco</label>
+                <select id="rgParentesco" class="campo">
+                  <option>Madre</option><option>Padre</option><option>Abuelo(a)</option><option>Tío(a)</option>
+                  <option>Hermano(a)</option><option>Otro acudiente</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label for="rgTelefono" class="block text-sm font-semibold text-slate-700 mb-1.5">Celular</label>
+                <input id="rgTelefono" inputmode="tel" autocomplete="tel" class="campo" />
+              </div>
+              <div>
+                <label for="rgClave" class="block text-sm font-semibold text-slate-700 mb-1.5">Cree una contraseña</label>
+                <input id="rgClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
+              </div>
+              <div>
+                <label for="rgClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+                <input id="rgClave2" type="password" autocomplete="new-password" class="campo" />
+              </div>
+            </div>
+            <p id="rg2Error" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+            <button id="btnRgPaso2" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Crear mi cuenta y entrar</button>
+            <button type="button" id="btnRgAtras" class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← No es mi hijo(a), volver</button>
+          </form>
+        </div>
+
+        <div class="mt-10 pt-6 border-t border-slate-200 text-center">
+          <p class="text-xs text-slate-500">¿Va a presentar una evaluación o diligenciar la encuesta de caracterización?</p>
+          <div class="mt-2 flex justify-center gap-4 text-sm font-semibold">
+            <a href="evaluaciones.html" class="text-blue-700 hover:underline">Presentar evaluación</a>
+            <a href="caracterizacion.html" class="text-blue-700 hover:underline">Encuesta para familias</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       PORTAL
+       ====================================================================== -->
+  <div id="vistaPortal" class="hidden min-h-screen flex flex-col">
+    <header class="bg-[#0b1733] text-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="escudo !w-9 !h-10 flex items-center justify-center text-[#0b1733] font-extrabold text-[9px] shrink-0" data-sigla></div>
+          <div class="min-w-0">
+            <p class="font-bold text-sm sm:text-base truncate" data-institucion></p>
+            <p class="text-[11px] text-slate-400 truncate">Año lectivo <span data-anio></span> · <span data-periodo></span></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="hidden sm:flex items-center gap-2.5 text-right">
+            <div>
+              <p id="hdrNombre" class="text-sm font-semibold leading-tight"></p>
+              <p id="hdrRol" class="text-[11px] text-slate-400"></p>
+            </div>
+            <span id="hdrAvatar" class="w-9 h-9 rounded-full bg-blue-800 border border-white/20 flex items-center justify-center text-xs font-bold"></span>
+          </div>
+          <button id="btnMiCuenta" class="hidden text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Mi cuenta</button>
+          <button id="btnSalir" class="text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <!-- Saludo -->
+      <section class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div>
+          <p id="txtFecha" class="text-sm text-slate-500 first-letter:uppercase"></p>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-1"><span id="txtSaludo"></span>, <span id="txtNombreCorto"></span></h1>
+        </div>
+        <div class="relative w-full md:w-80">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input id="buscarModulo" type="search" placeholder="Buscar módulo…" class="campo !pl-9" />
+        </div>
+      </section>
+
+      <!-- Tarjeta de familia -->
+      <section id="tarjetaFamilia" class="hidden bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold" id="famIniciales"></div>
+        <div class="flex-1">
+          <p class="text-xs uppercase tracking-wide font-semibold text-slate-500">Estudiante</p>
+          <p id="famNombre" class="text-lg font-bold text-slate-900"></p>
+          <p id="famCurso" class="text-sm text-slate-500"></p>
+        </div>
+        <div class="flex flex-col sm:items-end gap-2">
+          <select id="famSelector" class="hidden campo !py-2 !text-sm sm:w-64" aria-label="Cambiar de estudiante"></select>
+          <button id="btnAgregarHijo" class="hidden text-sm font-semibold text-blue-700 hover:underline">+ Agregar otro hijo(a)</button>
+        </div>
+      </section>
+
+      <!-- Ventana: Mi cuenta / Agregar hijo(a) -->
+      <div id="modalPortal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <form id="formModalPortal" class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4" novalidate>
+          <div class="flex items-start justify-between">
+            <h3 id="mpTitulo" class="text-lg font-bold text-slate-900"></h3>
+            <button type="button" id="mpCerrar" class="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
+          </div>
+          <div id="mpCuerpo" class="space-y-3"></div>
+          <p id="mpError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+          <button id="mpBoton" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-2.5 rounded-xl transition disabled:opacity-60"></button>
+        </form>
+      </div>
+
+      <!-- Indicadores -->
+      <section id="indicadores" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-4"></section>
+
+      <div class="grid lg:grid-cols-[1fr_320px] gap-8 items-start">
+        <!-- Módulos -->
+        <section id="contModulos" class="space-y-8"></section>
+
+        <!-- Próximas actividades -->
+        <aside class="bg-white border border-slate-200 rounded-2xl p-5 lg:sticky lg:top-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-bold text-slate-900">Próximas actividades</h2>
+            <a id="lnkCalendario" href="calendario.html" class="text-xs font-semibold text-blue-700 hover:underline">Ver calendario</a>
+          </div>
+          <ul id="listaActividades" class="space-y-3 text-sm">
+            <li class="text-slate-400">Cargando…</li>
+          </ul>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row justify-between gap-2 text-xs text-slate-500">
+        <span data-institucion></span>
+        <span id="estadoConexion" class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-300"></span>Verificando conexión…</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const CFG = window.SUITE_CONFIG;
+      const esc = Suite.esc;
+
+      // ---------------------------------------------------------------------
+      // Íconos (trazos SVG)
+      // ---------------------------------------------------------------------
+      const ICONOS = {
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        wallet: '<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/><path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>',
+        calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+        check: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+        grade: '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+        book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+        clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14l2 2 4-4"/>',
+        chart: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+        team: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+        award: '<circle cx="12" cy="8" r="6"/><path d="M15.48 12.89L17 22l-5-3-5 3 1.52-9.11"/>',
+        heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+        alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+        scale: '<path d="M12 3v18M7 21h10M3 7h18"/><path d="M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/>',
+        notebook: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        form: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+        key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5"/>'
+      };
+      const icono = (n, cls) => `<svg class="${cls || ''}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n] || ''}</svg>`;
+
+      const COLOR_GRUPO = {
+        'Gestión institucional':   'bg-blue-50 text-blue-700',
+        'Gestión académica':       'bg-emerald-50 text-emerald-700',
+        'Convivencia e inclusión': 'bg-rose-50 text-rose-700',
+        'Familias y comunicación': 'bg-amber-50 text-amber-700'
+      };
+
+      const PERFILES = [
+        { id: 'docente',     titulo: 'Docentes',    sub: 'Aula y dirección de grupo' },
+        { id: 'directivo',   titulo: 'Directivos',  sub: 'Rectoría, coordinación, secretaría' },
+        { id: 'orientacion', titulo: 'Orientación', sub: 'Bienestar e inclusión' },
+        { id: 'acudiente',   titulo: 'Familias',    sub: 'Acudientes' }
+      ];
+      // Con cuentas individuales el perfil exacto lo sabe la base de datos
+      const PERFILES_CUENTAS = [
+        { id: 'personal', titulo: 'Personal del colegio', sub: 'Directivos, docentes y orientación' },
+        { id: 'familia',  titulo: 'Familias',             sub: 'Madres, padres y acudientes' }
+      ];
+      let MODO = 'local';
+      const listaPerfiles = () => MODO === 'cuentas' ? PERFILES_CUENTAS : PERFILES;
+
+      // ---------------------------------------------------------------------
+      // Datos institucionales en la interfaz
+      // ---------------------------------------------------------------------
+      document.querySelectorAll('[data-institucion]').forEach(el => el.textContent = CFG.NOMBRE_INSTITUCION);
+      document.querySelectorAll('[data-sigla]').forEach(el => el.textContent = CFG.SIGLA_INSTITUCION || '');
+      document.querySelectorAll('[data-lema]').forEach(el => el.textContent = CFG.LEMA || '');
+      document.querySelectorAll('[data-ciudad]').forEach(el => el.textContent = CFG.CIUDAD || '');
+      document.querySelectorAll('[data-anio]').forEach(el => el.textContent = CFG.ANIO_LECTIVO);
+      document.querySelectorAll('[data-periodo]').forEach(el => el.textContent = (CFG.PERIODO_ACTUAL || '').replace(/^periodo/i, 'Periodo'));
+
+      const params = new URLSearchParams(location.search);
+      const destino = (params.get('volver') || '').replace(/^\/+/, '');
+      const destinoValido = /^[a-z0-9]+\.html(\?.*)?$/i.test(destino) ? destino : '';
+
+      // ---------------------------------------------------------------------
+      // INICIO DE SESIÓN
+      // ---------------------------------------------------------------------
+      let perfilSel = 'docente';
+      function normalizarPerfil() {
+        const guardado = localStorage.getItem('suite_ultimo_perfil') || '';
+        if (MODO === 'cuentas') perfilSel = (guardado === 'familia' || guardado === 'acudiente') ? 'familia' : 'personal';
+        else perfilSel = PERFILES.some(p => p.id === guardado) ? guardado : 'docente';
+      }
+      const esFamilia = () => perfilSel === 'familia' || perfilSel === 'acudiente';
+
+      function pintarPerfiles() {
+        document.getElementById('perfiles').innerHTML = listaPerfiles().map(p => `
+          <button type="button" role="radio" aria-checked="${p.id === perfilSel}" data-perfil="${p.id}"
+            class="perfil text-left border border-slate-200 bg-white rounded-xl px-3.5 py-3 transition hover:border-slate-400">
+            <span class="block text-sm font-bold">${p.titulo}</span>
+            <span class="perfil-sub block text-[11px] text-slate-500 leading-snug mt-0.5">${p.sub}</span>
+          </button>`).join('');
+        document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
+          perfilSel = b.dataset.perfil;
+          pintarPerfiles();
+          ajustarCampos();
+        }));
+      }
+
+      function ajustarCampos() {
+        const fam = esFamilia();
+        const cuentas = MODO === 'cuentas';
+        document.getElementById('grupoDocPropio').classList.toggle('hidden', !cuentas);
+        document.getElementById('camposFamilia').classList.toggle('hidden', cuentas || !fam);
+        document.getElementById('camposPersonal').classList.toggle('hidden', cuentas || fam);
+        document.getElementById('grupoCorreo').classList.add('hidden');
+        document.getElementById('ayudaLocal').classList.toggle('hidden', cuentas);
+        document.getElementById('ayudaCuentas').classList.toggle('hidden', !cuentas);
+        document.getElementById('btnIrRegistro').classList.toggle('hidden', !(cuentas && fam));
+        const etiqueta = fam ? 'Su número de cédula' : 'Su número de documento';
+        document.getElementById('lblDocPropio').textContent = etiqueta;
+        document.getElementById('lblAcDocumento').textContent = etiqueta;
+        document.getElementById('inClave').placeholder = cuentas ? 'Su contraseña' : (fam ? 'Clave de familias' : '••••••••••');
+        ocultarError();
+      }
+
+      // Cambia entre: iniciar sesión, activar con código y registro de familia
+      function mostrarPanel(panel) {
+        document.getElementById('formLogin').classList.toggle('hidden', panel !== 'login');
+        document.getElementById('formActivar').classList.toggle('hidden', panel !== 'activar');
+        document.getElementById('panelRegistro').classList.toggle('hidden', panel !== 'registro');
+        const textos = {
+          login: ['Iniciar sesión', 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
+          registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.']
+        }[panel];
+        document.getElementById('tituloAcceso').textContent = textos[0];
+        document.getElementById('subtituloAcceso').textContent = textos[1];
+        document.querySelectorAll('#vistaLogin [role=alert]').forEach(el => el.classList.add('hidden'));
+        if (panel === 'registro') irPasoRegistro(1);
+        const foco = { login: 'inDocPropio', activar: 'acDocumento', registro: 'rgDocEst' }[panel];
+        if (MODO === 'cuentas' || panel !== 'login') setTimeout(() => document.getElementById(foco).focus(), 50);
+      }
+      document.getElementById('btnIrActivar').addEventListener('click', () => {
+        document.getElementById('acDocumento').value = document.getElementById('inDocPropio').value;
+        mostrarPanel('activar');
+      });
+      document.getElementById('btnIrRegistro').addEventListener('click', () => mostrarPanel('registro'));
+      document.querySelectorAll('[data-volver-login]').forEach(b => b.addEventListener('click', () => mostrarPanel('login')));
+
+      const errorEn = (id, msg) => { const el = document.getElementById(id); el.textContent = msg; el.classList.remove('hidden'); };
+      const SPINNER = '<svg class="girar inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>';
+      async function conBoton(id, texto, fn) {
+        const btn = document.getElementById(id);
+        const original = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = SPINNER + ' ' + texto;
+        try { await fn(); } finally { btn.disabled = false; btn.innerHTML = original; }
+      }
+      function entrarTrasLogin() {
+        const s = Suite.sesion();
+        localStorage.setItem('suite_ultimo_perfil', perfilSel);
+        const mod = destinoValido && Suite.MODULOS.find(m => m.archivo === destinoValido.split('?')[0]);
+        if (mod && Suite.puedeAbrir(mod, s)) { location.href = destinoValido; return; }
+        mostrarPortal();
+      }
+      function validarClaves(a, b) {
+        if (a.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        if (a !== b) throw new Error('Las dos contraseñas no coinciden.');
+      }
+
+      // ---- Activar cuenta con código
+      document.getElementById('formActivar').addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('acError').classList.add('hidden');
+        conBoton('btnActivar', 'Activando…', async () => {
+          try {
+            const clave = document.getElementById('acClave').value;
+            validarClaves(clave, document.getElementById('acClave2').value);
+            await Suite.cuentas.activar(esFamilia() ? 'familia' : 'personal', document.getElementById('acDocumento').value,
+              document.getElementById('acCodigo').value, clave);
+            ['acClave', 'acClave2', 'acCodigo'].forEach(id => document.getElementById(id).value = '');
+            Suite.aviso('¡Cuenta activada! Desde ahora entre con su documento y su contraseña.', 'exito');
+            entrarTrasLogin();
+          } catch (err) { errorEn('acError', err.message); }
+        });
+      });
+
+      // ---- Registro de familia en dos pasos
+      let rgEstudiante = null;
+      function irPasoRegistro(n) {
+        document.getElementById('formRgPaso1').classList.toggle('hidden', n !== 1);
+        document.getElementById('formRgPaso2').classList.toggle('hidden', n !== 2);
+        document.getElementById('rgPaso1Tag').className = 'px-2.5 py-1 rounded-full ' + (n === 1 ? 'bg-[#10224a] text-white' : 'bg-emerald-600 text-white');
+        document.getElementById('rgPaso2Tag').className = 'px-2.5 py-1 rounded-full ' + (n === 2 ? 'bg-[#10224a] text-white' : 'bg-slate-200 text-slate-500');
+        if (n === 2) setTimeout(() => document.getElementById('rgNombre').focus(), 50);
+      }
+      document.getElementById('formRgPaso1').addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('rg1Error').classList.add('hidden');
+        conBoton('btnRgPaso1', 'Verificando…', async () => {
+          try {
+            const doc = document.getElementById('rgDocEst').value.trim();
+            const cod = document.getElementById('rgCodigo').value.trim();
+            if (!doc || !cod) throw new Error('Escriba el documento del estudiante y el código.');
+            const est = await Suite.cuentas.verificarEstudiante(doc, cod);
+            rgEstudiante = { documento: doc, codigo: cod };
+            document.getElementById('rgEstNombre').textContent = est.nombre;
+            document.getElementById('rgEstCurso').textContent = 'Curso ' + est.curso + ' · ¿Es su hijo(a)? Continúe con sus datos.';
+            irPasoRegistro(2);
+          } catch (err) { errorEn('rg1Error', err.message); }
+        });
+      });
+      document.getElementById('btnRgAtras').addEventListener('click', () => irPasoRegistro(1));
+      document.getElementById('formRgPaso2').addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('rg2Error').classList.add('hidden');
+        conBoton('btnRgPaso2', 'Creando su cuenta…', async () => {
+          try {
+            const clave = document.getElementById('rgClave').value;
+            const nombre = document.getElementById('rgNombre').value.trim();
+            const cedula = document.getElementById('rgCedula').value.trim();
+            if (nombre.split(/\s+/).length < 2) throw new Error('Escriba su nombre y apellido.');
+            if (cedula.length < 3) throw new Error('Escriba su número de cédula: con él ingresará.');
+            validarClaves(clave, document.getElementById('rgClave2').value);
+            await Suite.cuentas.registrarFamilia({
+              documentoEstudiante: rgEstudiante.documento, codigo: rgEstudiante.codigo,
+              nombre, documento: cedula, telefono: document.getElementById('rgTelefono').value.trim(),
+              parentesco: document.getElementById('rgParentesco').value, clave
+            });
+            perfilSel = 'familia';
+            Suite.aviso('¡Bienvenido(a)! Su cuenta quedó creada. Desde ahora entre con su cédula y su contraseña.', 'exito');
+            entrarTrasLogin();
+          } catch (err) { errorEn('rg2Error', err.message); }
+        });
+      });
+
+      function mostrarError(msg) {
+        const el = document.getElementById('loginError');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+      function ocultarError() { document.getElementById('loginError').classList.add('hidden'); }
+
+      document.getElementById('btnVerClave').addEventListener('click', e => {
+        const inp = document.getElementById('inClave');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+        e.currentTarget.textContent = inp.type === 'password' ? 'Mostrar' : 'Ocultar';
+      });
+
+      document.getElementById('formLogin').addEventListener('submit', async e => {
+        e.preventDefault();
+        ocultarError();
+        const btn = document.getElementById('btnIngresar');
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="girar" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg><span>Verificando…</span>';
+        try {
+          if (MODO === 'cuentas') {
+            const doc = document.getElementById('inDocPropio').value.trim();
+            if (!doc) throw new Error('Escriba su número de documento.');
+            if (!document.getElementById('inClave').value) throw new Error('Escriba su contraseña.');
+            await Suite.cuentas.ingresar(esFamilia() ? 'familia' : 'personal', doc, document.getElementById('inClave').value);
+            document.getElementById('inClave').value = '';
+            localStorage.setItem('suite_ultimo_documento', doc);
+            entrarTrasLogin();
+            return;
+          }
+          await Suite.iniciarSesion({
+            rol: perfilSel,
+            nombre: document.getElementById('inNombre').value,
+            correo: document.getElementById('inCorreo').value,
+            documento: document.getElementById('inDocumento').value,
+            clave: document.getElementById('inClave').value
+          });
+          localStorage.setItem('suite_ultimo_perfil', perfilSel);
+          if (perfilSel !== 'acudiente') localStorage.setItem('suite_ultimo_nombre', document.getElementById('inNombre').value.trim());
+          document.getElementById('inClave').value = '';
+          const s = Suite.sesion();
+          const mod = destinoValido && Suite.MODULOS.find(m => m.archivo === destinoValido.split('?')[0]);
+          if (mod && Suite.puedeAbrir(mod, s)) { location.href = destinoValido; return; }
+          mostrarPortal();
+        } catch (err) {
+          mostrarError(err.message || 'No fue posible iniciar sesión.');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Ingresar</span>';
+        }
+      });
+
+      function mostrarLogin() {
+        document.getElementById('vistaPortal').classList.add('hidden');
+        document.getElementById('vistaLogin').classList.remove('hidden');
+        document.getElementById('inNombre').value = localStorage.getItem('suite_ultimo_nombre') || '';
+        document.getElementById('inDocPropio').value = localStorage.getItem('suite_ultimo_documento') || '';
+        const inst = Suite.estadoInstalacion();
+        let aviso = sessionStorage.getItem('suite_aviso_login');
+        if (MODO === 'cuentas' && inst && inst.hay_directivo === false) {
+          aviso = 'Instalación casi lista: falta crear la cuenta de rectoría. Quien instaló la plataforma debe ejecutar en Supabase la última línea de 02_cuentas_y_seguridad.sql; luego el rector(a) entra con "Use su código".';
+        }
+        if (aviso) {
+          sessionStorage.removeItem('suite_aviso_login');
+          const el = document.getElementById('avisoLogin');
+          el.textContent = aviso;
+          el.classList.remove('hidden');
+        }
+        normalizarPerfil();
+        pintarPerfiles();
+        ajustarCampos();
+        mostrarPanel(params.get('familia') === 'nueva' && MODO === 'cuentas' ? 'registro' : 'login');
+        if (MODO === 'cuentas' && params.get('familia') === 'nueva') { perfilSel = 'familia'; pintarPerfiles(); ajustarCampos(); }
+        if (MODO !== 'cuentas') {
+          Suite.docentes().then(lista => {
+            document.getElementById('listaDocentes').innerHTML = lista.map(n => `<option value="${esc(n)}"></option>`).join('');
+          });
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // PORTAL
+      // ---------------------------------------------------------------------
+      function mostrarPortal() {
+        const s = Suite.sesion();
+        if (!s) return mostrarLogin();
+        document.getElementById('vistaLogin').classList.add('hidden');
+        document.getElementById('vistaPortal').classList.remove('hidden');
+
+        const ini = s.nombre.split(/\s+/).filter(Boolean);
+        document.getElementById('hdrNombre').textContent = s.nombre;
+        document.getElementById('hdrRol').textContent = Suite.ROLES[s.rol].etiqueta;
+        document.getElementById('hdrAvatar').textContent = ((ini[0] || '?')[0] + (ini[1] ? ini[1][0] : '')).toUpperCase();
+
+        const h = new Date().getHours();
+        document.getElementById('txtSaludo').textContent = h < 12 ? 'Buenos días' : h < 18 ? 'Buenas tardes' : 'Buenas noches';
+        document.getElementById('txtNombreCorto').textContent = s.rol === 'acudiente' ? 'familia' : capitalizar(ini[0] || '');
+        document.getElementById('txtFecha').textContent = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+        document.getElementById('btnMiCuenta').classList.toggle('hidden', s.modo !== 'cuentas');
+        if (s.rol === 'acudiente') pintarTarjetaFamilia(s);
+
+        renderModulos('');
+        cargarIndicadores(s);
+        cargarActividades(s);
+      }
+
+      function pintarTarjetaFamilia(s) {
+        const t = document.getElementById('tarjetaFamilia');
+        t.classList.remove('hidden');
+        const sel = document.getElementById('famSelector');
+        const varios = (s.estudiantes || []).length > 1;
+        sel.classList.toggle('hidden', !varios);
+        sel.innerHTML = (s.estudiantes || []).map(e => `<option value="${esc(e.documento)}" ${s.estudiante && s.estudiante.documento === e.documento ? 'selected' : ''}>${esc(e.nombre)} · ${esc(e.curso)}</option>`).join('');
+        document.getElementById('btnAgregarHijo').classList.toggle('hidden', s.modo !== 'cuentas');
+        if (!s.estudiante) {
+          document.getElementById('famNombre').textContent = 'Aún no hay estudiantes vinculados';
+          document.getElementById('famCurso').textContent = 'Use "Agregar otro hijo(a)" con el código que entrega el colegio.';
+          document.getElementById('famIniciales').textContent = '?';
+          return;
+        }
+        document.getElementById('famNombre').textContent = s.estudiante.nombre;
+        document.getElementById('famCurso').textContent = `Curso ${s.estudiante.curso} · Documento ${s.estudiante.documento}`;
+        const p = s.estudiante.nombre.split(/\s+/);
+        document.getElementById('famIniciales').textContent = ((p[0] || '')[0] || '') + ((p[2] || p[1] || '')[0] || '');
+      }
+      document.getElementById('famSelector').addEventListener('change', e => {
+        const s = Suite.cambiarEstudiante(e.target.value);
+        pintarTarjetaFamilia(s);
+        Suite.aviso('Ahora está consultando a ' + s.estudiante.nombre, 'info');
+      });
+
+      // ---- Ventana del portal (Mi cuenta / Agregar hijo)
+      let accionModal = null;
+      function abrirModal(titulo, cuerpo, boton, accion) {
+        document.getElementById('mpTitulo').textContent = titulo;
+        document.getElementById('mpCuerpo').innerHTML = cuerpo;
+        document.getElementById('mpBoton').textContent = boton;
+        document.getElementById('mpError').classList.add('hidden');
+        accionModal = accion;
+        document.getElementById('modalPortal').classList.remove('hidden');
+        const primero = document.querySelector('#mpCuerpo input');
+        if (primero) setTimeout(() => primero.focus(), 50);
+      }
+      const cerrarModalPortal = () => document.getElementById('modalPortal').classList.add('hidden');
+      document.getElementById('mpCerrar').addEventListener('click', cerrarModalPortal);
+      document.getElementById('formModalPortal').addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('mpError').classList.add('hidden');
+        conBoton('mpBoton', 'Guardando…', async () => {
+          try { await accionModal(); cerrarModalPortal(); }
+          catch (err) { errorEn('mpError', err.message); }
+        });
+      });
+      const campoModal = (id, etiqueta, tipo, extra) => `
+        <div><label for="${id}" class="block text-sm font-semibold text-slate-700 mb-1.5">${etiqueta}</label>
+        <input id="${id}" type="${tipo || 'text'}" class="campo" ${extra || ''} /></div>`;
+
+      document.getElementById('btnMiCuenta').addEventListener('click', () => {
+        const s = Suite.sesion();
+        abrirModal('Mi cuenta',
+          `<p class="text-sm text-slate-600">${esc(s.nombre)} · ${esc(Suite.ROLES[s.rol].corto)} · Documento ${esc(s.documento || '')}</p>
+           <p class="text-sm font-semibold text-slate-800 pt-2">Cambiar contraseña</p>` +
+          campoModal('mcActual', 'Contraseña actual', 'password', 'autocomplete="current-password"') +
+          campoModal('mcNueva', 'Nueva contraseña', 'password', 'autocomplete="new-password" placeholder="Mínimo 6 caracteres"') +
+          campoModal('mcNueva2', 'Repita la nueva contraseña', 'password', 'autocomplete="new-password"'),
+          'Cambiar contraseña',
+          async () => {
+            const nueva = document.getElementById('mcNueva').value;
+            validarClaves(nueva, document.getElementById('mcNueva2').value);
+            await Suite.cuentas.cambiarClave(document.getElementById('mcActual').value, nueva);
+            Suite.aviso('Contraseña actualizada.', 'exito');
+          });
+      });
+      document.getElementById('btnAgregarHijo').addEventListener('click', () => {
+        abrirModal('Agregar otro hijo(a)',
+          `<p class="text-sm text-slate-600">Escriba el documento del estudiante y el código que le entregó el colegio para él o ella.</p>` +
+          campoModal('ahDoc', 'Documento del estudiante', 'text', 'inputmode="numeric"') +
+          campoModal('ahCodigo', 'Código del estudiante', 'text', 'maxlength="7" class="campo uppercase tracking-[.3em] font-bold text-center"'),
+          'Agregar',
+          async () => {
+            const s = await Suite.cuentas.agregarEstudiante(document.getElementById('ahDoc').value, document.getElementById('ahCodigo').value);
+            pintarTarjetaFamilia(s);
+            Suite.aviso('Estudiante agregado a su cuenta.', 'exito');
+          });
+      });
+
+      function capitalizar(t) { t = String(t || '').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); }
+
+      function renderModulos(filtro) {
+        const s = Suite.sesion();
+        const q = filtro.trim().toLowerCase();
+        const visibles = Suite.MODULOS.filter(m => Suite.puedeAbrir(m, s))
+          .filter(m => !q || (m.titulo + ' ' + m.descripcion).toLowerCase().includes(q));
+        const cont = document.getElementById('contModulos');
+        if (!visibles.length) {
+          cont.innerHTML = '<p class="text-sm text-slate-500 bg-white border border-slate-200 rounded-2xl p-6">No hay módulos que coincidan con la búsqueda.</p>';
+          return;
+        }
+        cont.innerHTML = Suite.GRUPOS.map(g => {
+          const items = visibles.filter(m => m.grupo === g);
+          if (!items.length) return '';
+          return `
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-[.14em] text-slate-500 mb-3">${g}</h2>
+              <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                ${items.map(m => `
+                  <a href="${m.archivo}" class="modulo group bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                      <span class="w-10 h-10 rounded-xl flex items-center justify-center ${COLOR_GRUPO[g]}">${icono(m.icono)}</span>
+                      <span class="modulo-flecha text-slate-400">${'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'}</span>
+                    </div>
+                    <div>
+                      <h3 class="font-bold text-slate-900">${esc(m.titulo)}</h3>
+                      <p class="text-sm text-slate-500 leading-relaxed mt-1">${esc(m.descripcion)}</p>
+                    </div>
+                  </a>`).join('')}
+              </div>
+            </div>`;
+        }).join('');
+      }
+      document.getElementById('buscarModulo').addEventListener('input', e => renderModulos(e.target.value));
+
+      function tarjetaIndicador(titulo, valor, detalle, color) {
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-5">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">${titulo}</p>
+            <p class="text-3xl font-extrabold mt-2 ${color}">${valor}</p>
+            <p class="text-xs text-slate-400 mt-1">${detalle}</p>
+          </div>`;
+      }
+
+      async function cargarIndicadores(s) {
+        const cliente = Suite.db();
+        const estado = document.getElementById('estadoConexion');
+        if (!cliente) {
+          estado.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span>Sin conexión con la base de datos';
+          return;
+        }
+        try {
+          const lista = await Suite.estudiantes();
+          estado.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>Conectado · datos sincronizados';
+          if (s.rol === 'acudiente') return;
+          const cursos = new Set(lista.map(e => e.curso).filter(Boolean));
+          const piar = lista.filter(e => e.tiene_piar).length;
+          const casos = await cliente.from('ley1620_casos').select('id', { count: 'exact', head: true })
+            .eq('colegio_id', Suite.colegioId()).neq('estado_caso', 'Cerrado y Sellado');
+          const ind = document.getElementById('indicadores');
+          ind.innerHTML =
+            tarjetaIndicador('Estudiantes activos', lista.length.toLocaleString('es-CO'), 'Según el directorio SIMAT', 'text-slate-900') +
+            tarjetaIndicador('Cursos', cursos.size, 'Con estudiantes matriculados', 'text-slate-900') +
+            tarjetaIndicador('Con PIAR', piar, 'Estudiantes con ajustes razonables', 'text-amber-600') +
+            tarjetaIndicador('Casos de convivencia', casos.error ? '—' : (casos.count || 0), 'Abiertos (Ley 1620)', 'text-rose-600');
+          ind.classList.remove('hidden');
+        } catch (err) {
+          estado.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span>No se pudo consultar la base de datos';
+        }
+      }
+
+      async function cargarActividades(s) {
+        const ul = document.getElementById('listaActividades');
+        const cliente = Suite.db();
+        if (!Suite.puedeAbrir(Suite.MODULOS.find(m => m.archivo === 'calendario.html'), s)) {
+          document.getElementById('lnkCalendario').classList.add('hidden');
+        }
+        if (!cliente) { ul.innerHTML = '<li class="text-slate-400">Sin conexión.</li>'; return; }
+        const hoy = new Date();
+        const hoyIso = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const { data, error } = await cliente.from('cronograma_actividades')
+          .select('titulo, fecha_inicio, hora_actividad, lugar, publico_objetivo, categoria')
+          .eq('colegio_id', Suite.colegioId())
+          .gte('fecha_inicio', hoyIso)
+          .order('fecha_inicio', { ascending: true })
+          .limit(8);
+        if (error) { ul.innerHTML = '<li class="text-slate-400">No se pudo cargar el calendario.</li>'; return; }
+        let items = data || [];
+        if (s.rol === 'acudiente') items = items.filter(a => !/docente|directiv/i.test(a.publico_objetivo || ''));
+        items = items.slice(0, 5);
+        if (!items.length) { ul.innerHTML = '<li class="text-slate-400">No hay actividades próximas programadas.</li>'; return; }
+        ul.innerHTML = items.map(a => {
+          const f = new Date(a.fecha_inicio + 'T12:00:00');
+          return `
+            <li class="flex gap-3">
+              <div class="w-12 shrink-0 text-center rounded-lg bg-slate-50 border border-slate-200 py-1.5">
+                <p class="text-[10px] uppercase font-bold text-rose-600">${f.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}</p>
+                <p class="text-lg font-extrabold leading-none text-slate-900">${f.getDate()}</p>
+              </div>
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-900 truncate">${esc(a.titulo)}</p>
+                <p class="text-xs text-slate-500">${esc([a.hora_actividad, a.lugar].filter(Boolean).join(' · '))}</p>
+                <p class="text-xs text-slate-400">${esc(a.publico_objetivo || '')}</p>
+              </div>
+            </li>`;
+        }).join('');
+      }
+
+      document.getElementById('btnSalir').addEventListener('click', () => Suite.cerrarSesion());
+
+      // ---------------------------------------------------------------------
+      Suite.modoAcceso(true).then(m => {
+        MODO = m;
+        document.getElementById('cargandoInicio').remove();
+        const s = Suite.sesion();
+        if (s && MODO === 'cuentas' && s.modo !== 'cuentas') localStorage.removeItem('suite_sesion_v1');
+        Suite.sesion() ? mostrarPortal() : mostrarLogin();
+      });
+    })();
+  </script>
+</body>
+</html>

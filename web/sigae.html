@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asistencia escolar · Suite Escolar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div id="app"></div>
+
+  <script>
+    (function() {
+      const appEl = document.getElementById('app');
+
+      window.onerror = function(msg, url, line) {
+        appEl.innerHTML = '<div class="max-w-xl mx-auto mt-10 p-5 bg-red-50 border border-red-300 rounded-xl text-red-900 text-sm"><strong>Error en SIGAE:</strong> ' + msg + ' (Línea ' + line + ')</div>';
+      };
+
+      const supabaseClient = (typeof window.initSuiteSupabase === 'function') ? window.initSuiteSupabase() : null;
+      const useCloud = Boolean(supabaseClient);
+      const COLEGIO_ID = (typeof window.getColegioId === 'function') ? window.getColegioId() : 'tomas-carrasquilla-ied';
+
+      let state = {
+        courses: [],
+        subjects: [
+          { id: 'Matemáticas', name: 'Matemáticas', tolerance: 10, teacher: '' }
+        ],
+        students: [],
+        sessions: {},
+        excuses: JSON.parse(localStorage.getItem('sigae_excuses_v2') || '[]')
+      };
+      // Quien llama a lista es el usuario con sesión iniciada
+      const DOCENTE_SESION = (window.Suite && Suite.nombreUsuario()) || '';
+      let excusasEnNube = false;
+
+      let activeTab = 'asistencia';
+      let selDate = new Date().toISOString().slice(0, 10);
+      let selCourse = '701';
+      let selSubject = 'Matemáticas';
+      let selBlock = 'Bloque 1 (6:30 - 8:20)';
+      let workingRecords = {};
+      let notification = '';
+      let isSaving = false;
+
+      const STATUS_META = {
+        'PRESENTE': { label: 'Presente', bg: 'bg-emerald-600 text-white', badge: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+        'RETARDO': { label: 'Retardo', bg: 'bg-amber-500 text-white', badge: 'bg-amber-100 text-amber-800 border-amber-300' },
+        'AUSENCIA': { label: 'Ausencia', bg: 'bg-rose-600 text-white', badge: 'bg-rose-100 text-rose-800 border-rose-300' },
+        'EVASION': { label: 'Evasión', bg: 'bg-purple-700 text-white', badge: 'bg-purple-100 text-purple-800 border-purple-300' },
+        'EXCUSA_PENDIENTE': { label: 'Excusa Pend.', bg: 'bg-sky-600 text-white', badge: 'bg-sky-100 text-sky-800 border-sky-300' },
+        'AUSENCIA_JUSTIFICADA': { label: 'Aus. Justificada', bg: 'bg-teal-600 text-white', badge: 'bg-teal-100 text-teal-800 border-teal-300' },
+        'RETARDO_JUSTIFICADO': { label: 'Ret. Justificado', bg: 'bg-indigo-600 text-white', badge: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
+        'SIN_MARCAR': { label: 'Sin marcar', bg: 'bg-slate-200 text-slate-700', badge: 'bg-slate-100 text-slate-500 border-slate-300' }
+      };
+
+      function showNotice(msg) {
+        notification = msg;
+        render();
+        setTimeout(() => { notification = ''; render(); }, 4500);
+      }
+
+      function getSessionKey() {
+        return `${selDate}_${selCourse}_${selSubject}_${selBlock}`;
+      }
+
+      function loadWorkingRecords() {
+        const key = getSessionKey();
+        const existing = state.sessions[key];
+        const courseStudents = state.students.filter(s => String(s.courseId) === String(selCourse));
+        workingRecords = {};
+        courseStudents.forEach(st => {
+          if (existing && existing.records && existing.records[st.doc]) {
+            workingRecords[st.doc] = { ...existing.records[st.doc] };
+          } else {
+            workingRecords[st.doc] = { status: 'SIN_MARCAR', delay: 0, obs: '' };
+          }
+        });
+      }
+
+      function render() {
+        const courseStudents = state.students
+          .filter(s => String(s.courseId) === String(selCourse))
+          .sort((a, b) => a.fullName.localeCompare(b.fullName));
+
+        const currentSubjectObj = state.subjects.find(s => s.name === selSubject || s.id === selSubject) || {
+          name: selSubject,
+          teacher: DOCENTE_SESION,
+          tolerance: 10
+        };
+
+        let totalSes = Object.keys(state.sessions).length;
+        let totPres = 0, totRet = 0, totAus = 0, totEva = 0;
+        Object.values(state.sessions).forEach(s => {
+          Object.values(s.records).forEach(r => {
+            if (r.status === 'PRESENTE') totPres++;
+            if (r.status === 'RETARDO' || r.status === 'RETARDO_JUSTIFICADO') totRet++;
+            if (r.status === 'AUSENCIA' || r.status === 'AUSENCIA_JUSTIFICADA') totAus++;
+            if (r.status === 'EVASION') totEva++;
+          });
+        });
+
+        appEl.innerHTML = `
+          <div class="min-h-screen flex flex-col md:flex-row">
+            <aside class="w-full md:w-64 bg-blue-950 text-white p-5 flex flex-col justify-between no-print">
+              <div>
+                <div class="mb-6 pb-4 border-b border-blue-800">
+                  <span class="text-[10px] uppercase tracking-wider px-2 py-1 bg-blue-700 rounded font-bold">SIGAE • Suite Escolar</span>
+                  <h1 class="text-xl font-extrabold mt-2">Asistencia Escolar</h1>
+                  <p class="text-xs text-blue-200 mt-0.5">${window.SUITE_CONFIG.NOMBRE_INSTITUCION}</p>
+                </div>
+                <nav class="space-y-1.5">
+                  <button onclick="setTab('asistencia')" class="w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab==='asistencia' ? 'bg-blue-700 text-white shadow' : 'text-blue-200 hover:bg-blue-900'}">📋 1. Llamado a Lista</button>
+                  <button onclick="setTab('panel')" class="w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab==='panel' ? 'bg-blue-700 text-white shadow' : 'text-blue-200 hover:bg-blue-900'}">📊 2. Indicadores SAT</button>
+                  <button onclick="setTab('excusas')" class="w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab==='excusas' ? 'bg-blue-700 text-white shadow' : 'text-blue-200 hover:bg-blue-900'}">📑 3. Excusas Médicas</button>
+                  <button onclick="setTab('estudiantes')" class="w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab==='estudiantes' ? 'bg-blue-700 text-white shadow' : 'text-blue-200 hover:bg-blue-900'}">🎓 4. Directorio Activo (${state.students.length})</button>
+                  <button onclick="setTab('reportes')" class="w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab==='reportes' ? 'bg-blue-700 text-white shadow' : 'text-blue-200 hover:bg-blue-900'}">📈 5. Reporte Consolidado</button>
+                </nav>
+              </div>
+              <div class="mt-8 pt-4 border-t border-blue-900 text-xs space-y-2">
+                <div class="${useCloud ? 'text-emerald-300' : 'text-amber-300'} font-bold">
+                  ${useCloud ? '🟢 En línea' : '🟡 Sin conexión'}
+                </div>
+                <button onclick="sincronizarDesdeSupabase()" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-1.5 px-2.5 rounded-lg border border-blue-700">
+                  🔄 Sincronizar Datos
+                </button>
+              </div>
+            </aside>
+
+            <main class="flex-1 p-6 max-w-7xl mx-auto w-full">
+              ${notification ? `<div class="mb-4 p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold text-sm shadow-sm">${notification}</div>` : ''}
+
+              ${activeTab === 'asistencia' ? `
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
+                  <div class="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100">
+                    <div>
+                      <h2 class="text-xl font-bold text-blue-950">Registro Diario de Asistencia por Curso</h2>
+                      <p class="text-xs text-slate-500 mt-0.5">
+                        Asignatura: <strong>${currentSubjectObj.name}</strong> • Docente: <span class="font-bold text-blue-800">${currentSubjectObj.teacher}</span>
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button onclick="markAllPresent()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm">
+                        ✓ Marcar Todos Presentes
+                      </button>
+                      <button onclick="saveSession()" ${isSaving ? 'disabled' : ''} class="px-5 py-2 bg-blue-800 hover:bg-blue-900 text-white rounded-lg text-xs font-bold shadow-sm">
+                        ${isSaving ? 'Guardando...' : '💾 Guardar Asistencia'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">1. Fecha de Clase</label>
+                      <input type="date" value="${selDate}" onchange="changeFilter('date', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">2. Curso</label>
+                      <select onchange="changeFilter('course', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold bg-blue-50 text-blue-950">
+                        ${state.courses.map(c => {
+                          const cnt = state.students.filter(s => String(s.courseId) === String(c.code)).length;
+                          return `<option value="${c.code}" ${String(c.code)===String(selCourse)?'selected':''}>Curso ${c.code} (${cnt} est.)</option>`;
+                        }).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">3. Asignatura</label>
+                      <select onchange="changeFilter('subject', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold bg-blue-50 text-blue-950">
+                        ${state.subjects.map(s => `<option value="${s.name}" ${s.name===selSubject?'selected':''}>${s.name} — ${s.teacher}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">4. Bloque Horario</label>
+                      <select onchange="changeFilter('block', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        ${['Bloque 1 (6:30 - 8:20)', 'Bloque 2 (8:40 - 10:30)', 'Bloque 3 (10:50 - 12:30)', 'Jornada Única'].map(b => `<option value="${b}" ${b===selBlock?'selected':''}>${b}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                          <th class="py-3 px-3">Documento</th>
+                          <th class="py-3 px-3">Estudiante</th>
+                          <th class="py-3 px-3">Estado</th>
+                          <th class="py-3 px-3">Marcación Rápida</th>
+                          <th class="py-3 px-3">Min. Retardo / Observación</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-200 text-sm">
+                        ${courseStudents.length === 0 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400">No hay estudiantes activos en el curso ${selCourse}. Cambia de curso arriba o presiona Sincronizar Datos.</td></tr>` : ''}
+                        ${courseStudents.map(st => {
+                          const rec = workingRecords[st.doc] || { status: 'SIN_MARCAR', delay: 0, obs: '' };
+                          const meta = STATUS_META[rec.status] || STATUS_META['SIN_MARCAR'];
+                          return `
+                            <tr class="hover:bg-slate-50">
+                              <td class="py-3 px-3 font-mono text-xs text-slate-500">${st.doc}</td>
+                              <td class="py-3 px-3 font-bold text-slate-900">
+                                ${st.fullName}
+                                ${st.tienePiar ? '<span class="ml-1.5 bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">PIAR</span>' : ''}
+                              </td>
+                              <td class="py-3 px-3">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${meta.badge}">${meta.label}</span>
+                              </td>
+                              <td class="py-3 px-3">
+                                <div class="flex flex-wrap gap-1">
+                                  ${['PRESENTE','RETARDO','AUSENCIA','EVASION','EXCUSA_PENDIENTE','AUSENCIA_JUSTIFICADA'].map(k => `
+                                    <button onclick="setStatus('${st.doc}','${k}')" class="px-2 py-1 rounded text-xs font-semibold border transition ${rec.status===k ? STATUS_META[k].bg : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                                      ${STATUS_META[k].label}
+                                    </button>
+                                  `).join('')}
+                                </div>
+                              </td>
+                              <td class="py-3 px-3">
+                                <div class="flex items-center gap-2">
+                                  ${(rec.status==='RETARDO' || rec.status==='RETARDO_JUSTIFICADO') ? `
+                                    <input type="number" min="1" max="120" value="${rec.delay || 10}" onchange="setDelay('${st.doc}', this.value)" class="w-16 border border-amber-400 bg-amber-50 rounded px-2 py-1 text-xs font-bold" />
+                                    <span class="text-xs text-amber-700">min</span>
+                                  ` : ''}
+                                  <input type="text" placeholder="Observación..." value="${rec.obs || ''}" onchange="setObs('${st.doc}', this.value)" class="border border-slate-200 rounded px-2.5 py-1 text-xs w-full" />
+                                </div>
+                              </td>
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${activeTab === 'panel' ? `
+                <div class="space-y-6">
+                  <h2 class="text-xl font-bold text-blue-950">Indicadores Consolidados de Asistencia</h2>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div class="text-xs text-slate-500 uppercase font-bold">Estudiantes</div><div class="text-2xl font-extrabold mt-1 text-blue-950">${state.students.length}</div></div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div class="text-xs text-slate-500 uppercase font-bold">Sesiones Reg.</div><div class="text-2xl font-extrabold mt-1 text-blue-700">${totalSes}</div></div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div class="text-xs text-emerald-600 uppercase font-bold">Presentes</div><div class="text-2xl font-extrabold mt-1 text-emerald-700">${totPres}</div></div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div class="text-xs text-amber-600 uppercase font-bold">Retardos</div><div class="text-2xl font-extrabold mt-1 text-amber-600">${totRet}</div></div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div class="text-xs text-rose-600 uppercase font-bold">Ausencias</div><div class="text-2xl font-extrabold mt-1 text-rose-600">${totAus}</div></div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm"><div class="text-xs text-purple-600 uppercase font-bold">Evasiones</div><div class="text-2xl font-extrabold mt-1 text-purple-700">${totEva}</div></div>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${activeTab === 'excusas' ? `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <form onsubmit="addExcuse(event)" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-bold text-blue-950">Radicar Excusa Médica o Familiar</h3>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Estudiante</label>
+                      <select name="studentDoc" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        ${state.students.map(s => `<option value="${s.doc}">[${s.courseId}] ${s.fullName}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Fecha</label>
+                      <input type="date" name="date" value="${selDate}" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Motivo</label>
+                      <input type="text" name="reason" placeholder="Ej. Incapacidad médica EPS" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Observaciones</label>
+                      <textarea name="notes" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-blue-800 hover:bg-blue-900 text-white rounded-lg text-sm font-bold">Guardar Excusa</button>
+                  </form>
+                  <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-blue-950 mb-4">Excusas Registradas</h3>
+                    <div class="space-y-3">
+                      ${state.excuses.length === 0 ? '<p class="text-sm text-slate-400">No hay excusas radicadas aún.</p>' : ''}
+                      ${state.excuses.map(ex => {
+                        const st = state.students.find(s => s.doc === ex.studentDoc);
+                        return `
+                          <div class="p-4 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                              <div class="font-bold text-slate-900">${st ? st.fullName : ex.studentDoc} <span class="text-xs font-normal text-slate-500">• Fecha: ${ex.date}</span></div>
+                              <div class="text-sm text-slate-700 mt-0.5">Motivo: <strong>${ex.reason}</strong></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                              <span class="px-2.5 py-1 rounded text-xs font-bold ${ex.status==='ACEPTADA'?'bg-emerald-100 text-emerald-800':ex.status==='RECHAZADA'?'bg-rose-100 text-rose-800':'bg-amber-100 text-amber-800'}">${ex.status}</span>
+                              ${ex.status === 'PENDIENTE' ? `
+                                <button onclick="resolveExcuse('${ex.id}','ACEPTADA')" class="px-3 py-1 bg-emerald-600 text-white rounded text-xs font-bold">Aceptar</button>
+                                <button onclick="resolveExcuse('${ex.id}','RECHAZADA')" class="px-3 py-1 bg-rose-600 text-white rounded text-xs font-bold">Rechazar</button>
+                              ` : ''}
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${activeTab === 'estudiantes' ? `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                  <h3 class="font-bold text-blue-950 text-base">Estudiantes Activos (${state.students.length})</h3>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                      <thead><tr class="border-b bg-slate-50 text-xs uppercase text-slate-500"><th class="p-2.5">Documento</th><th class="p-2.5">Estudiante</th><th class="p-2.5">Curso</th></tr></thead>
+                      <tbody class="divide-y">
+                        ${state.students.map(st => `<tr><td class="p-2.5 font-mono text-xs">${st.doc}</td><td class="p-2.5 font-bold">${st.fullName}</td><td class="p-2.5">${st.courseId}</td></tr>`).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${activeTab === 'reportes' ? `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                  <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                    <h3 class="text-lg font-bold text-blue-950">Consolidado de Asistencia</h3>
+                    <div class="flex gap-2 no-print">
+                      <button onclick="exportExcel()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold">📥 Exportar Excel</button>
+                      <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-xs font-bold">🖨️ Imprimir</button>
+                    </div>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm border-collapse">
+                      <thead>
+                        <tr class="border-b bg-slate-50 text-xs uppercase text-slate-500">
+                          <th class="p-2.5">Estudiante</th><th class="p-2.5">Curso</th><th class="p-2.5 text-center">Sesiones</th><th class="p-2.5 text-center">Presentes</th><th class="p-2.5 text-center">Retardos</th><th class="p-2.5 text-center">Ausencias</th><th class="p-2.5 text-right">% Asistencia</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y">
+                        ${state.students.map(st => {
+                          let total = 0, pres = 0, ret = 0, aus = 0, just = 0;
+                          Object.values(state.sessions).forEach(sess => {
+                            const r = sess.records[st.doc];
+                            if (r && r.status !== 'SIN_MARCAR') {
+                              total++;
+                              if (r.status === 'PRESENTE') pres++;
+                              if (r.status === 'RETARDO' || r.status === 'RETARDO_JUSTIFICADO') ret++;
+                              if (r.status === 'AUSENCIA') aus++;
+                              if (r.status === 'AUSENCIA_JUSTIFICADA') just++;
+                            }
+                          });
+                          const pct = total > 0 ? Math.round(((pres + ret + just) / total) * 100) : 100;
+                          return `<tr><td class="p-2.5 font-bold">${st.fullName}</td><td class="p-2.5">${st.courseId}</td><td class="p-2.5 text-center">${total}</td><td class="p-2.5 text-center">${pres}</td><td class="p-2.5 text-center">${ret}</td><td class="p-2.5 text-center">${aus}</td><td class="p-2.5 text-right font-bold">${pct}%</td></tr>`;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ` : ''}
+            </main>
+          </div>
+        `;
+      }
+
+      window.setTab = function(t) { activeTab = t; render(); };
+      window.changeFilter = function(field, val) {
+        if (field === 'date') selDate = val;
+        if (field === 'course') selCourse = val;
+        if (field === 'subject') selSubject = val;
+        if (field === 'block') selBlock = val;
+        loadWorkingRecords();
+        render();
+      };
+      window.setStatus = function(doc, status) {
+        if (!workingRecords[doc]) workingRecords[doc] = { status: 'SIN_MARCAR', delay: 0, obs: '' };
+        workingRecords[doc].status = status;
+        if (status === 'RETARDO' && !workingRecords[doc].delay) workingRecords[doc].delay = 10;
+        render();
+      };
+      window.setDelay = function(doc, val) { if (workingRecords[doc]) workingRecords[doc].delay = parseInt(val || '0', 10); };
+      window.setObs = function(doc, val) { if (workingRecords[doc]) workingRecords[doc].obs = val; };
+      window.markAllPresent = function() {
+        Object.keys(workingRecords).forEach(doc => { workingRecords[doc].status = 'PRESENTE'; workingRecords[doc].delay = 0; });
+        render();
+      };
+
+      window.saveSession = async function() {
+        const courseStudents = state.students.filter(s => String(s.courseId) === String(selCourse));
+        if (!courseStudents.length) return alert('No hay estudiantes en este curso.');
+        isSaving = true;
+        render();
+
+        const subjObj = state.subjects.find(s => s.name === selSubject || s.id === selSubject);
+        const docenteNombre = DOCENTE_SESION || (subjObj && subjObj.teacher) || 'Docente';
+
+        const lote = courseStudents
+          .filter(st => workingRecords[st.doc] && workingRecords[st.doc].status !== 'SIN_MARCAR')
+          .map(st => ({
+            colegio_id: COLEGIO_ID,
+            fecha: selDate,
+            curso: selCourse,
+            asignatura: selSubject,
+            bloque: selBlock,
+            docente: docenteNombre,
+            documento_estudiante: st.doc,
+            nombre_estudiante: st.fullName,
+            estado: workingRecords[st.doc].status,
+            minutos_retardo: workingRecords[st.doc].delay || 0,
+            observacion: workingRecords[st.doc].obs || '',
+            updated_at: new Date().toISOString()
+          }));
+
+        if (!lote.length) {
+          isSaving = false;
+          render();
+          return alert('Marca al menos un estudiante antes de guardar.');
+        }
+
+        if (useCloud) {
+          const { error } = await supabaseClient
+            .from('sigae_asistencia')
+            .upsert(lote, { onConflict: 'colegio_id,fecha,curso,asignatura,bloque,documento_estudiante' });
+          isSaving = false;
+          if (error) {
+            render();
+            return alert('No se pudo guardar la asistencia: ' + error.message);
+          }
+          await sincronizarDesdeSupabase();
+          showNotice('✅ Asistencia guardada (' + lote.length + ' registros)');
+        }
+      };
+
+      window.addExcuse = async function(e) {
+        e.preventDefault();
+        const f = e.target;
+        const nueva = { id: 'ex_' + Date.now(), studentDoc: f.studentDoc.value, date: f.date.value, reason: f.reason.value, status: 'PENDIENTE', notes: f.notes.value };
+        if (useCloud && excusasEnNube) {
+          const { error } = await supabaseClient.from('sigae_excusas').insert([{
+            colegio_id: COLEGIO_ID, documento_estudiante: nueva.studentDoc, fecha: nueva.date,
+            motivo: nueva.reason, observacion: nueva.notes, estado: 'PENDIENTE', registrado_por: DOCENTE_SESION
+          }]);
+          if (error) return alert('No se pudo registrar la excusa: ' + error.message);
+          f.reset();
+          await sincronizarDesdeSupabase();
+        } else {
+          state.excuses.unshift(nueva);
+          localStorage.setItem('sigae_excuses_v2', JSON.stringify(state.excuses));
+          f.reset();
+        }
+        showNotice('✅ Excusa registrada');
+      };
+
+      window.resolveExcuse = async function(excId, decision) {
+        const ex = state.excuses.find(x => x.id === excId);
+        if (!ex) return;
+        ex.status = decision;
+        if (useCloud && excusasEnNube) {
+          await supabaseClient.from('sigae_excusas').update({ estado: decision, resuelto_por: DOCENTE_SESION }).eq('id', ex.id);
+        } else {
+          localStorage.setItem('sigae_excuses_v2', JSON.stringify(state.excuses));
+        }
+        if (decision === 'ACEPTADA' && useCloud) {
+          await supabaseClient.from('sigae_asistencia').update({ estado: 'AUSENCIA_JUSTIFICADA' }).eq('colegio_id', COLEGIO_ID).eq('fecha', ex.date).eq('documento_estudiante', ex.studentDoc);
+          await sincronizarDesdeSupabase();
+        }
+        showNotice('✅ Excusa ' + decision);
+      };
+
+      window.exportExcel = function() {
+        const filas = state.students.map(st => ({ Documento: st.doc, Estudiante: st.fullName, Curso: st.courseId }));
+        const ws = XLSX.utils.json_to_sheet(filas);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'SIGAE');
+        XLSX.writeFile(wb, `SIGAE_${COLEGIO_ID}_${selDate}.xlsx`);
+      };
+
+      window.sincronizarDesdeSupabase = async function() {
+        loadWorkingRecords();
+        render();
+        if (!useCloud) return;
+
+        try {
+          const [coreRes, cargaRes, asistRes, excRes] = await Promise.all([
+            supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
+            supabaseClient.from('notas_carga_academica').select('*').eq('colegio_id', COLEGIO_ID),
+            supabaseClient.from('sigae_asistencia').select('*').eq('colegio_id', COLEGIO_ID),
+            supabaseClient.from('sigae_excusas').select('*').eq('colegio_id', COLEGIO_ID).order('created_at', { ascending: false })
+          ]);
+
+          excusasEnNube = !excRes.error;
+          if (excusasEnNube) {
+            const locales = state.excuses.filter(x => String(x.id).startsWith('ex_'));
+            if (locales.length) {
+              // Migra una sola vez las excusas que estaban guardadas solo en este navegador
+              await supabaseClient.from('sigae_excusas').insert(locales.map(x => ({
+                colegio_id: COLEGIO_ID, documento_estudiante: x.studentDoc, fecha: x.date,
+                motivo: x.reason, observacion: x.notes, estado: x.status, registrado_por: DOCENTE_SESION
+              })));
+              localStorage.removeItem('sigae_excuses_v2');
+            }
+            const excRes2 = locales.length
+              ? await supabaseClient.from('sigae_excusas').select('*').eq('colegio_id', COLEGIO_ID).order('created_at', { ascending: false })
+              : excRes;
+            state.excuses = (excRes2.data || []).map(x => ({
+              id: x.id, studentDoc: x.documento_estudiante, date: x.fecha, reason: x.motivo, status: x.estado, notes: x.observacion || ''
+            }));
+          }
+
+          state.students = (coreRes.data || []).map(e => ({
+            doc: String(e.documento || '').trim(),
+            fullName: (e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`).trim().toUpperCase(),
+            courseId: String(e.curso || '701').trim(),
+            tienePiar: Boolean(e.tiene_piar)
+          }));
+
+          const cursosSet = new Set();
+          state.students.forEach(s => { if (s.courseId) cursosSet.add(s.courseId); });
+          state.courses = Array.from(cursosSet).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map(cod => ({ id: cod, code: cod }));
+
+          if (state.students.length > 0 && !state.students.some(s => s.courseId === selCourse)) {
+            selCourse = state.students[0].courseId;
+          }
+
+          if (cargaRes.data && cargaRes.data.length > 0) {
+            const mapaSubj = new Map();
+            cargaRes.data.forEach(c => {
+              const nom = String(c.asignatura || '').trim();
+              if (nom && !mapaSubj.has(nom.toLowerCase())) {
+                mapaSubj.set(nom.toLowerCase(), { id: nom, name: nom, tolerance: 10, teacher: c.docente_nombre || 'Docente Titular' });
+              }
+            });
+            state.subjects = Array.from(mapaSubj.values());
+            selSubject = state.subjects[0].name;
+          }
+
+          const sesionesMap = {};
+          (asistRes.data || []).forEach(r => {
+            const key = `${r.fecha}_${r.curso}_${r.asignatura}_${r.bloque}`;
+            if (!sesionesMap[key]) sesionesMap[key] = { date: r.fecha, courseId: r.curso, subjectId: r.asignatura, block: r.bloque, records: {} };
+            sesionesMap[key].records[String(r.documento_estudiante).trim()] = { status: r.estado, delay: r.minutos_retardo || 0, obs: r.observacion || '' };
+          });
+          state.sessions = sesionesMap;
+
+          loadWorkingRecords();
+          render();
+        } catch (err) {
+          showNotice('⚠️ Aviso de sincronización: ' + err.message);
+        }
+      };
+
+      render();
+      sincronizarDesdeSupabase();
+    })();
+  </script>
+  <script>
+    Suite.integrar({});
+  </script>
+</body>
+</html>

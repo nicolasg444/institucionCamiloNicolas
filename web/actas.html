@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor Centralizado de Actas Institucionales | Áreas, Gestión y Comités</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; font-size: 11px !important; }
+      .print-clean { box-shadow: none !important; border: 1px solid #94a3b8 !important; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- BARRA SUPERIOR INSTITUCIONAL -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-11 h-10 flex items-center justify-center text-xs shadow">
+          ACTA
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Gestor de Actas: Áreas, Gestión y Comités</h1>
+          <p class="text-xs text-blue-200">Trazabilidad de Reuniones, Compromisos, Firmas Digitales y Sello SHA-256</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3">
+        <span id="roleBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dbBadge" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- PESTAÑAS DE NAVEGACIÓN -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
+      <div class="flex flex-wrap gap-2">
+        <button id="tabArchivo" onclick="switchTab('archivo')" class="px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm">
+          1. Archivo Histórico & Seguimiento de Compromisos
+        </button>
+        <button id="tabRedactar" onclick="switchTab('redactar')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          2. Redactar Nueva Acta + Firmas Digitales
+        </button>
+        <button id="tabVistaOficial" onclick="switchTab('vistaOficial')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          3. Formato Oficial Imprimible (PDF) & Sello SHA-256
+        </button>
+      </div>
+      <span id="badgeInstitucion" class="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200"></span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: ARCHIVO HISTÓRICO Y SEGUIMIENTO DE COMPROMISOS             -->
+    <!-- ===================================================================== -->
+    <div id="viewArchivo" class="space-y-5">
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-slate-500 uppercase">Total Actas Archivadas</p>
+          <p id="kpiTotalActas" class="text-2xl font-extrabold text-blue-950 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl border-l-4 border-emerald-600 border-y border-r border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-emerald-700 uppercase">Cerradas y Selladas</p>
+          <p id="kpiSelladas" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl border-l-4 border-amber-500 border-y border-r border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-amber-700 uppercase">Compromisos Pendientes</p>
+          <p id="kpiCompPendientes" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl border-l-4 border-blue-600 border-y border-r border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-blue-700 uppercase">Compromisos Cumplidos</p>
+          <p id="kpiCompCumplidos" class="text-2xl font-extrabold text-blue-800 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Filtros y Listado -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-blue-900">Directorio Institucional de Actas</h3>
+            <p class="text-xs text-slate-500">Filtre por tipo de reunión, área o comité para revisar acuerdos y actualizar compromisos</p>
+          </div>
+          <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+            <select id="filtroCategoria" onchange="renderListaActas()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+              <option value="TODAS">Todas las instancias</option>
+              <option value="Reunión de Área">Reunión de Área</option>
+              <option value="Gestión Directiva / Administrativa">Gestión Directiva / Administrativa</option>
+              <option value="Consejo Académico">Consejo Académico</option>
+              <option value="Consejo Directivo">Consejo Directivo</option>
+              <option value="Comité de Calidad / SIEE">Comité de Calidad / SIEE</option>
+              <option value="Otro Comité Institucional">Otro Comité Institucional</option>
+            </select>
+            <input type="text" id="filtroTexto" onkeyup="renderListaActas()" placeholder="Buscar número, tema o área..."
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+          </div>
+        </div>
+
+        <div id="listaActasContainer" class="space-y-4"></div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: REDACTAR NUEVA ACTA + COMPROMISOS + FIRMAS DIGITALES       -->
+    <!-- ===================================================================== -->
+    <div id="viewRedactar" class="hidden">
+      <form id="formNuevaActa" onsubmit="guardarActa(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+
+        <!-- Columna Izquierda: Metadatos y Desarrollo -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-7 space-y-3">
+          <h3 class="text-base font-bold text-blue-900 border-b border-slate-100 pb-2">
+            Encabezado y Desarrollo de la Reunión
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">N.º de Acta *</label>
+              <input type="text" id="aNum" required placeholder="Ej. ACTA-MAT-2026-01" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-bold text-blue-950" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Tipo de Reunión / Instancia *</label>
+              <select id="aCat" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold">
+                <option value="Reunión de Área">Reunión de Área</option>
+                <option value="Gestión Directiva / Administrativa">Gestión Directiva / Administrativa</option>
+                <option value="Consejo Académico">Consejo Académico</option>
+                <option value="Consejo Directivo">Consejo Directivo</option>
+                <option value="Comité de Calidad / SIEE">Comité de Calidad / SIEE</option>
+                <option value="Otro Comité Institucional">Otro Comité Institucional</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Área / Comité / Dependencia *</label>
+              <input type="text" id="aDep" required placeholder="Ej. Área de Matemáticas / PRAE" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Fecha *</label>
+              <input type="date" id="aFecha" required class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Hora Inicio</label>
+              <input type="time" id="aHoraIni" value="07:00" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Hora Fin</label>
+              <input type="time" id="aHoraFin" value="09:00" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Lugar / Modalidad</label>
+              <input type="text" id="aLugar" value="Sala de Profesores" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Orden del Día *</label>
+            <textarea id="aOrden" rows="3" required placeholder="1. Verificación de asistencia&#10;2. Lectura del acta anterior&#10;3. Revisión de avance curricular / proyectos..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Desarrollo y Síntesis de Intervenciones *</label>
+            <textarea id="aDesarrollo" rows="5" required placeholder="Relato estructurado de los puntos tratados, análisis pedagógicos o administrativos..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Decisiones y Acuerdos Aprobados</label>
+            <textarea id="aDecisiones" rows="3" placeholder="Resoluciones adoptadas por consenso o votación..." class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Compromisos y Firmas Digitales -->
+        <div class="lg:col-span-5 space-y-5">
+
+          <!-- Bloque Compromisos -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+              <h3 class="text-sm font-bold text-blue-900">Compromisos y Tareas Asignadas</h3>
+              <button type="button" onclick="agregarCompromisoRow()" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-2.5 py-1 rounded text-[11px]">
+                + Agregar Compromiso
+              </button>
+            </div>
+            <div id="compromisosEditorContainer" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Bloque Firmas Digitales de Asistentes -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+              <div>
+                <h3 class="text-sm font-bold text-blue-900">Firmas Digitales de Asistentes</h3>
+                <p class="text-[11px] text-slate-500">Nombre completo, cargo/estamento y firma manuscrita</p>
+              </div>
+              <button type="button" onclick="agregarFirmanteRow()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-2.5 py-1 rounded text-[11px]">
+                + Agregar Firmante
+              </button>
+            </div>
+            <div id="firmantesEditorContainer" class="space-y-3"></div>
+          </div>
+
+          <button type="submit" class="w-full bg-blue-900 hover:bg-blue-950 text-white font-bold py-3 rounded-xl shadow-md transition">
+            Guardar Acta en el Libro Institucional
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 3: FORMATO OFICIAL IMPRIMIBLE (PDF) Y SELLO SHA-256           -->
+    <!-- ===================================================================== -->
+    <div id="viewVistaOficial" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-bold text-slate-600">Seleccionar Acta:</label>
+          <select id="selectActaOficial" onchange="renderActaOficial()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50"></select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnSellarActa" onclick="sellarActaActual()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow">
+            Cerrar y Sellar con Hash SHA-256
+          </button>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow">
+            Imprimir / Guardar PDF Oficial
+          </button>
+        </div>
+      </div>
+
+      <div id="actaOficialDocumento" class="bg-white rounded-xl border border-slate-300 p-6 sm:p-8 shadow-sm print-clean text-xs"></div>
+    </div>
+
+  </section>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+    let COLEGIO_ID = 'tomas-carrasquilla-ied';
+    let actas = [];
+    let compromisosForm = [];
+    let firmantesForm = [];
+
+    // =========================================================================
+    // UTILIDADES CRIPTOGRÁFICAS Y LIENZO DE FIRMA
+    // =========================================================================
+    async function calcularHashSHA256(texto) {
+      const data = new TextEncoder().encode(texto);
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function initSignaturePad(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      let signed = false;
+
+      function pos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
+      }
+
+      canvas.addEventListener('mousedown', e => { drawing = true; signed = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      window.addEventListener('mouseup', () => { drawing = false; });
+
+      canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; signed = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      canvas.addEventListener('touchend', () => { drawing = false; });
+
+      return {
+        clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); signed = false; },
+        toDataURL: () => signed ? canvas.toDataURL('image/png') : null
+      };
+    }
+
+    // =========================================================================
+    // LOGIN Y NAVEGACIÓN
+    // =========================================================================
+    function login(role) {
+      COLEGIO_ID = window.getColegioId();
+
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      document.getElementById('roleBadge').textContent = role === 'directivo' ? 'Gestión Directiva' : 'Área / Comité';
+      document.getElementById('badgeInstitucion').textContent = window.SUITE_CONFIG.NOMBRE_INSTITUCION;
+
+      const dbBadge = document.getElementById('dbBadge');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+
+      document.getElementById('aFecha').valueAsDate = new Date();
+      cargarActas();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    function switchTab(tab) {
+      ['archivo', 'redactar', 'vistaOficial'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById('view' + cap).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab' + cap).className = t === tab
+          ? 'px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm'
+          : 'px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      });
+      if (tab === 'vistaOficial') renderActaOficial();
+    }
+
+    async function cargarActas() {
+      if (useCloud) {
+        const { data } = await supabaseClient
+          .from('actas_institucionales')
+          .select('*')
+          .eq('colegio_id', COLEGIO_ID)
+          .order('fecha_reunion', { ascending: false });
+        actas = data || [];
+      }
+      actualizarKPIs();
+      renderListaActas();
+      actualizarSelectorOficial();
+    }
+
+    // =========================================================================
+    // EDITOR DINÁMICO DE COMPROMISOS Y FIRMANTES
+    // =========================================================================
+    function agregarCompromisoRow() {
+      compromisosForm.push({ tarea: '', responsable: '', fecha_limite: '', estado: 'Pendiente' });
+      renderCompromisosEditor();
+    }
+
+    function eliminarCompromisoRow(idx) {
+      compromisosForm.splice(idx, 1);
+      renderCompromisosEditor();
+    }
+
+    function renderCompromisosEditor() {
+      const box = document.getElementById('compromisosEditorContainer');
+      if (!compromisosForm.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-400 italic">Sin compromisos añadidos. Use "+ Agregar Compromiso" si se asignaron tareas.</p>';
+        return;
+      }
+      box.innerHTML = compromisosForm.map((c, i) => `
+        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <input type="text" value="${c.tarea}" onchange="compromisosForm[${i}].tarea=this.value" placeholder="Descripción del compromiso / acción *" class="w-full border border-slate-300 rounded px-2 py-1 bg-white font-semibold" />
+            <button type="button" onclick="eliminarCompromisoRow(${i})" class="text-red-600 font-bold">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <input type="text" value="${c.responsable}" onchange="compromisosForm[${i}].responsable=this.value" placeholder="Responsable *" class="border border-slate-300 rounded px-2 py-1 bg-white" />
+            <input type="date" value="${c.fecha_limite}" onchange="compromisosForm[${i}].fecha_limite=this.value" class="border border-slate-300 rounded px-2 py-1 bg-white" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function agregarFirmanteRow() {
+      const uid = 'f-' + Date.now() + '-' + Math.floor(Math.random() * 100);
+      const container = document.getElementById('firmantesEditorContainer');
+
+      const div = document.createElement('div');
+      div.id = 'box-' + uid;
+      div.className = 'bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1.5';
+      div.innerHTML = `
+        <div class="flex justify-between items-center gap-2">
+          <input type="text" id="fnom-${uid}" placeholder="Nombre completo del asistente / firmante *" class="w-full border border-slate-300 rounded px-2 py-1 bg-white font-semibold" />
+          <button type="button" onclick="eliminarFirmanteRow('${uid}')" class="text-red-600 font-bold text-[11px]">Quitar</button>
+        </div>
+        <div class="flex gap-2 items-center">
+          <input type="text" id="fcargo-${uid}" placeholder="Cargo / Área / Estamento (Ej. Jefe Área Matemáticas)" class="w-full border border-slate-300 rounded px-2 py-1 bg-white" />
+          <button type="button" id="fclr-${uid}" class="text-[11px] text-slate-500 hover:text-red-600 shrink-0">Limpiar</button>
+        </div>
+        <canvas id="fpad-${uid}" width="380" height="75" class="w-full bg-white border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
+      `;
+      container.appendChild(div);
+      const pad = initSignaturePad('fpad-' + uid);
+      document.getElementById('fclr-' + uid).onclick = () => pad.clear();
+      firmantesForm.push({ uid, pad });
+    }
+
+    function eliminarFirmanteRow(uid) {
+      const el = document.getElementById('box-' + uid);
+      if (el) el.remove();
+      firmantesForm = firmantesForm.filter(f => f.uid !== uid);
+    }
+
+    // =========================================================================
+    // GUARDAR ACTA
+    // =========================================================================
+    async function guardarActa(e) {
+      e.preventDefault();
+
+      const firmantesFinal = [];
+      for (const f of firmantesForm) {
+        const nom = document.getElementById('fnom-' + f.uid)?.value.trim();
+        const cargo = document.getElementById('fcargo-' + f.uid)?.value.trim();
+        if (nom) {
+          firmantesFinal.push({
+            nombre: nom,
+            cargo_estamento: cargo || 'Asistente',
+            firma_b64: f.pad.toDataURL()
+          });
+        }
+      }
+
+      const compromisosFinal = compromisosForm.filter(c => c.tarea.trim() !== '');
+
+      const nueva = {
+        colegio_id: COLEGIO_ID,
+        numero_acta: document.getElementById('aNum').value.trim(),
+        categoria_reunion: document.getElementById('aCat').value,
+        dependencia_o_area: document.getElementById('aDep').value.trim(),
+        fecha_reunion: document.getElementById('aFecha').value,
+        hora_inicio: document.getElementById('aHoraIni').value,
+        hora_fin: document.getElementById('aHoraFin').value,
+        lugar_o_modalidad: document.getElementById('aLugar').value.trim(),
+        orden_del_dia: document.getElementById('aOrden').value.trim(),
+        desarrollo_reunion: document.getElementById('aDesarrollo').value.trim(),
+        decisiones_aprobadas: document.getElementById('aDecisiones').value.trim(),
+        compromisos_json: compromisosFinal,
+        firmantes_json: firmantesFinal,
+        estado_acta: 'Borrador / Editable',
+        hash_integridad: null
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('actas_institucionales')
+          .upsert([nueva], { onConflict: 'colegio_id,numero_acta' });
+        if (error) { alert('No se pudo guardar el acta: ' + error.message); return; }
+        await cargarActas();
+      } else {
+        nueva.id = 'acta-' + Date.now();
+        actas = actas.filter(a => a.numero_acta !== nueva.numero_acta);
+        actas.unshift(nueva);
+        actualizarKPIs();
+        renderListaActas();
+        actualizarSelectorOficial();
+      }
+
+      document.getElementById('formNuevaActa').reset();
+      document.getElementById('aFecha').valueAsDate = new Date();
+      compromisosForm = [];
+      firmantesForm = [];
+      renderCompromisosEditor();
+      document.getElementById('firmantesEditorContainer').innerHTML = '';
+      switchTab('archivo');
+    }
+
+    // =========================================================================
+    // ARCHIVO HISTÓRICO Y SEGUIMIENTO DE COMPROMISOS
+    // =========================================================================
+    function actualizarKPIs() {
+      let pend = 0;
+      let cump = 0;
+      actas.forEach(a => {
+        (a.compromisos_json || []).forEach(c => {
+          if (c.estado === 'Cumplido') cump++;
+          else pend++;
+        });
+      });
+
+      document.getElementById('kpiTotalActas').textContent = actas.length;
+      document.getElementById('kpiSelladas').textContent = actas.filter(a => a.estado_acta === 'Cerrada y Sellada').length;
+      document.getElementById('kpiCompPendientes').textContent = pend;
+      document.getElementById('kpiCompCumplidos').textContent = cump;
+    }
+
+    async function cambiarEstadoCompromiso(actaId, compIdx, nuevoEstado) {
+      const acta = actas.find(a => a.id === actaId);
+      if (!acta) return;
+      const comps = [...(acta.compromisos_json || [])];
+      if (!comps[compIdx]) return;
+      comps[compIdx].estado = nuevoEstado;
+
+      if (useCloud) {
+        await supabaseClient.from('actas_institucionales').update({ compromisos_json: comps }).eq('id', actaId);
+        await cargarActas();
+      } else {
+        acta.compromisos_json = comps;
+        actualizarKPIs();
+        renderListaActas();
+      }
+    }
+
+    function renderListaActas() {
+      const fCat = document.getElementById('filtroCategoria').value;
+      const fTxt = (document.getElementById('filtroTexto').value || '').toLowerCase();
+
+      const filtradas = actas.filter(a => {
+        const mCat = fCat === 'TODAS' || a.categoria_reunion === fCat;
+        const mTxt = a.numero_acta.toLowerCase().includes(fTxt) ||
+                     a.dependencia_o_area.toLowerCase().includes(fTxt) ||
+                     a.orden_del_dia.toLowerCase().includes(fTxt);
+        return mCat && mTxt;
+      });
+
+      const container = document.getElementById('listaActasContainer');
+      if (!filtradas.length) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-400 text-xs space-y-1">
+            <p class="font-bold text-slate-600 text-sm">No hay actas registradas con este criterio</p>
+            <p>Vaya a la pestaña "2. Redactar Nueva Acta" para levantar el acta de una reunión de área, gestión o comité.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtradas.map(a => {
+        const sellada = a.estado_acta === 'Cerrada y Sellada';
+        const comps = a.compromisos_json || [];
+        return `
+          <div class="border ${sellada ? 'border-emerald-300 bg-emerald-50/10' : 'border-slate-200'} rounded-xl p-4 space-y-3 text-xs">
+            <div class="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-extrabold text-blue-950 text-sm">${a.numero_acta}</span>
+                  <span class="bg-blue-100 text-blue-900 font-bold px-2 py-0.5 rounded">${a.categoria_reunion}</span>
+                  <span class="font-semibold text-slate-700">${a.dependencia_o_area}</span>
+                </div>
+                <p class="text-slate-500 mt-1">Fecha: <strong>${a.fecha_reunion}</strong> • Horario: ${a.hora_inicio || '—'} a ${a.hora_fin || '—'} • Lugar: ${a.lugar_o_modalidad}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold px-2.5 py-1 rounded-full ${sellada ? 'bg-emerald-700 text-white' : 'bg-amber-100 text-amber-800'}">
+                  ${a.estado_acta}
+                </span>
+                <button onclick="verEnFormatoOficial('${a.id}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3 py-1.5 rounded-lg">
+                  Abrir Acta / PDF
+                </button>
+              </div>
+            </div>
+
+            <p class="text-slate-700 line-clamp-2"><strong>Orden del día:</strong> ${a.orden_del_dia}</p>
+
+            ${comps.length ? `
+              <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200 space-y-1.5">
+                <p class="font-bold text-slate-700">Seguimiento de Compromisos (${comps.length}):</p>
+                ${comps.map((c, idx) => `
+                  <div class="flex flex-wrap justify-between items-center gap-2 bg-white p-2 rounded border border-slate-200">
+                    <div>
+                      <span class="font-semibold text-slate-900">${c.tarea}</span>
+                      <span class="text-slate-500"> — Resp: <strong>${c.responsable}</strong> ${c.fecha_limite ? `(Límite: ${c.fecha_limite})` : ''}</span>
+                    </div>
+                    <select onchange="cambiarEstadoCompromiso('${a.id}', ${idx}, this.value)"
+                      class="border border-slate-300 rounded px-2 py-0.5 font-bold ${c.estado === 'Cumplido' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}">
+                      <option value="Pendiente" ${c.estado === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+                      <option value="En Ejecución" ${c.estado === 'En Ejecución' ? 'selected' : ''}>En Ejecución</option>
+                      <option value="Cumplido" ${c.estado === 'Cumplido' ? 'selected' : ''}>Cumplido</option>
+                    </select>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // FORMATO OFICIAL IMPRIMIBLE Y SELLO SHA-256
+    // =========================================================================
+    function verEnFormatoOficial(id) {
+      switchTab('vistaOficial');
+      document.getElementById('selectActaOficial').value = id;
+      renderActaOficial();
+    }
+
+    function actualizarSelectorOficial() {
+      const sel = document.getElementById('selectActaOficial');
+      if (!actas.length) {
+        sel.innerHTML = '<option value="">Sin actas creadas</option>';
+      } else {
+        sel.innerHTML = actas.map(a => `<option value="${a.id}">${a.numero_acta} • ${a.dependencia_o_area} (${a.fecha_reunion})</option>`).join('');
+      }
+      renderActaOficial();
+    }
+
+    async function sellarActaActual() {
+      const id = document.getElementById('selectActaOficial').value;
+      const acta = actas.find(a => a.id === id);
+      if (!acta || acta.estado_acta === 'Cerrada y Sellada') return;
+
+      if (!confirm('¿Desea cerrar y sellar esta acta con Hash criptográfico SHA-256?')) return;
+
+      const hash = await calcularHashSHA256(JSON.stringify({
+        colegio: acta.colegio_id,
+        numero: acta.numero_acta,
+        fecha: acta.fecha_reunion,
+        desarrollo: acta.desarrollo_reunion,
+        decisiones: acta.decisiones_aprobadas,
+        firmantes: (acta.firmantes_json || []).map(f => f.nombre)
+      }));
+
+      if (useCloud) {
+        await supabaseClient.from('actas_institucionales').update({ estado_acta: 'Cerrada y Sellada', hash_integridad: hash }).eq('id', id);
+        await cargarActas();
+      } else {
+        acta.estado_acta = 'Cerrada y Sellada';
+        acta.hash_integridad = hash;
+        actualizarKPIs();
+        renderListaActas();
+        renderActaOficial();
+      }
+    }
+
+    function renderActaOficial() {
+      const id = document.getElementById('selectActaOficial').value;
+      const a = actas.find(x => x.id === id) || actas[0];
+      const box = document.getElementById('actaOficialDocumento');
+      const btnSellar = document.getElementById('btnSellarActa');
+
+      if (!a) {
+        box.innerHTML = '<p class="text-center text-slate-400 py-10">No hay actas disponibles para visualizar.</p>';
+        btnSellar.classList.add('hidden');
+        return;
+      }
+
+      btnSellar.classList.toggle('hidden', a.estado_acta === 'Cerrada y Sellada');
+      const comps = a.compromisos_json || [];
+      const firmantes = a.firmantes_json || [];
+
+      box.innerHTML = `
+        <div class="border-b-2 border-blue-900 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div>
+            <p class="font-bold text-blue-800 uppercase">${a.colegio_id.toUpperCase()} • ${a.categoria_reunion}</p>
+            <h2 class="text-xl font-extrabold text-slate-900">${a.numero_acta} — ${a.dependencia_o_area}</h2>
+          </div>
+          <div class="text-left sm:text-right text-slate-600">
+            <p class="font-bold text-slate-900">Fecha: ${a.fecha_reunion}</p>
+            <p>Hora: ${a.hora_inicio || '—'} a ${a.hora_fin || '—'} • ${a.lugar_o_modalidad}</p>
+          </div>
+        </div>
+
+        <div class="space-y-4 mt-4">
+          <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+            <p class="font-bold text-blue-900 uppercase mb-1">1. Orden del Día</p>
+            <p class="whitespace-pre-line text-slate-800 leading-relaxed">${a.orden_del_dia}</p>
+          </div>
+
+          <div>
+            <p class="font-bold text-blue-900 uppercase mb-1">2. Desarrollo de la Reunión</p>
+            <p class="whitespace-pre-line text-slate-800 leading-relaxed">${a.desarrollo_reunion}</p>
+          </div>
+
+          ${a.decisiones_aprobadas ? `
+            <div>
+              <p class="font-bold text-blue-900 uppercase mb-1">3. Decisiones y Acuerdos Aprobados</p>
+              <p class="whitespace-pre-line text-slate-800 leading-relaxed">${a.decisiones_aprobadas}</p>
+            </div>
+          ` : ''}
+
+          <div>
+            <p class="font-bold text-blue-900 uppercase mb-1.5">4. Matriz de Compromisos y Responsables</p>
+            <table class="w-full border-collapse border border-slate-400 text-xs">
+              <thead class="bg-blue-900 text-white">
+                <tr>
+                  <th class="border border-slate-400 p-2 text-left">Compromiso / Actividad</th>
+                  <th class="border border-slate-400 p-2 text-left">Responsable</th>
+                  <th class="border border-slate-400 p-2 text-left">Fecha Límite</th>
+                  <th class="border border-slate-400 p-2 text-left">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${comps.length ? comps.map(c => `
+                  <tr>
+                    <td class="border border-slate-400 p-2">${c.tarea}</td>
+                    <td class="border border-slate-400 p-2 font-semibold">${c.responsable}</td>
+                    <td class="border border-slate-400 p-2">${c.fecha_limite || 'Por definir'}</td>
+                    <td class="border border-slate-400 p-2 font-bold">${c.estado}</td>
+                  </tr>
+                `).join('') : '<tr><td colspan="4" class="border border-slate-400 p-2 text-center text-slate-400">Sin compromisos registrados</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+
+          ${a.hash_integridad ? `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+              <p class="font-bold text-emerald-900 text-[11px]">ACTA CERRADA • SELLO DE INTEGRIDAD SHA-256</p>
+              <p class="font-mono text-[10px] text-emerald-800 break-all mt-0.5">${a.hash_integridad}</p>
+            </div>
+          ` : ''}
+
+          <!-- Firmas Digitales de Asistentes con Nombre Completo y Cargo -->
+          <div class="pt-4">
+            <p class="font-bold text-blue-900 uppercase mb-3">5. Firmas de Asistentes y Suscriptores del Acta</p>
+            ${firmantes.length ? `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center pt-2">
+                ${firmantes.map(f => `
+                  <div>
+                    ${f.firma_b64 ? `<img src="${f.firma_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+                    <div class="border-t border-slate-400 pt-1">
+                      <p class="font-bold text-slate-900">${f.nombre}</p>
+                      <p class="text-slate-600 text-[11px]">${f.cargo_estamento}</p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : '<p class="text-slate-400 italic">No se adjuntaron firmas digitales en este documento.</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    renderCompromisosEditor();
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'directivo', orientacion: 'directivo', docente: 'docente' },
+      entrar: (rol) => login(rol)
+    });
+  </script>
+</body>
+</html>

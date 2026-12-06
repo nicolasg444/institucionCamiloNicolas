@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Directorio de estudiantes (SIMAT) | Suite Escolar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-xl px-3 py-2 text-sm shadow">
+          DIR
+        </div>
+        <div>
+          <h1 id="headerColegio" class="text-lg sm:text-xl font-bold tracking-tight">Directorio de estudiantes (SIMAT)</h1>
+          <p class="text-xs text-blue-200">Base única de estudiantes: la usan Notas, Asistencia, Observador, PIAR, Cartera y demás módulos</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="badgeEstadoNube" class="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500 text-white">
+          Verificando conexión...
+        </span>
+        <span id="badgeColegio" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL -->
+  <section id="appView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- RESUMEN ESTADÍSTICO -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Total Matriculados</p>
+        <p id="statTotal" class="text-2xl font-extrabold text-blue-900 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Estudiantes Activos</p>
+        <p id="statActivos" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Cursos Registrados</p>
+        <p id="statCursos" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Con PIAR / Inclusión</p>
+        <p id="statPiar" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+      </div>
+    </div>
+
+    <!-- HERRAMIENTAS DE GESTIÓN (SOLO ADMIN) -->
+    <div id="panelAdmin" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="tituloPanelAdmin" class="font-bold text-slate-900 text-sm">Cargue Masivo SIMAT (Excel) y Registro Individual</h3>
+          <p id="textoPanelAdmin" class="text-xs text-slate-500">Los datos guardados aquí se sincronizan en tiempo real con Notas, Observador, PIAR, Cartera y Comisiones.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnPlantillaSimat" onclick="descargarPlantillaExcel()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 transition">
+            📥 Descargar Plantilla Excel
+          </button>
+          <label id="btnSubirSimat" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg cursor-pointer shadow transition">
+            📤 Subir Excel SIMAT
+            <input type="file" id="inputExcelSimat" accept=".xlsx,.xls,.csv" class="hidden" onchange="procesarExcelSimat(event)" />
+          </label>
+          <button onclick="abrirModalEstudiante()" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition">
+            + Nuevo Estudiante
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FILTROS Y TABLA -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row gap-3 justify-between">
+        <div class="flex flex-wrap gap-2 flex-1">
+          <input type="text" id="filtroBusqueda" oninput="renderTabla()" placeholder="Buscar por documento, nombres o apellidos..."
+            class="border border-slate-300 rounded-lg px-3 py-2 text-xs w-full sm:w-72 bg-white" />
+          <select id="filtroCurso" onchange="renderTabla()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+            <option value="">Todos los cursos</option>
+          </select>
+          <select id="filtroEstado" onchange="renderTabla()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+            <option value="">Todos los estados</option>
+            <option value="Activo">Activo</option>
+            <option value="Retirado">Retirado</option>
+            <option value="Trasladado">Trasladado</option>
+            <option value="porVerificar">Por verificar (registrados por docentes)</option>
+          </select>
+        </div>
+        <button onclick="cargarEstudiantes()" class="bg-white hover:bg-slate-100 text-blue-900 border border-slate-300 text-xs font-bold px-3 py-2 rounded-lg">
+          🔄 Actualizar Lista
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-blue-900 text-white uppercase">
+              <th class="p-3">Documento</th>
+              <th class="p-3">Apellidos y Nombres</th>
+              <th class="p-3">Curso</th>
+              <th class="p-3">Jornada</th>
+              <th class="p-3">Acudiente y Teléfono</th>
+              <th class="p-3">PIAR</th>
+              <th class="p-3">Estado</th>
+              <th class="p-3 text-right col-acciones">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tablaEstudiantes" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL AGREGAR / EDITAR ESTUDIANTE -->
+  <div id="modalEstudiante" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h3 id="modalTitulo" class="font-bold text-slate-900 text-base">Registrar Estudiante</h3>
+        <button onclick="cerrarModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+
+      <input type="hidden" id="editId" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Tipo Documento</label>
+          <select id="estTipoDoc" class="w-full border border-slate-300 rounded-lg p-2">
+            <option value="TI">TI - Tarjeta de Identidad</option>
+            <option value="RC">RC - Registro Civil</option>
+            <option value="CC">CC - Cédula de Ciudadanía</option>
+            <option value="PPT">PPT - Permiso Protección Temporal</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Número Documento *</label>
+          <input type="text" id="estDocumento" class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Apellidos *</label>
+          <input type="text" id="estApellidos" class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Nombres *</label>
+          <input type="text" id="estNombres" class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Curso * (Ej: 701, 902, 1001)</label>
+          <input type="text" id="estCurso" class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Jornada</label>
+          <select id="estJornada" class="w-full border border-slate-300 rounded-lg p-2">
+            <option value="Mañana">Mañana</option>
+            <option value="Tarde">Tarde</option>
+            <option value="Única">Única</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Nombre Acudiente</label>
+          <input type="text" id="estAcudiente" class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Teléfono Acudiente</label>
+          <input type="text" id="estTelefono" class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Requiere PIAR (Decreto 1421)</label>
+          <select id="estPiar" class="w-full border border-slate-300 rounded-lg p-2">
+            <option value="false">No</option>
+            <option value="true">Sí</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Estado Matrícula</label>
+          <select id="estEstado" class="w-full border border-slate-300 rounded-lg p-2">
+            <option value="Activo">Activo</option>
+            <option value="Retirado">Retirado</option>
+            <option value="Trasladado">Trasladado</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+        <button onclick="cerrarModal()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button onclick="guardarEstudiante()" class="px-4 py-2 text-xs font-bold bg-blue-800 hover:bg-blue-900 text-white rounded-lg shadow">
+          Guardar estudiante
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONEXIÓN CENTRALIZADA A SUPABASE DESDE config.js
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+
+    let COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+    let rolActual = null;
+    let listaEstudiantes = [];
+
+    // Inicializar encabezado y estado de nube
+    document.getElementById('badgeColegio').textContent = window.SUITE_CONFIG.NOMBRE_INSTITUCION;
+    if (window.SUITE_CONFIG && window.SUITE_CONFIG.NOMBRE_INSTITUCION) {
+      document.getElementById('headerColegio').textContent = 'Directorio de estudiantes';
+    }
+
+    const badgeNube = document.getElementById('badgeEstadoNube');
+    if (useCloud) {
+      badgeNube.textContent = 'En línea';
+      badgeNube.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-600 text-white';
+    } else {
+      badgeNube.textContent = 'Sin conexión';
+      badgeNube.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-amber-600 text-white';
+    }
+
+    function iniciarSesion(rol) {
+      rolActual = rol;
+      document.getElementById('appView').classList.remove('hidden');
+
+      // Directivos: todo. Docentes: registrar estudiantes nuevos. Orientación: consulta.
+      document.getElementById('panelAdmin').classList.toggle('hidden', rol === 'consulta');
+      document.querySelectorAll('.col-acciones').forEach(el => el.classList.toggle('hidden', rol !== 'admin'));
+      if (rol === 'registro') {
+        ['btnPlantillaSimat', 'btnSubirSimat'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById('tituloPanelAdmin').textContent = '¿Llegó un estudiante nuevo a su curso?';
+        document.getElementById('textoPanelAdmin').textContent = 'Regístrelo aquí para tomarle asistencia y calificarlo desde hoy. Secretaría verificará sus datos contra el SIMAT.';
+      }
+
+      cargarEstudiantes();
+    }
+
+    function cerrarSesion() {
+      Suite.irPortal();
+    }
+
+    async function cargarEstudiantes() {
+      if (useCloud) {
+        const { data, error } = await supabaseClient
+          .from('core_estudiantes')
+          .select('*')
+          .eq('colegio_id', COLEGIO_ID)
+          .order('curso', { ascending: true })
+          .order('apellidos', { ascending: true });
+
+        if (error) {
+          alert('No se pudo consultar el directorio: ' + error.message);
+          return;
+        }
+        listaEstudiantes = data || [];
+      } else {
+        listaEstudiantes = JSON.parse(localStorage.getItem('dir_' + COLEGIO_ID) || '[]');
+      }
+
+      actualizarEstadisticasYFiltros();
+      renderTabla();
+    }
+
+    function actualizarEstadisticasYFiltros() {
+      document.getElementById('statTotal').textContent = listaEstudiantes.length;
+      document.getElementById('statActivos').textContent = listaEstudiantes.filter(e => e.estado === 'Activo').length;
+      document.getElementById('statPiar').textContent = listaEstudiantes.filter(e => e.tiene_piar === true).length;
+
+      const cursos = [...new Set(listaEstudiantes.map(e => e.curso).filter(Boolean))].sort();
+      document.getElementById('statCursos').textContent = cursos.length;
+
+      const selCurso = document.getElementById('filtroCurso');
+      const valorActual = selCurso.value;
+      selCurso.innerHTML = '<option value="">Todos los cursos</option>' +
+        cursos.map(c => `<option value="${c}">${c}</option>`).join('');
+      selCurso.value = valorActual;
+    }
+
+    function renderTabla() {
+      const q = document.getElementById('filtroBusqueda').value.toLowerCase().trim();
+      const curso = document.getElementById('filtroCurso').value;
+      const estado = document.getElementById('filtroEstado').value;
+
+      const filtrados = listaEstudiantes.filter(e => {
+        const texto = `${e.documento || ''} ${e.apellidos || ''} ${e.nombres || ''}`.toLowerCase();
+        const okQ = !q || texto.includes(q);
+        const okC = !curso || String(e.curso) === String(curso);
+        const okE = !estado || (estado === 'porVerificar' ? e.verificado === false : e.estado === estado);
+        return okQ && okC && okE;
+      });
+
+      const tbody = document.getElementById('tablaEstudiantes');
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">No hay estudiantes registrados con los filtros actuales.</td></tr>`;
+        return;
+      }
+
+      const esc = Suite.esc;
+      tbody.innerHTML = filtrados.map(e => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-mono font-bold text-slate-700">${esc(e.tipo_doc || 'TI')} ${esc(e.documento)}</td>
+          <td class="p-3 font-semibold text-slate-900">${esc(e.apellidos)} ${esc(e.nombres)}
+            ${e.verificado === false ? `<span class="block mt-0.5 text-[11px] font-semibold text-amber-700">⚠ Por verificar · registrado por ${esc(e.registrado_por || 'un docente')}</span>` : ''}</td>
+          <td class="p-3"><span class="bg-blue-100 text-blue-900 font-bold px-2 py-0.5 rounded">${esc(e.curso)}</span></td>
+          <td class="p-3 text-slate-600">${esc(e.jornada || 'Mañana')}</td>
+          <td class="p-3 text-slate-600">${esc(e.acudiente_nombre || '-')} <span class="text-slate-400 block">${esc(e.acudiente_tel || '')}</span></td>
+          <td class="p-3">
+            ${e.tiene_piar
+              ? '<span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">Sí (PIAR)</span>'
+              : '<span class="text-slate-400">No</span>'}
+          </td>
+          <td class="p-3">
+            <span class="px-2 py-0.5 rounded font-bold ${e.estado === 'Activo' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+              ${esc(e.estado || 'Activo')}
+            </span>
+          </td>
+          <td class="p-3 text-right space-x-2 col-acciones ${rolActual !== 'admin' ? 'hidden' : ''}">
+            ${e.verificado === false ? `<button onclick="verificarEstudiante('${esc(e.id)}')" class="text-emerald-700 hover:underline font-bold">Verificar</button>` : ''}
+            <button onclick='editarEstudiante(${esc(JSON.stringify(e))})' class="text-blue-700 hover:underline font-bold">Editar</button>
+            <button onclick="eliminarEstudiante('${esc(e.id)}')" class="text-red-600 hover:underline font-bold">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function abrirModalEstudiante() {
+      document.getElementById('modalTitulo').textContent = 'Registrar Nuevo Estudiante';
+      document.getElementById('editId').value = '';
+      document.getElementById('estTipoDoc').value = 'TI';
+      document.getElementById('estDocumento').value = '';
+      document.getElementById('estApellidos').value = '';
+      document.getElementById('estNombres').value = '';
+      document.getElementById('estCurso').value = '';
+      document.getElementById('estJornada').value = 'Mañana';
+      document.getElementById('estAcudiente').value = '';
+      document.getElementById('estTelefono').value = '';
+      document.getElementById('estPiar').value = 'false';
+      document.getElementById('estEstado').value = 'Activo';
+      document.getElementById('modalEstudiante').classList.remove('hidden');
+    }
+
+    function editarEstudiante(est) {
+      document.getElementById('modalTitulo').textContent = 'Editar Estudiante';
+      document.getElementById('editId').value = est.id || '';
+      document.getElementById('estTipoDoc').value = est.tipo_doc || 'TI';
+      document.getElementById('estDocumento').value = est.documento || '';
+      document.getElementById('estApellidos').value = est.apellidos || '';
+      document.getElementById('estNombres').value = est.nombres || '';
+      document.getElementById('estCurso').value = est.curso || '';
+      document.getElementById('estJornada').value = est.jornada || 'Mañana';
+      document.getElementById('estAcudiente').value = est.acudiente_nombre || '';
+      document.getElementById('estTelefono').value = est.acudiente_tel || '';
+      document.getElementById('estPiar').value = est.tiene_piar ? 'true' : 'false';
+      document.getElementById('estEstado').value = est.estado || 'Activo';
+      document.getElementById('modalEstudiante').classList.remove('hidden');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalEstudiante').classList.add('hidden');
+    }
+
+    async function guardarEstudiante() {
+      const id = document.getElementById('editId').value;
+      const registro = {
+        colegio_id: COLEGIO_ID,
+        tipo_doc: document.getElementById('estTipoDoc').value,
+        documento: document.getElementById('estDocumento').value.trim(),
+        apellidos: document.getElementById('estApellidos').value.trim().toUpperCase(),
+        nombres: document.getElementById('estNombres').value.trim().toUpperCase(),
+        curso: document.getElementById('estCurso').value.trim(),
+        jornada: document.getElementById('estJornada').value,
+        acudiente_nombre: document.getElementById('estAcudiente').value.trim(),
+        acudiente_tel: document.getElementById('estTelefono').value.trim(),
+        tiene_piar: document.getElementById('estPiar').value === 'true',
+        estado: document.getElementById('estEstado').value
+      };
+
+      if (!registro.documento || !registro.apellidos || !registro.nombres || !registro.curso) {
+        return alert('Documento, apellidos, nombres y curso son obligatorios.');
+      }
+      completarCamposCompartidos(registro);
+
+      if (useCloud) {
+        let res;
+        if (rolActual === 'registro') {
+          registro.verificado = false;
+          registro.registrado_por = Suite.nombreUsuario();
+          res = await supabaseClient.from('core_estudiantes').insert([registro]);
+          if (res.error && res.error.code === '23505') {
+            const existente = listaEstudiantes.find(x => String(x.documento) === registro.documento);
+            return alert('Ese documento ya está registrado' + (existente ? ` (${existente.apellidos} ${existente.nombres}, curso ${existente.curso})` : '') + '.\nSi hay un error en sus datos, avise a secretaría.');
+          }
+        } else {
+          registro.verificado = true;
+          if (id) {
+            res = await supabaseClient.from('core_estudiantes').update(registro).eq('id', id);
+          } else {
+            res = await supabaseClient.from('core_estudiantes').upsert([registro], { onConflict: 'colegio_id,documento' });
+          }
+        }
+        if (res.error && res.error.code === 'PGRST204') {
+          // La base aún no tiene las columnas nuevas (falta ejecutar 01_tablas_y_sincronizacion.sql)
+          delete registro.verificado; delete registro.registrado_por;
+          res = id && rolActual !== 'registro'
+            ? await supabaseClient.from('core_estudiantes').update(registro).eq('id', id)
+            : await supabaseClient.from('core_estudiantes').upsert([registro], { onConflict: 'colegio_id,documento' });
+        }
+        if (res.error) return alert('No se pudo guardar: ' + res.error.message);
+        if (rolActual === 'registro') Suite.aviso('Estudiante registrado. Secretaría verificará sus datos.', 'ok');
+      } else {
+        listaEstudiantes.push({ id: String(Date.now()), ...registro });
+        localStorage.setItem('dir_' + COLEGIO_ID, JSON.stringify(listaEstudiantes));
+      }
+
+      cerrarModal();
+      await cargarEstudiantes();
+    }
+
+    async function verificarEstudiante(id) {
+      const { error } = await supabaseClient.from('core_estudiantes').update({ verificado: true }).eq('id', id);
+      if (error) return alert('No se pudo verificar: ' + error.message);
+      Suite.aviso('Estudiante verificado.', 'ok');
+      await cargarEstudiantes();
+    }
+
+    async function eliminarEstudiante(id) {
+      if (!confirm('¿Seguro que deseas eliminar este estudiante del directorio?')) return;
+      if (useCloud) {
+        const { error } = await supabaseClient.from('core_estudiantes').delete().eq('id', id);
+        if (error) return alert('Error eliminando: ' + error.message);
+      } else {
+        listaEstudiantes = listaEstudiantes.filter(e => String(e.id) !== String(id));
+        localStorage.setItem('dir_' + COLEGIO_ID, JSON.stringify(listaEstudiantes));
+      }
+      await cargarEstudiantes();
+    }
+
+    // Campos que consultan Notas, PIAR, Cartera, Observador, etc. Se mantienen
+    // siempre coherentes con apellidos/nombres/curso/estado del directorio.
+    function completarCamposCompartidos(r) {
+      r.nombre_completo = `${r.apellidos} ${r.nombres}`.trim();
+      r.grado = Suite.gradoDeCurso(r.curso);
+      r.acudiente_telefono = r.acudiente_tel;
+      r.estado_matricula = r.estado;
+      r.anio_lectivo = window.SUITE_CONFIG.ANIO_LECTIVO;
+      return r;
+    }
+
+    function descargarPlantillaExcel() {
+      const ejemplo = [
+        { tipo_doc: 'TI', documento: '1023456789', apellidos: 'GOMEZ ROJAS', nombres: 'VALENTINA', curso: '701', jornada: 'Mañana', acudiente_nombre: 'MARTHA ROJAS', acudiente_tel: '3001234567', tiene_piar: 'NO', estado: 'Activo' },
+        { tipo_doc: 'TI', documento: '1023456790', apellidos: 'DIAZ PEREZ', nombres: 'SANTIAGO', curso: '701', jornada: 'Mañana', acudiente_nombre: 'CARLOS DIAZ', acudiente_tel: '3109876543', tiene_piar: 'SI', estado: 'Activo' }
+      ];
+      const ws = XLSX.utils.json_to_sheet(ejemplo);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'SIMAT_Estudiantes');
+      XLSX.writeFile(wb, 'Plantilla_Directorio_SIMAT.xlsx');
+    }
+
+    function procesarExcelSimat(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const hoja = wb.Sheets[wb.SheetNames[0]];
+        const filas = XLSX.utils.sheet_to_json(hoja);
+
+        const registros = filas.map(f => ({
+          colegio_id: COLEGIO_ID,
+          tipo_doc: String(f.tipo_doc || 'TI').trim(),
+          documento: String(f.documento || '').trim(),
+          apellidos: String(f.apellidos || '').trim().toUpperCase(),
+          nombres: String(f.nombres || '').trim().toUpperCase(),
+          curso: String(f.curso || '').trim(),
+          jornada: String(f.jornada || 'Mañana').trim(),
+          acudiente_nombre: String(f.acudiente_nombre || '').trim(),
+          acudiente_tel: String(f.acudiente_tel || '').trim(),
+          tiene_piar: ['SI', 'SÍ', 'TRUE', '1'].includes(String(f.tiene_piar || '').toUpperCase().trim()),
+          estado: String(f.estado || 'Activo').trim()
+        })).filter(r => r.documento && r.apellidos && r.curso).map(completarCamposCompartidos);
+
+        if (registros.length === 0) return alert('No se encontraron registros válidos en el archivo Excel.');
+
+        if (useCloud) {
+          // Lo que viene del SIMAT queda verificado (incluye estudiantes que registró un docente)
+          let { error } = await supabaseClient
+            .from('core_estudiantes')
+            .upsert(registros.map(r => ({ ...r, verificado: true })), { onConflict: 'colegio_id,documento' });
+          if (error && error.code === 'PGRST204') {
+            ({ error } = await supabaseClient.from('core_estudiantes').upsert(registros, { onConflict: 'colegio_id,documento' }));
+          }
+          if (error) return alert('No se pudo cargar el archivo: ' + error.message);
+        } else {
+          listaEstudiantes = registros;
+          localStorage.setItem('dir_' + COLEGIO_ID, JSON.stringify(listaEstudiantes));
+        }
+
+        await cargarEstudiantes();
+        alert(`¡Sincronización exitosa! ${registros.length} estudiantes cargados en el directorio.`);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'admin', orientacion: 'consulta', docente: 'registro' },
+      entrar: (rol) => iniciarSesion(rol)
+    });
+  </script>
+</body>
+</html>

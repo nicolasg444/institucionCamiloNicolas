@@ -1,0 +1,138 @@
+/* =============================================================================
+ * SUITE ESCOLAR — Estilos compartidos por todos los módulos
+ * ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --suite-navy-950: #0b1733;
+  --suite-navy-900: #10224a;
+  --suite-navy-800: #17306a;
+  --suite-azul-600: #2563eb;
+  --suite-azul-50: #eff4ff;
+  --suite-oro: #f2b632;
+  --suite-texto: #0f172a;
+  --suite-suave: #64748b;
+  --suite-borde: #e2e8f0;
+  --suite-fondo: #f5f7fb;
+  --suite-radio: 14px;
+  --suite-barra-alto: 48px;
+}
+
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+
+/* Mientras se confirma la sesión, el módulo no se muestra (evita ver logins viejos) */
+html.suite-cargando body { visibility: hidden; }
+
+/* ----------------------------------------------------------------------------
+ * Barra superior común
+ * ------------------------------------------------------------------------- */
+.suite-barra {
+  position: sticky; top: 0; z-index: 70;
+  height: var(--suite-barra-alto);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 16px;
+  background: var(--suite-navy-950);
+  color: #e2e8f0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .06), 0 4px 14px rgba(2, 6, 23, .18);
+}
+.suite-barra * { box-sizing: border-box; }
+.suite-barra__izq, .suite-barra__der { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.suite-barra__volver {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: #cbd5e1; text-decoration: none; font-weight: 600;
+  padding: 6px 10px 6px 6px; border-radius: 8px;
+  transition: background .15s, color .15s;
+}
+.suite-barra__volver:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.suite-barra__marca {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 26px; min-width: 34px; padding: 0 7px;
+  border-radius: 7px; background: var(--suite-oro); color: var(--suite-navy-950);
+  font-weight: 800; font-size: 11px; letter-spacing: .04em;
+}
+.suite-barra__titulo { font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suite-barra__usuario { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.suite-barra__avatar {
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #1e3a8a; color: #fff; font-weight: 700; font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, .25);
+}
+.suite-barra__nombre { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; color: #fff; min-width: 0; }
+.suite-barra__nombre, .suite-barra__nombre small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.suite-barra__nombre small { font-weight: 500; color: #94a3b8; font-size: 11px; }
+.suite-barra__salir {
+  appearance: none; border: 1px solid rgba(255, 255, 255, .2); background: transparent;
+  color: #e2e8f0; font: inherit; font-weight: 600; font-size: 12px;
+  padding: 6px 12px; border-radius: 8px; cursor: pointer; text-decoration: none;
+  transition: background .15s, border-color .15s;
+}
+.suite-barra__salir:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .4); color: #fff; }
+
+@media (max-width: 640px) {
+  .suite-barra__nombre, .suite-barra__marca { display: none; }
+  .suite-barra__titulo { font-size: 12px; }
+}
+@media print { .suite-barra, #suite-avisos { display: none !important; } }
+
+/* ----------------------------------------------------------------------------
+ * Avisos
+ * ------------------------------------------------------------------------- */
+#suite-avisos {
+  position: fixed; right: 16px; bottom: 16px; z-index: 90;
+  display: flex; flex-direction: column; gap: 8px; max-width: 360px;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.suite-aviso {
+  padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+  color: #fff; background: var(--suite-navy-900);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, .25);
+  transition: opacity .35s, transform .35s;
+}
+.suite-aviso--ok, .suite-aviso--exito { background: #047857; }
+.suite-aviso--error { background: #b91c1c; }
+.suite-aviso--alerta { background: #b45309; }
+.suite-aviso--fuera { opacity: 0; transform: translateY(6px); }
+
+/* ----------------------------------------------------------------------------
+ * Pantalla "sin permiso"
+ * ------------------------------------------------------------------------- */
+.suite-sinpermiso {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: var(--suite-fondo); font-family: 'Inter', system-ui, sans-serif;
+}
+.suite-sinpermiso__tarjeta {
+  max-width: 440px; text-align: center; background: #fff; border: 1px solid var(--suite-borde);
+  border-radius: 20px; padding: 36px 30px; box-shadow: 0 20px 45px rgba(15, 23, 42, .08);
+}
+.suite-sinpermiso__icono {
+  width: 52px; height: 52px; margin: 0 auto 16px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #fef3c7; color: #b45309; font-weight: 800; font-size: 24px;
+}
+.suite-sinpermiso h1 { font-size: 19px; color: var(--suite-texto); margin: 0 0 10px; }
+.suite-sinpermiso p { font-size: 14px; color: var(--suite-suave); line-height: 1.55; margin: 0 0 22px; }
+.suite-boton {
+  display: inline-block; background: var(--suite-navy-900); color: #fff; text-decoration: none;
+  font-weight: 600; font-size: 14px; padding: 11px 20px; border-radius: 10px;
+}
+.suite-boton:hover { background: var(--suite-navy-800); }
+
+/* ----------------------------------------------------------------------------
+ * Acabados comunes para los módulos (sin romper su diseño propio)
+ * ------------------------------------------------------------------------- */
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--suite-azul-600);
+  outline-offset: 2px;
+}
+::selection { background: #c7d7fe; }
+
+/* Selector de hijo(a) para familias con varios estudiantes */
+.suite-barra__hijo {
+  background: rgba(255, 255, 255, .08); color: #fff; border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 8px; font-size: 12px; font-weight: 600; padding: 5px 8px; max-width: 220px;
+}
+.suite-barra__hijo option { color: #0f172a; }

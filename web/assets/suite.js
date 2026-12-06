@@ -1,0 +1,719 @@
+/* =============================================================================
+ * SUITE ESCOLAR — Núcleo compartido (sesión única, permisos, barra común, datos)
+ * Se carga en TODAS las páginas, después de config.js.
+ *
+ *  - Un solo inicio de sesión (index.html). Los módulos ya no piden PIN.
+ *  - Cada módulo declara qué perfiles lo pueden abrir (MODULOS) y llama a
+ *    Suite.integrar({...}) para entrar automáticamente con el perfil activo.
+ *  - Datos maestros compartidos: estudiantes (core_estudiantes), cursos,
+ *    docentes, año lectivo y periodos (config.js).
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  var CFG = window.SUITE_CONFIG || {};
+  var CLAVE_SESION = 'suite_sesion_v1';
+  var PORTAL = 'index.html';
+
+  // ---------------------------------------------------------------------------
+  // Perfiles institucionales
+  // ---------------------------------------------------------------------------
+  var ROLES = {
+    directivo:   { etiqueta: 'Rectoría · Coordinación · Secretaría', corto: 'Directivo' },
+    orientacion: { etiqueta: 'Orientación Escolar', corto: 'Orientación' },
+    docente:     { etiqueta: 'Docente · Director de grupo', corto: 'Docente' },
+    acudiente:   { etiqueta: 'Familia · Acudiente', corto: 'Familia' }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Registro único de módulos (lo usan el portal y la protección de cada página)
+  // ---------------------------------------------------------------------------
+  var GRUPOS = [
+    'Gestión institucional',
+    'Gestión académica',
+    'Convivencia e inclusión',
+    'Familias y comunicación'
+  ];
+
+  var MODULOS = [
+    { codigo: 'DIR', archivo: 'directorio.html', grupo: GRUPOS[0], icono: 'users',
+      titulo: 'Directorio de estudiantes', descripcion: 'Matrícula SIMAT: la base de estudiantes que alimenta toda la plataforma.',
+      roles: ['directivo', 'orientacion', 'docente'] },
+    { codigo: 'USR', archivo: 'usuarios.html', grupo: GRUPOS[0], icono: 'key',
+      titulo: 'Usuarios y accesos', descripcion: 'Cuentas del personal, códigos para familias y contraseñas olvidadas.',
+      roles: ['directivo'] },
+    { codigo: 'HOR', archivo: 'horarios.html', grupo: GRUPOS[0], icono: 'clock',
+      titulo: 'Horarios', descripcion: 'Asignación académica, franjas por curso y disponibilidad docente.',
+      roles: ['directivo', 'docente'] },
+    { codigo: 'CAR', archivo: 'cartera.html', grupo: GRUPOS[0], icono: 'wallet',
+      titulo: 'Cartera y pagos', descripcion: 'Estados de cuenta, mensualidades y registro de pagos.',
+      roles: ['directivo', 'acudiente'] },
+    { codigo: 'CAL', archivo: 'calendario.html', grupo: GRUPOS[0], icono: 'calendar',
+      titulo: 'Calendario institucional', descripcion: 'Cronograma anual por periodos con exportación a Excel.',
+      roles: ['directivo', 'orientacion', 'docente', 'acudiente'] },
+    { codigo: 'ACT', archivo: 'actas.html', grupo: GRUPOS[0], icono: 'file',
+      titulo: 'Libro de actas', descripcion: 'Actas de consejos, comités y áreas con compromisos y firmas.',
+      roles: ['directivo', 'orientacion', 'docente'] },
+
+    { codigo: 'ASI', archivo: 'sigae.html', grupo: GRUPOS[1], icono: 'check',
+      titulo: 'Asistencia', descripcion: 'Llamado a lista por curso y asignatura, retardos y excusas.',
+      roles: ['directivo', 'orientacion', 'docente'] },
+    { codigo: 'NOT', archivo: 'notas.html', grupo: GRUPOS[1], icono: 'grade',
+      titulo: 'Notas y boletines', descripcion: 'Calificación por desempeños (saber, hacer, ser) y boletín en PDF.',
+      roles: ['directivo', 'docente', 'acudiente'] },
+    { codigo: 'CUR', archivo: 'curriculo.html', grupo: GRUPOS[1], icono: 'book',
+      titulo: 'Planeación curricular', descripcion: 'Malla curricular, plan de área y secuencias didácticas.',
+      roles: ['directivo', 'docente'] },
+    { codigo: 'EVA', archivo: 'evaluaciones.html', grupo: GRUPOS[1], icono: 'clipboard', publico: true,
+      titulo: 'Evaluaciones tipo Saber', descripcion: 'Pruebas por competencias en línea con resultados automáticos.',
+      roles: ['directivo', 'docente'] },
+    { codigo: 'EST', archivo: 'analizador.html', grupo: GRUPOS[1], icono: 'chart',
+      titulo: 'Analítica académica', descripcion: 'Consolidados P1–P4, promedios, dispersión y riesgo por curso.',
+      roles: ['directivo', 'orientacion', 'docente'] },
+    { codigo: 'COM', archivo: 'comisiones.html', grupo: GRUPOS[1], icono: 'team',
+      titulo: 'Comisiones de evaluación', descripcion: 'Análisis por curso, planes de mejoramiento y actas (Decreto 1290).',
+      roles: ['directivo', 'docente'] },
+    { codigo: 'MEN', archivo: 'menciones.html', grupo: GRUPOS[1], icono: 'award',
+      titulo: 'Menciones de honor', descripcion: 'Diseño e impresión de reconocimientos por periodo.',
+      roles: ['directivo', 'docente'] },
+
+    { codigo: 'PIAR', archivo: 'piar.html', grupo: GRUPOS[2], icono: 'heart',
+      titulo: 'PIAR e inclusión', descripcion: 'Anexos del Decreto 1421, ajustes razonables, DUA y firma de la familia.',
+      roles: ['directivo', 'orientacion', 'docente', 'acudiente'] },
+    { codigo: 'SAT', archivo: 'alerta.html', grupo: GRUPOS[2], icono: 'alert',
+      titulo: 'Alertas tempranas', descripcion: 'Índice de riesgo de deserción a partir de notas, asistencia y convivencia.',
+      roles: ['directivo', 'orientacion'] },
+    { codigo: '1620', archivo: 'ley1620.html', grupo: GRUPOS[2], icono: 'scale',
+      titulo: 'Convivencia · Ley 1620', descripcion: 'Ruta de atención, situaciones tipo II y III y comité de convivencia.',
+      roles: ['directivo', 'orientacion', 'docente'] },
+    { codigo: 'OBS', archivo: 'observador.html', grupo: GRUPOS[2], icono: 'notebook',
+      titulo: 'Observador del estudiante', descripcion: 'Seguimiento, descargos, compromisos y firmas por curso.',
+      roles: ['directivo', 'orientacion', 'docente', 'acudiente'] },
+
+    { codigo: 'MSG', archivo: 'conectaescolar.html', grupo: GRUPOS[3], icono: 'message',
+      titulo: 'Comunicados a familias', descripcion: 'Circulares y mensajes con confirmación de lectura.',
+      roles: ['directivo', 'docente', 'acudiente'] },
+    { codigo: 'ENC', archivo: 'caracterizacion.html', grupo: GRUPOS[3], icono: 'form', publico: true,
+      titulo: 'Caracterización estudiantil', descripcion: 'Encuesta de contexto familiar, salud y conectividad.',
+      roles: ['directivo', 'orientacion', 'acudiente'] }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Utilidades
+  // ---------------------------------------------------------------------------
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function paginaActual() {
+    var p = (location.pathname.split('/').pop() || '').toLowerCase();
+    if (!p) return PORTAL;
+    return p.endsWith('.html') ? p : p + '.html'; // admite URLs "limpias" de Netlify/Cloudflare
+  }
+
+  function moduloActual() {
+    var p = paginaActual();
+    for (var i = 0; i < MODULOS.length; i++) if (MODULOS[i].archivo === p) return MODULOS[i];
+    return null;
+  }
+
+  function hex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  function hashClave(clave, salt) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(clave), 'PBKDF2', false, ['deriveBits'])
+      .then(function (material) {
+        return crypto.subtle.deriveBits(
+          { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 150000 },
+          material, 256);
+      })
+      .then(hex);
+  }
+
+  function compararSeguro(a, b) {
+    if (a.length !== b.length) return false;
+    var r = 0;
+    for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return r === 0;
+  }
+
+  function normalizarTexto(s) {
+    return String(s || '').trim().replace(/\s+/g, ' ');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Base de datos compartida
+  // ---------------------------------------------------------------------------
+  function db() {
+    return typeof window.initSuiteSupabase === 'function' ? window.initSuiteSupabase() : null;
+  }
+
+  /** Estudiante normalizado: un solo formato para todos los módulos. */
+  function normalizarEstudiante(e) {
+    var apellidos = normalizarTexto(e.apellidos).toUpperCase();
+    var nombres = normalizarTexto(e.nombres).toUpperCase();
+    var completo = normalizarTexto(e.nombre_completo || (apellidos + ' ' + nombres)).toUpperCase();
+    var curso = String(e.curso || '').trim();
+    return {
+      id: e.id,
+      documento: String(e.documento || '').trim(),
+      tipo_doc: e.tipo_doc || 'TI',
+      apellidos: apellidos,
+      nombres: nombres,
+      nombre_completo: completo,
+      curso: curso,
+      grado: String(e.grado || gradoDeCurso(curso)),
+      jornada: e.jornada || 'Mañana',
+      acudiente_nombre: e.acudiente_nombre || '',
+      acudiente_telefono: e.acudiente_tel || e.acudiente_telefono || '',
+      acudiente_correo: e.acudiente_correo || '',
+      tiene_piar: e.tiene_piar === true,
+      estado: e.estado || e.estado_matricula || 'Activo'
+    };
+  }
+
+  function gradoDeCurso(curso) {
+    var c = String(curso || '').replace(/\D/g, '');
+    if (c.length >= 3) return String(parseInt(c.slice(0, c.length - 2), 10));
+    return c || '';
+  }
+
+  var cacheEstudiantes = null;
+  function estudiantes(opciones) {
+    opciones = opciones || {};
+    var cliente = db();
+    if (!cliente) return Promise.resolve([]);
+    if (cacheEstudiantes && !opciones.recargar) {
+      return Promise.resolve(filtrarActivos(cacheEstudiantes, opciones));
+    }
+    return cliente.from('core_estudiantes').select('*')
+      .eq('colegio_id', colegioId())
+      .order('curso', { ascending: true })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        cacheEstudiantes = (res.data || []).map(normalizarEstudiante)
+          .sort(function (a, b) { return a.curso.localeCompare(b.curso, 'es', { numeric: true }) || a.nombre_completo.localeCompare(b.nombre_completo, 'es'); });
+        return filtrarActivos(cacheEstudiantes, opciones);
+      });
+  }
+  function filtrarActivos(lista, opciones) {
+    return opciones.incluirInactivos ? lista.slice() : lista.filter(function (e) { return e.estado === 'Activo'; });
+  }
+
+  function cursos() {
+    return estudiantes().then(function (lista) {
+      var set = {};
+      lista.forEach(function (e) { if (e.curso) set[e.curso] = (set[e.curso] || 0) + 1; });
+      return Object.keys(set).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); })
+        .map(function (c) { return { curso: c, grado: gradoDeCurso(c), total: set[c] }; });
+    });
+  }
+
+  /** Nombres de docentes conocidos por la plataforma (carga académica + directores de grupo). */
+  function docentes() {
+    var cliente = db();
+    if (!cliente) return Promise.resolve([]);
+    return Promise.all([
+      cliente.from('notas_carga_academica').select('docente_nombre').eq('colegio_id', colegioId()),
+      cliente.from('obs_directores_grupo').select('docente_nombre')
+    ]).then(function (rs) {
+      var set = {};
+      rs.forEach(function (r) {
+        (r.data || []).forEach(function (x) { var n = normalizarTexto(x.docente_nombre); if (n) set[n.toUpperCase()] = n; });
+      });
+      return Object.keys(set).sort().map(function (k) { return set[k]; });
+    }).catch(function () { return []; });
+  }
+
+  function colegioId() { return CFG.DEFAULT_COLEGIO_ID || 'colegio'; }
+
+  // ---------------------------------------------------------------------------
+  // Sesión única
+  // ---------------------------------------------------------------------------
+  function sesion() {
+    try {
+      var s = JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null');
+      if (!s || !s.rol || !ROLES[s.rol] || Date.now() > s.expira) {
+        if (s) localStorage.removeItem(CLAVE_SESION);
+        return null;
+      }
+      return s;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function guardarSesion(datos) {
+    var horas = Number(CFG.SESION_HORAS) || 10;
+    var expira = Date.now() + horas * 3600 * 1000;
+    if (datos.expiraServidor && datos.expiraServidor < expira) expira = datos.expiraServidor;
+    var s = {
+      modo: datos.modo || 'local',
+      token: datos.token || null,
+      usuario_id: datos.usuario_id || null,
+      documento: datos.documento || '',
+      rol: datos.rol,
+      nombre: datos.nombre,
+      correo: datos.correo || '',
+      colegio_id: colegioId(),
+      estudiante: datos.estudiante || null,
+      estudiantes: datos.estudiantes || (datos.estudiante ? [datos.estudiante] : []),
+      inicio: Date.now(),
+      expira: expira
+    };
+    localStorage.setItem(CLAVE_SESION, JSON.stringify(s));
+    cacheEstudiantes = null;
+    return s;
+  }
+
+  /** Busca al estudiante de una familia por documento (RPC segura si existe, si no consulta directa). */
+  function buscarEstudianteFamilia(documento) {
+    var cliente = db();
+    if (!cliente) return Promise.reject(new Error('Sin conexión con la base de datos institucional.'));
+    var doc = String(documento || '').trim();
+    return cliente.rpc('suite_estudiante_familia', { p_colegio: colegioId(), p_documento: doc })
+      .then(function (r) {
+        if (!r.error) return (r.data && r.data[0]) ? normalizarEstudiante(r.data[0]) : null;
+        return cliente.from('core_estudiantes').select('*')
+          .eq('colegio_id', colegioId()).eq('documento', doc).limit(1)
+          .then(function (r2) {
+            if (r2.error) throw r2.error;
+            return r2.data && r2.data[0] ? normalizarEstudiante(r2.data[0]) : null;
+          });
+      });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Modo de acceso: 'cuentas' (cada persona con su documento y contraseña) o
+  // 'local' (contraseña por perfil, mientras no se instalen las cuentas).
+  // ---------------------------------------------------------------------------
+  var CLAVE_MODO = 'suite_modo_acceso';
+  var cacheModo = null;
+  var estadoInstalacion = null;
+
+  function modoAcceso(forzar) {
+    if (CFG.AUTH_MODE === 'local') return Promise.resolve('local');
+    if (cacheModo && !forzar) return Promise.resolve(cacheModo);
+    var previo = localStorage.getItem(CLAVE_MODO) || 'local';
+    var cliente = db();
+    if (!cliente) return Promise.resolve(previo);
+    var consulta = cliente.rpc('suite_estado', { p_colegio: colegioId() }).then(function (r) {
+      var m = previo;
+      if (!r.error && r.data && r.data.instalado) { m = 'cuentas'; estadoInstalacion = r.data; }
+      else if (r.error && (r.error.code === 'PGRST202' || r.status === 404)) m = 'local';
+      cacheModo = m;
+      localStorage.setItem(CLAVE_MODO, m);
+      return m;
+    }, function () { return previo; });
+    // Con internet lento no se deja la pantalla en blanco: se usa el último modo conocido
+    var limite = new Promise(function (ok) { setTimeout(function () { ok(previo); }, 6000); });
+    return Promise.race([consulta, limite]);
+  }
+
+  /** Llama una función de la base de datos y convierte su error en un mensaje claro. */
+  function llamar(fn, args) {
+    var cliente = db();
+    if (!cliente) return Promise.reject(new Error('Sin conexión con la base de datos institucional.'));
+    return cliente.rpc(fn, args || {}).then(function (r) {
+      if (r.error) {
+        var msg = r.error.message || '';
+        if (/Failed to fetch|NetworkError/i.test(msg)) msg = 'Sin conexión a internet. Intente de nuevo.';
+        throw new Error(msg || 'No fue posible completar la operación.');
+      }
+      if (r.data && r.data.error) throw new Error(r.data.error);
+      return r.data;
+    });
+  }
+
+  function guardarSesionCuentas(d) {
+    if (!d || !d.token || !d.usuario) throw new Error('No fue posible iniciar sesión.');
+    var ests = d.estudiantes || [];
+    return guardarSesion({
+      modo: 'cuentas',
+      token: d.token,
+      usuario_id: d.usuario.id,
+      documento: d.usuario.documento,
+      rol: d.usuario.rol,
+      nombre: d.usuario.nombre,
+      correo: d.usuario.correo,
+      estudiantes: ests,
+      estudiante: ests[0] || null,
+      expiraServidor: d.expira ? Date.parse(d.expira) : null
+    });
+  }
+
+  var cuentas = {
+    ingresar: function (tipo, documento, clave) {
+      return llamar('suite_login', { p_colegio: colegioId(), p_tipo: tipo, p_documento: String(documento || '').trim(), p_clave: clave })
+        .then(guardarSesionCuentas);
+    },
+    activar: function (tipo, documento, codigo, clave) {
+      return llamar('suite_activar', { p_colegio: colegioId(), p_tipo: tipo, p_documento: String(documento || '').trim(),
+        p_codigo: String(codigo || '').trim(), p_clave: clave }).then(guardarSesionCuentas);
+    },
+    verificarEstudiante: function (documento, codigo) {
+      return llamar('suite_familia_verificar', { p_colegio: colegioId(), p_documento_estudiante: String(documento || '').trim(),
+        p_codigo: String(codigo || '').trim() });
+    },
+    registrarFamilia: function (d) {
+      return llamar('suite_familia_registrar', {
+        p_colegio: colegioId(), p_documento_estudiante: d.documentoEstudiante, p_codigo: d.codigo,
+        p_nombre: d.nombre, p_documento: d.documento, p_telefono: d.telefono, p_parentesco: d.parentesco, p_clave: d.clave
+      }).then(guardarSesionCuentas);
+    },
+    agregarEstudiante: function (documento, codigo) {
+      return llamar('suite_familia_agregar', { p_documento_estudiante: String(documento || '').trim(), p_codigo: String(codigo || '').trim() })
+        .then(function (d) { return actualizarEstudiantesSesion(d && d.estudiantes, documento); });
+    },
+    cambiarClave: function (actual, nueva) {
+      return llamar('suite_cambiar_clave', { p_actual: actual, p_nueva: nueva });
+    }
+  };
+
+  function actualizarEstudiantesSesion(lista, preferido) {
+    var s = sesion();
+    if (!s) return null;
+    s.estudiantes = lista || [];
+    var elegido = s.estudiantes.filter(function (e) { return e.documento === String(preferido || (s.estudiante && s.estudiante.documento) || ''); })[0];
+    s.estudiante = elegido || s.estudiantes[0] || null;
+    localStorage.setItem(CLAVE_SESION, JSON.stringify(s));
+    return s;
+  }
+
+  /** Familias con varios hijos: cambia el estudiante que se consulta en todos los módulos. */
+  function cambiarEstudiante(documento) {
+    var s = sesion();
+    if (!s || !s.estudiantes) return null;
+    return actualizarEstudiantesSesion(s.estudiantes, documento);
+  }
+
+  /** En modo cuentas confirma con la base de datos que la sesión sigue vigente. */
+  function verificarSesion() {
+    var s = sesion();
+    if (!s || s.modo !== 'cuentas') return Promise.resolve(s);
+    return llamar('suite_mi_sesion').then(function (d) {
+      if (!d || !d.usuario) {
+        localStorage.removeItem(CLAVE_SESION);
+        sessionStorage.setItem('suite_aviso_login', 'Su sesión terminó. Ingrese de nuevo.');
+        irLogin();
+        return null;
+      }
+      return actualizarEstudiantesSesion(d.estudiantes);
+    }, function () { return s; });
+  }
+
+  /** Recarga periódica (reemplaza el tiempo real cuando la base de datos está protegida). */
+  function refrescarCada(fn, ms) {
+    return setInterval(function () { if (!document.hidden) { try { fn(); } catch (e) { /* siguiente ciclo */ } } }, ms || 30000);
+  }
+
+  /**
+   * Inicia sesión.
+   *  staff:     { rol, nombre, clave }            (modo local)
+   *             { rol?, correo, clave }           (modo supabase)
+   *  acudiente: { rol: 'acudiente', documento, clave }
+   */
+  function iniciarSesion(datos) {
+    var rol = datos.rol;
+    var clave = String(datos.clave || '');
+    if (!ROLES[rol]) return Promise.reject(new Error('Seleccione un perfil válido.'));
+    if (!clave) return Promise.reject(new Error('Escriba la contraseña.'));
+
+    var validar = (CFG.AUTH_MODE === 'supabase') ? validarSupabase(datos) : validarLocal(rol, clave);
+
+    return validar.then(function (perfil) {
+      if (rol === 'acudiente') {
+        if (!datos.documento) throw new Error('Escriba el documento del estudiante.');
+        return buscarEstudianteFamilia(datos.documento).then(function (est) {
+          if (!est) throw new Error('No encontramos un estudiante con ese documento. Verifique el número o comuníquese con Secretaría.');
+          if (est.estado !== 'Activo') throw new Error('La matrícula de este estudiante no está activa. Comuníquese con Secretaría.');
+          return guardarSesion({
+            rol: 'acudiente',
+            nombre: est.acudiente_nombre || ('Familia de ' + est.nombres),
+            estudiante: { documento: est.documento, nombre: est.nombre_completo, curso: est.curso, grado: est.grado }
+          });
+        });
+      }
+      var nombre = normalizarTexto((perfil && perfil.nombre) || datos.nombre);
+      if (!nombre || nombre.length < 3) throw new Error('Escriba su nombre completo (aparece en los registros que firme).');
+      return guardarSesion({ rol: (perfil && perfil.rol) || rol, nombre: nombre, correo: perfil && perfil.correo });
+    });
+  }
+
+  function validarLocal(rol, clave) {
+    var cred = (CFG.CREDENCIALES || {})[rol];
+    if (!cred) return Promise.reject(new Error('Este perfil no tiene contraseña configurada.'));
+    if (!window.crypto || !crypto.subtle) {
+      return Promise.reject(new Error('Abra la plataforma desde su dirección web (https). El navegador bloquea el cifrado en archivos locales.'));
+    }
+    return hashClave(clave, cred.salt).then(function (h) {
+      if (!compararSeguro(h, cred.hash)) throw new Error('Contraseña incorrecta para el perfil seleccionado.');
+      return null;
+    });
+  }
+
+  function validarSupabase(datos) {
+    var cliente = db();
+    if (!cliente) return Promise.reject(new Error('Sin conexión con la base de datos institucional.'));
+    var correo = datos.rol === 'acudiente' ? CFG.AUTH_CORREO_FAMILIAS : datos.correo;
+    if (!correo) return Promise.reject(new Error('Escriba su correo institucional.'));
+    return cliente.auth.signInWithPassword({ email: String(correo).trim().toLowerCase(), password: datos.clave })
+      .then(function (r) {
+        if (r.error) throw new Error('Correo o contraseña incorrectos.');
+        return cliente.from('suite_usuarios').select('nombre, rol, activo, correo').eq('id', r.data.user.id).maybeSingle();
+      })
+      .then(function (p) {
+        if (p.error || !p.data) throw new Error('Su cuenta no tiene un perfil asignado. Comuníquese con Coordinación.');
+        if (p.data.activo === false) throw new Error('Su cuenta está desactivada.');
+        if (datos.rol !== 'acudiente' && p.data.rol === 'acudiente') throw new Error('Esta cuenta es de familias.');
+        return p.data;
+      });
+  }
+
+  function cerrarSesion() {
+    var s = sesion();
+    var fin = function () {
+      localStorage.removeItem(CLAVE_SESION);
+      location.href = PORTAL;
+    };
+    var cliente = db();
+    if (s && s.modo === 'cuentas' && cliente) {
+      cliente.rpc('suite_cerrar_sesion').then(fin, fin);
+    } else {
+      fin();
+    }
+  }
+
+  function puedeAbrir(modulo, s) {
+    return !!(modulo && s && modulo.roles.indexOf(s.rol) !== -1);
+  }
+
+  function irPortal() { location.href = PORTAL; }
+
+  // ---------------------------------------------------------------------------
+  // Barra superior común en cada módulo
+  // ---------------------------------------------------------------------------
+  function insertarBarra(modulo, s) {
+    if (document.getElementById('suite-barra')) return;
+    var barra = document.createElement('div');
+    barra.id = 'suite-barra';
+    barra.className = 'suite-barra';
+    var usuario = s
+      ? '<span class="suite-barra__usuario" title="' + esc(ROLES[s.rol].etiqueta) + '">' +
+          '<span class="suite-barra__avatar">' + esc(iniciales(s.nombre)) + '</span>' +
+          '<span class="suite-barra__nombre">' + esc(s.nombre) + '<small>' + esc(ROLES[s.rol].corto) +
+          (s.estudiante && !(s.estudiantes && s.estudiantes.length > 1) ? ' · ' + esc(s.estudiante.nombre) : '') + '</small></span>' +
+          (s.estudiantes && s.estudiantes.length > 1
+            ? '<select class="suite-barra__hijo" data-suite-hijo title="Estudiante">' + s.estudiantes.map(function (e) {
+                return '<option value="' + esc(e.documento) + '"' + (s.estudiante && s.estudiante.documento === e.documento ? ' selected' : '') +
+                  '>' + esc(e.nombre) + '</option>'; }).join('') + '</select>'
+            : '') +
+        '</span>' +
+        '<button type="button" class="suite-barra__salir" data-suite-salir>Salir</button>'
+      : '<a class="suite-barra__salir" href="' + PORTAL + '?volver=' + encodeURIComponent(paginaActual() + location.search) + '">Iniciar sesión</a>';
+    barra.innerHTML =
+      '<div class="suite-barra__izq">' +
+        (s ? '<a class="suite-barra__volver" href="' + PORTAL + '" title="Volver al portal">' +
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>' +
+          '<span>Portal</span></a>' : '') +
+        '<span class="suite-barra__marca">' + esc(CFG.SIGLA_INSTITUCION || 'SE') + '</span>' +
+        '<span class="suite-barra__titulo">' + esc(modulo ? modulo.titulo : 'Suite Escolar') + '</span>' +
+      '</div>' +
+      '<div class="suite-barra__der">' + usuario + '</div>';
+    document.body.insertBefore(barra, document.body.firstChild);
+    var btn = barra.querySelector('[data-suite-salir]');
+    if (btn) btn.addEventListener('click', cerrarSesion);
+    var hijo = barra.querySelector('[data-suite-hijo]');
+    if (hijo) hijo.addEventListener('change', function () { cambiarEstudiante(hijo.value); location.reload(); });
+  }
+
+  function iniciales(nombre) {
+    var p = normalizarTexto(nombre).split(' ').filter(Boolean);
+    return ((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase();
+  }
+
+  function mostrarSinPermiso(modulo, s) {
+    document.body.innerHTML =
+      '<div class="suite-sinpermiso">' +
+        '<div class="suite-sinpermiso__tarjeta">' +
+          '<div class="suite-sinpermiso__icono">!</div>' +
+          '<h1>Módulo no disponible para su perfil</h1>' +
+          '<p><strong>' + esc(modulo.titulo) + '</strong> no está habilitado para el perfil ' +
+          '<strong>' + esc(ROLES[s.rol].corto) + '</strong>. Si cree que es un error, comuníquese con Coordinación.</p>' +
+          '<a href="' + PORTAL + '" class="suite-boton">Volver al portal</a>' +
+        '</div>' +
+      '</div>';
+    revelar();
+  }
+
+  function revelar() {
+    document.documentElement.classList.remove('suite-cargando');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Integración de un módulo: entra automáticamente con el perfil de la sesión
+  // ---------------------------------------------------------------------------
+  /**
+   * Suite.integrar({
+   *   roles:   { directivo: 'admin', docente: 'docente', ... }  // perfil suite -> perfil del módulo
+   *   entrar:  function (rolModulo, sesion) { ... }              // abre el módulo ya autenticado
+   *   sinSesion: function () { ... }                             // (solo módulos públicos)
+   *   salir:   ['logout', 'cerrarSesion']                        // funciones del módulo que ahora vuelven al portal
+   * })
+   */
+  function integrar(opciones) {
+    opciones = opciones || {};
+    var modulo = moduloActual();
+    var s = sesion();
+
+    var ejecutar = function () {
+      try {
+        if (!s) {
+          if (modulo && modulo.publico) {
+            insertarBarra(modulo, null);
+            if (typeof opciones.sinSesion === 'function') opciones.sinSesion();
+            revelar();
+            return;
+          }
+          irLogin();
+          return;
+        }
+        if (s.modo !== 'cuentas' && localStorage.getItem(CLAVE_MODO) === 'cuentas') {
+          localStorage.removeItem(CLAVE_SESION);
+          irLogin();
+          return;
+        }
+        if (modulo && !puedeAbrir(modulo, s)) {
+          mostrarSinPermiso(modulo, s);
+          return;
+        }
+        verificarSesion();
+        insertarBarra(modulo, s);
+        (opciones.salir || []).forEach(function (fn) { window[fn] = irPortal; });
+        var mapa = opciones.roles || {};
+        var rolModulo = mapa[s.rol] || s.rol;
+        if (typeof opciones.entrar === 'function') opciones.entrar(rolModulo, s);
+      } catch (err) {
+        console.error('[Suite] Error integrando el módulo:', err);
+      } finally {
+        revelar();
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', ejecutar);
+    } else {
+      ejecutar();
+    }
+  }
+
+  function irLogin() {
+    location.replace(PORTAL + '?volver=' + encodeURIComponent(paginaActual() + location.search));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Avisos breves (reemplazo amable de alert para mensajes informativos)
+  // ---------------------------------------------------------------------------
+  function aviso(mensaje, tipo) {
+    var cont = document.getElementById('suite-avisos');
+    if (!cont) {
+      cont = document.createElement('div');
+      cont.id = 'suite-avisos';
+      document.body.appendChild(cont);
+    }
+    var el = document.createElement('div');
+    el.className = 'suite-aviso suite-aviso--' + (tipo || 'info');
+    el.textContent = mensaje;
+    cont.appendChild(el);
+    setTimeout(function () { el.classList.add('suite-aviso--fuera'); }, 3600);
+    setTimeout(function () { el.remove(); }, 4000);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Protección temprana: oculta el módulo hasta confirmar la sesión
+  // ---------------------------------------------------------------------------
+  (function proteger() {
+    var modulo = moduloActual();
+    if (!modulo) return;
+    var s = sesion();
+    if (!s && !modulo.publico) {
+      irLogin();
+      return;
+    }
+    document.documentElement.classList.add('suite-cargando');
+    // Red de seguridad: si el módulo falla al integrarse, igual se muestra.
+    setTimeout(revelar, 5000);
+  })();
+
+  // Ícono institucional en todas las pestañas
+  if (!document.querySelector('link[rel~="icon"]')) {
+    var icono = document.createElement('link');
+    icono.rel = 'icon';
+    icono.type = 'image/svg+xml';
+    icono.href = 'assets/icono.svg';
+    document.head.appendChild(icono);
+  }
+
+  // Tipografía unificada para los módulos que usan Tailwind
+  if (window.tailwind) {
+    try {
+      window.tailwind.config = {
+        theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] } } }
+      };
+    } catch (e) { /* sin efecto */ }
+  }
+
+  // Cierre de sesión sincronizado entre pestañas
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === CLAVE_SESION && !ev.newValue && moduloActual() && !moduloActual().publico) {
+      location.href = PORTAL;
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // API pública
+  // ---------------------------------------------------------------------------
+  window.Suite = {
+    config: CFG,
+    ROLES: ROLES,
+    GRUPOS: GRUPOS,
+    MODULOS: MODULOS,
+    sesion: sesion,
+    modoAcceso: modoAcceso,
+    estadoInstalacion: function () { return estadoInstalacion; },
+    cuentas: cuentas,
+    llamar: llamar,
+    cambiarEstudiante: cambiarEstudiante,
+    verificarSesion: verificarSesion,
+    refrescarCada: refrescarCada,
+    tokenSuite: function () { var s = sesion(); return (s && s.token) || ''; },
+    iniciarSesion: iniciarSesion,
+    cerrarSesion: cerrarSesion,
+    puedeAbrir: puedeAbrir,
+    integrar: integrar,
+    irPortal: irPortal,
+    db: db,
+    colegioId: colegioId,
+    estudiantes: estudiantes,
+    normalizarEstudiante: normalizarEstudiante,
+    cursos: cursos,
+    docentes: docentes,
+    gradoDeCurso: gradoDeCurso,
+    aviso: aviso,
+    esc: esc,
+    nombreUsuario: function () { var s = sesion(); return s ? s.nombre : ''; },
+    estudianteFamilia: function () { var s = sesion(); return s && s.estudiante ? s.estudiante : null; },
+    tokenAcceso: function () {
+      // Token de la sesión Supabase (modo seguro). En modo local se usa la llave pública.
+      try {
+        var raw = localStorage.getItem('suite-escolar-auth');
+        var t = raw ? JSON.parse(raw) : null;
+        return (t && t.access_token) || CFG.SUPABASE_ANON_KEY;
+      } catch (e) { return CFG.SUPABASE_ANON_KEY; }
+    }
+  };
+})();

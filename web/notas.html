@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Notas, Carga Académica y Boletines por Logros | SIEE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; font-size: 10px !important; }
+      .print-clean { box-shadow: none !important; border: 1px solid #94a3b8 !important; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO INSTITUCIONAL -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-11 h-10 flex items-center justify-center text-xs shadow">
+          SIEE
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Planilla de Notas, Carga Académica y Boletines</h1>
+          <p class="text-xs text-blue-200">Enlazado con el directorio de estudiantes • Plan de Área • Logros Discriminados</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3 flex-wrap">
+        <span id="roleBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dirBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full">0 estudiantes en directorio</span>
+        <span id="dbBadge" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- NAVEGACIÓN DE PESTAÑAS -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
+      <div class="flex flex-wrap gap-2">
+        <button id="tabCarga" onclick="switchTab('carga')" class="hidden px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm">
+          Carga académica
+        </button>
+        <button id="tabPlanilla" onclick="switchTab('planilla')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          1. Planilla de Notas & Logros
+        </button>
+        <button id="tabBoletin" onclick="switchTab('boletin')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          2. Boletín Oficial Discriminado (PDF)
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnSyncDir" onclick="cargarDatosGlobales()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300">
+          🔄 Sincronizar Directorio
+        </button>
+        <span id="badgeInstitucion" class="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200"></span>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 0: CARGA ACADÉMICA (EXCLUSIVA COORDINACIÓN - INICIO DE AÑO)   -->
+    <!-- ===================================================================== -->
+    <div id="viewCarga" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
+
+      <!-- Formulario de Asignación Académica -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 space-y-4 text-xs">
+        <div class="border-b border-slate-100 pb-2">
+          <h3 id="tituloFormCarga" class="text-base font-bold text-blue-900">Configurar Áreas, Asignaturas y Carga Docente</h3>
+          <p id="textoFormCarga" class="text-[11px] text-slate-500">Defina la estructura académica del año escolar para habilitar las planillas</p>
+        </div>
+
+        <!-- Cargue Masivo Excel de Carga Académica -->
+        <div id="bloqueExcelCarga" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
+          <p class="font-bold text-emerald-950">Cargue Masivo de Carga Académica (.xlsx):</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="descargarPlantillaCarga()" class="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg transition">
+              Descargar Plantilla
+            </button>
+            <label class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded-lg cursor-pointer transition">
+              Importar Excel (.xlsx)
+              <input type="file" accept=".xlsx,.xls" onchange="importarCargaExcel(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <form id="formCarga" onsubmit="guardarCarga(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Área Académica *</label>
+              <input type="text" id="caArea" required list="listaAreas" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Asignatura *</label>
+              <input type="text" id="caAsignatura" required list="listaAsignaturas" placeholder="Ej. Estadística / Aritmética" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Grado *</label>
+              <select id="caGrado" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-white font-semibold">
+                <option value="Jardín">Jardín</option>
+                <option value="Transición">Transición</option>
+                <option value="Primero (1°)">Primero (1°)</option>
+                <option value="Segundo (2°)">Segundo (2°)</option>
+                <option value="Tercero (3°)">Tercero (3°)</option>
+                <option value="Cuarto (4°)">Cuarto (4°)</option>
+                <option value="Quinto (5°)">Quinto (5°)</option>
+                <option value="Sexto (6°)">Sexto (6°)</option>
+                <option value="Séptimo (7°)" selected>Séptimo (7°)</option>
+                <option value="Octavo (8°)">Octavo (8°)</option>
+                <option value="Noveno (9°)">Noveno (9°)</option>
+                <option value="Décimo (10°)">Décimo (10°)</option>
+                <option value="Undécimo (11°)">Undécimo (11°)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Curso *</label>
+              <input type="text" id="caCurso" required placeholder="Ej. 703" list="listaCursosDir" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-bold text-blue-950" />
+              <datalist id="listaCursosDir"></datalist>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">IHS (Horas)</label>
+              <input type="number" id="caIhs" value="4" min="1" max="15" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-center" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Docente Asignado *</label>
+            <input type="text" id="caDocente" required list="listaDocentesCarga" placeholder="Nombre completo del docente" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold read-only:bg-slate-100" />
+            <datalist id="listaDocentesCarga"></datalist>
+            <datalist id="listaAreas"></datalist>
+            <datalist id="listaAsignaturas"></datalist>
+            <p id="ayudaMaterias" class="hidden mt-2 text-[11px] text-slate-500">Elija la materia de la lista para que quede igual en boletines y estadísticas. Si no existe, escríbala: coordinación la verá marcada como <strong>agregada por el docente</strong>.</p>
+          </div>
+
+          <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
+            Guardar Asignación Académica
+          </button>
+        </form>
+      </div>
+
+      <!-- Tabla de Carga Académica Configurada -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-7 space-y-3 text-xs">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-2">
+          <div>
+            <h3 id="tituloTablaCarga" class="text-base font-bold text-blue-900">Carga Académica Activa del Año</h3>
+            <p id="textoTablaCarga" class="text-slate-500">Estas asignaciones alimentan automáticamente los selectores de los docentes</p>
+          </div>
+          <input type="text" id="filtroCargaTxt" onkeyup="renderTablaCarga()" placeholder="Filtrar área, curso o docente..."
+            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+        </div>
+
+        <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 uppercase sticky top-0">
+              <tr>
+                <th class="p-2.5 border-b">Área / Asignatura</th>
+                <th class="p-2.5 border-b">Grado / Curso</th>
+                <th class="p-2.5 border-b">Docente Asignado</th>
+                <th class="p-2.5 border-b text-center">IHS</th>
+                <th class="p-2.5 border-b text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCargaBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: PLANILLA DE NOTAS CON SELECTORES EN CASCADA                -->
+    <!-- ===================================================================== -->
+    <div id="viewPlanilla" class="hidden space-y-5">
+
+      <!-- Selectores en Cascada alimentados por Carga Académica -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">1. Área *</label>
+          <select id="ctxArea" onchange="onAreaChange()" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-blue-50 font-bold text-blue-950"></select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">2. Asignatura *</label>
+          <select id="ctxAsignatura" onchange="onAsignaturaChange()" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-blue-50 font-bold text-blue-950"></select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">3. Grado *</label>
+          <select id="ctxGrado" onchange="onGradoChange()" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-blue-50 font-bold text-blue-950"></select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">4. Curso *</label>
+          <select id="ctxCurso" onchange="sincronizarPlanYNotas()" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-blue-50 font-bold text-blue-950"></select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">5. Periodo *</label>
+          <select id="ctxPeriodo" onchange="sincronizarPlanYNotas()" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-white font-bold text-blue-950">
+            <option value="PERIODO I">PERIODO I</option>
+            <option value="PERIODO II">PERIODO II</option>
+            <option value="PERIODO III">PERIODO III</option>
+            <option value="PERIODO IV">PERIODO IV</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Docente Asignado</label>
+          <input type="text" id="ctxDocente" readonly class="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-slate-100 font-semibold text-slate-700" />
+        </div>
+      </div>
+
+      <!-- Aviso si Coordinación aún no ha creado carga académica -->
+      <div id="alertaSinCarga" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-4 text-xs font-semibold">
+        Aún no tiene materias asignadas. Agréguelas usted mismo en la pestaña <strong>"Mis materias"</strong>, o pida a coordinación que le asigne su carga académica.
+      </div>
+
+      <!-- TARJETA DE LOGROS TRAÍDOS AUTOMÁTICAMENTE DESDE PLANEACIÓN -->
+      <div id="panelLogrosConectados" class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-blue-200 pb-2">
+          <div>
+            <span id="estadoEnlacePlan" class="inline-block font-bold px-2.5 py-0.5 rounded-full text-[11px]"></span>
+            <h3 class="text-sm font-bold text-blue-950 mt-1">Logros Discriminados del Plan de Área Activo</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-600">Pesos SIEE (%):</span>
+            <label class="flex items-center gap-1">Saber <input type="number" id="pesoCog" value="40" min="0" max="100" onchange="renderTablaPlanilla()" class="w-12 border border-slate-300 rounded px-1 py-0.5 text-center font-bold bg-white" /></label>
+            <label class="flex items-center gap-1">Hacer <input type="number" id="pesoPro" value="40" min="0" max="100" onchange="renderTablaPlanilla()" class="w-12 border border-slate-300 rounded px-1 py-0.5 text-center font-bold bg-white" /></label>
+            <label class="flex items-center gap-1">Ser <input type="number" id="pesoSoc" value="20" min="0" max="100" onchange="renderTablaPlanilla()" class="w-12 border border-slate-300 rounded px-1 py-0.5 text-center font-bold bg-white" /></label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="bg-white p-3 rounded-lg border border-blue-200">
+            <p class="font-bold text-blue-900 uppercase mb-1">1. Logro Cognitivo (SABER)</p>
+            <textarea id="txtLogroCog" rows="2" placeholder="Se carga automáticamente desde curriculo_plan_area..." class="w-full text-xs text-slate-700 bg-transparent focus:outline-none"></textarea>
+          </div>
+          <div class="bg-white p-3 rounded-lg border border-blue-200">
+            <p class="font-bold text-blue-900 uppercase mb-1">2. Logro Procedimental (SABER HACER)</p>
+            <textarea id="txtLogroPro" rows="2" placeholder="Se carga automáticamente desde curriculo_plan_area..." class="w-full text-xs text-slate-700 bg-transparent focus:outline-none"></textarea>
+          </div>
+          <div class="bg-white p-3 rounded-lg border border-blue-200">
+            <p class="font-bold text-blue-900 uppercase mb-1">3. Logro Socioemocional (SER)</p>
+            <textarea id="txtLogroSoc" rows="2" placeholder="Se carga automáticamente desde curriculo_plan_area..." class="w-full text-xs text-slate-700 bg-transparent focus:outline-none"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLA INTERACTIVA DE PLANILLA DEL CURSO (PRELLENADA DESDE core_estudiantes) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 id="tituloPlanillaActiva" class="text-base font-bold text-blue-900">Planilla de Calificaciones</h3>
+            <p class="text-slate-500">Listado cargado automáticamente desde <strong>core_estudiantes</strong>. Digite las notas en cada fila y presione <strong>Guardar</strong> o <strong>Guardar Todo el Curso</strong>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="countEstPlanilla" class="bg-blue-100 text-blue-900 font-bold px-3 py-1.5 rounded-full">0 estudiantes</span>
+            <button type="button" onclick="descargarPlantillaNotas()" class="bg-white hover:bg-emerald-50 text-emerald-900 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg transition">
+              Descargar Excel del Curso
+            </button>
+            <label class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded-lg cursor-pointer transition">
+              Importar Excel (.xlsx)
+              <input type="file" accept=".xlsx,.xls" onchange="importarNotasExcel(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="guardarTodasLasNotasCurso()" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-4 py-1.5 rounded-lg shadow transition">
+              💾 Guardar Todo el Curso
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 uppercase">
+              <tr>
+                <th class="p-2.5 border-b">#</th>
+                <th class="p-2.5 border-b">Estudiante (Directorio SIMAT)</th>
+                <th class="p-2.5 border-b text-center w-24">Saber (1-5)</th>
+                <th class="p-2.5 border-b text-center w-24">Hacer (1-5)</th>
+                <th class="p-2.5 border-b text-center w-24">Ser (1-5)</th>
+                <th class="p-2.5 border-b text-center w-20">Definitiva</th>
+                <th class="p-2.5 border-b text-center w-24">Desempeño</th>
+                <th class="p-2.5 border-b text-center w-20">Fallas</th>
+                <th class="p-2.5 border-b text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaPlanillaBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- FORMULARIO AUXILIAR PARA ESTUDIANTE EXTRA O EXTERNO -->
+      <details class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs">
+        <summary class="font-bold text-blue-900 cursor-pointer select-none">
+          + Calificar estudiante adicional / recién trasladado (si aún no aparece en la lista del curso)
+        </summary>
+        <form id="formNota" onsubmit="guardarNota(event)" class="grid grid-cols-2 md:grid-cols-8 gap-2.5 items-end mt-4 pt-3 border-t border-slate-100">
+          <div class="col-span-1">
+            <label class="block font-bold text-slate-600 mb-1">Documento *</label>
+            <input type="text" id="nDoc" required placeholder="10254879" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+          </div>
+          <div class="col-span-2">
+            <label class="block font-bold text-slate-600 mb-1">Nombre Completo Estudiante *</label>
+            <input type="text" id="nNombre" required placeholder="Apellidos y Nombres" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-blue-900 mb-1">Saber (1-5) *</label>
+            <input type="number" id="nCog" required step="0.1" min="1" max="5" placeholder="4.0" class="w-full border border-blue-300 rounded-lg px-2 py-2 font-bold text-center" />
+          </div>
+          <div>
+            <label class="block font-bold text-blue-900 mb-1">Hacer (1-5) *</label>
+            <input type="number" id="nPro" required step="0.1" min="1" max="5" placeholder="4.2" class="w-full border border-blue-300 rounded-lg px-2 py-2 font-bold text-center" />
+          </div>
+          <div>
+            <label class="block font-bold text-blue-900 mb-1">Ser (1-5) *</label>
+            <input type="number" id="nSoc" required step="0.1" min="1" max="5" placeholder="4.5" class="w-full border border-blue-300 rounded-lg px-2 py-2 font-bold text-center" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Fallas</label>
+            <input type="number" id="nFallas" min="0" value="0" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-center" />
+          </div>
+          <div>
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2 rounded-lg transition">
+              Guardar Nota
+            </button>
+          </div>
+        </form>
+      </details>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: BOLETÍN OFICIAL DISCRIMINADO POR LOGROS (IMPRIMIBLE PDF)   -->
+    <!-- ===================================================================== -->
+    <div id="viewBoletin" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="font-bold text-slate-600">Estudiante:</label>
+          <select id="selEstudianteBoletin" onchange="renderBoletin()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-blue-900 bg-blue-50"></select>
+          <select id="selPeriodoBoletin" onchange="renderBoletin()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-blue-900 bg-white">
+            <option value="PERIODO I">PERIODO I</option>
+            <option value="PERIODO II">PERIODO II</option>
+            <option value="PERIODO III">PERIODO III</option>
+            <option value="PERIODO IV">PERIODO IV</option>
+          </select>
+        </div>
+        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2 rounded-lg shadow">
+          Imprimir / Guardar Boletín PDF
+        </button>
+      </div>
+
+      <div id="boletinDocumento" class="bg-white rounded-xl border border-slate-300 p-6 sm:p-8 shadow-sm print-clean text-xs"></div>
+    </div>
+
+  </section>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE DESDE config.js
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+    let COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+    let currentRole = null;
+
+    let directorioEstudiantes = [];
+    let cargaAcademica = [];
+    let todasLasNotas = [];
+    let planAreaActivo = null;
+    let planesCache = {};
+
+    // =========================================================================
+    // CÁLCULO SIEE
+    // =========================================================================
+    function calcularDefinitiva(cog, pro, soc) {
+      const pCog = (parseFloat(document.getElementById('pesoCog').value) || 40) / 100;
+      const pPro = (parseFloat(document.getElementById('pesoPro').value) || 40) / 100;
+      const pSoc = (parseFloat(document.getElementById('pesoSoc').value) || 20) / 100;
+      const def = Math.round(((cog * pCog) + (pro * pPro) + (soc * pSoc)) * 10) / 10;
+      return { def, desempeno: obtenerDesempeno(def) };
+    }
+
+    function obtenerDesempeno(nota) {
+      if (nota >= 4.6) return 'SUPERIOR';
+      if (nota >= 4.0) return 'ALTO';
+      if (nota >= 3.0) return 'BÁSICO';
+      return 'BAJO';
+    }
+
+    function badgeDesempeno(des) {
+      const map = {
+        'SUPERIOR': 'bg-emerald-100 text-emerald-800',
+        'ALTO': 'bg-blue-100 text-blue-900',
+        'BÁSICO': 'bg-amber-100 text-amber-800',
+        'BAJO': 'bg-red-100 text-red-800'
+      };
+      return map[des] || 'bg-slate-100 text-slate-700';
+    }
+
+    // =========================================================================
+    // LOGIN Y PERMISOS POR ROL
+    // =========================================================================
+    function login(role) {
+      COLEGIO_ID = window.getColegioId();
+
+      currentRole = role;
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      document.getElementById('badgeInstitucion').textContent = window.SUITE_CONFIG.NOMBRE_INSTITUCION;
+
+      const labels = { coordinacion: 'Coordinación Académica', docente: 'Docente', acudiente: 'Consulta Boletín' };
+      document.getElementById('roleBadge').textContent = labels[role];
+
+      const dbBadge = document.getElementById('dbBadge');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+
+      document.getElementById('tabCarga').classList.toggle('hidden', role === 'acudiente');
+      if (role === 'docente') prepararMisMaterias();
+      document.getElementById('tabPlanilla').classList.toggle('hidden', role === 'acudiente');
+      // Las familias solo ven el boletín de su hijo(a): sin controles ni conteos del personal
+      ['btnSyncDir', 'dirBadge'].forEach(id => document.getElementById(id).classList.toggle('hidden', role === 'acudiente'));
+      if (role === 'acudiente') document.getElementById('tabBoletin').textContent = 'Boletín del estudiante (PDF)';
+
+      if (role === 'coordinacion') switchTab('carga');
+      else if (role === 'docente') switchTab('planilla');
+      else switchTab('boletin');
+
+      cargarDatosGlobales();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    // ---- Docentes: agregan las materias que dictan
+    const MI_NOMBRE = () => Suite.nombreUsuario();
+    const mismoNombre = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+    function prepararMisMaterias() {
+      document.getElementById('tabCarga').textContent = 'Mis materias';
+      document.getElementById('bloqueExcelCarga').classList.add('hidden');
+      document.getElementById('tituloFormCarga').textContent = 'Agregar una materia que dicto';
+      document.getElementById('textoFormCarga').textContent = 'Indique el área, la materia y el curso. Aparecerá en su planilla de notas.';
+      document.getElementById('tituloTablaCarga').textContent = 'Mis materias y cursos';
+      document.getElementById('textoTablaCarga').textContent = 'Las que asignó coordinación y las que usted agregó';
+      document.getElementById('ayudaMaterias').classList.remove('hidden');
+      document.querySelector('#formCarga button[type=submit]').textContent = 'Agregar a mis materias';
+      const doc = document.getElementById('caDocente');
+      doc.value = MI_NOMBRE();
+      doc.readOnly = true;
+    }
+    // Catálogo de áreas, materias y docentes para escribir igual en todo el colegio
+    async function actualizarCatalogos() {
+      const unicos = arr => [...new Set(arr.filter(Boolean).map(x => String(x).trim()))].sort((a, b) => a.localeCompare(b, 'es'));
+      document.getElementById('listaAreas').innerHTML = unicos(cargaAcademica.map(c => c.area)).map(a => `<option value="${Suite.esc(a)}">`).join('');
+      document.getElementById('listaAsignaturas').innerHTML = unicos(cargaAcademica.map(c => c.asignatura)).map(a => `<option value="${Suite.esc(a)}">`).join('');
+      if (currentRole !== 'coordinacion') return;
+      let nombres = [];
+      const s = Suite.sesion();
+      if (s && s.modo === 'cuentas') {
+        try { nombres = (await Suite.llamar('suite_admin_usuarios')).filter(u => u.tipo === 'personal' && u.activo).map(u => u.nombre); } catch (e) { /* sin permisos */ }
+      }
+      if (!nombres.length) nombres = await Suite.docentes();
+      document.getElementById('listaDocentesCarga').innerHTML = unicos(nombres).map(n => `<option value="${Suite.esc(n)}">`).join('');
+    }
+    // En la planilla cada docente ve solo su carga (con cuentas individuales)
+    function cargaVisible() {
+      const s = Suite.sesion();
+      if (currentRole === 'docente' && s && s.modo === 'cuentas') return cargaAcademica.filter(c => mismoNombre(c.docente_nombre, MI_NOMBRE()));
+      return cargaAcademica;
+    }
+
+    function switchTab(tab) {
+      ['carga', 'planilla', 'boletin'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById('view' + cap).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab' + cap);
+        if (!btn.classList.contains('hidden')) {
+          btn.className = t === tab
+            ? 'px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm'
+            : 'px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+        }
+      });
+      if (tab === 'planilla') poblarSelectorAreas();
+      if (tab === 'boletin') actualizarSelectorBoletin();
+    }
+
+    async function cargarDatosGlobales() {
+      if (useCloud) {
+        const [caRes, noRes, plRes, estRes] = await Promise.all([
+          supabaseClient.from('notas_carga_academica').select('*').eq('colegio_id', COLEGIO_ID).order('area', { ascending: true }),
+          supabaseClient.from('notas_calificaciones').select('*').eq('colegio_id', COLEGIO_ID).order('nombre_estudiante', { ascending: true }),
+          supabaseClient.from('curriculo_plan_area').select('*').eq('colegio_id', COLEGIO_ID),
+          supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true })
+        ]);
+
+        cargaAcademica = caRes.data || [];
+        todasLasNotas = noRes.data || [];
+        directorioEstudiantes = (estRes.data || []).map(e => ({
+          documento: String(e.documento || '').trim(),
+          nombre_completo: e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`.trim().toUpperCase(),
+          curso: String(e.curso || '').trim(),
+          tiene_piar: Boolean(e.tiene_piar)
+        }));
+
+        document.getElementById('dirBadge').textContent = `${directorioEstudiantes.length} estudiantes en directorio`;
+
+        // Sugerir cursos existentes en Carga Académica
+        const cursosDir = [...new Set(directorioEstudiantes.map(e => e.curso).filter(Boolean))].sort();
+        const dl = document.getElementById('listaCursosDir');
+        if (dl) dl.innerHTML = cursosDir.map(c => `<option value="${c}">`).join('');
+
+        planesCache = {};
+        (plRes.data || []).forEach(p => {
+          planesCache[`${p.grado}|${p.periodo}|${p.asignatura.toLowerCase()}`] = p;
+        });
+      }
+      renderTablaCarga();
+      poblarSelectorAreas();
+      actualizarSelectorBoletin();
+      actualizarCatalogos();
+    }
+
+    // =========================================================================
+    // PESTAÑA 0: CARGA ACADÉMICA (SOLO COORDINACIÓN)
+    // =========================================================================
+    async function guardarCarga(e) {
+      e.preventDefault();
+      const nueva = {
+        colegio_id: COLEGIO_ID,
+        anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+        area: document.getElementById('caArea').value.trim(),
+        asignatura: document.getElementById('caAsignatura').value.trim(),
+        grado: document.getElementById('caGrado').value,
+        curso: document.getElementById('caCurso').value.trim(),
+        docente_nombre: document.getElementById('caDocente').value.trim(),
+        intensidad_horaria: parseInt(document.getElementById('caIhs').value, 10) || 4
+      };
+      if (currentRole === 'docente') {
+        nueva.docente_nombre = MI_NOMBRE();
+        nueva.origen = 'docente';
+        nueva.registrada_por = MI_NOMBRE();
+        const ocupada = cargaAcademica.find(c => c.curso === nueva.curso && mismoNombre(c.asignatura, nueva.asignatura) && !mismoNombre(c.docente_nombre, nueva.docente_nombre));
+        if (ocupada) { alert(`${nueva.asignatura} en el curso ${nueva.curso} ya está asignada a ${ocupada.docente_nombre}.\nSi debe cambiarse, pídalo a coordinación.`); return; }
+        if (!directorioEstudiantes.some(e => e.curso === nueva.curso) && !confirm(`No hay estudiantes en el curso ${nueva.curso}. ¿Guardar de todas formas?`)) return;
+      } else {
+        nueva.origen = 'coordinacion';
+        nueva.registrada_por = Suite.nombreUsuario();
+      }
+
+      if (useCloud) {
+        let { error } = await supabaseClient
+          .from('notas_carga_academica')
+          .upsert([nueva], { onConflict: 'colegio_id,anio,curso,asignatura' });
+        if (error && error.code === 'PGRST204') {
+          // La base aún no tiene las columnas nuevas (falta ejecutar 01_tablas_y_sincronizacion.sql)
+          delete nueva.origen; delete nueva.registrada_por;
+          ({ error } = await supabaseClient.from('notas_carga_academica').upsert([nueva], { onConflict: 'colegio_id,anio,curso,asignatura' }));
+        }
+        if (error) { alert('Error guardando carga: ' + error.message); return; }
+        if (currentRole === 'docente') Suite.aviso(`${nueva.asignatura} (${nueva.curso}) agregada a sus materias.`, 'ok');
+        await cargarDatosGlobales();
+      } else {
+        nueva.id = 'ca-' + Date.now();
+        cargaAcademica = cargaAcademica.filter(c => !(c.curso === nueva.curso && c.asignatura.toLowerCase() === nueva.asignatura.toLowerCase()));
+        cargaAcademica.push(nueva);
+        renderTablaCarga();
+        poblarSelectorAreas();
+      }
+      document.getElementById('caCurso').value = '';
+      document.getElementById('caCurso').focus();
+    }
+
+    async function eliminarCarga(id) {
+      if (!confirm('¿Eliminar esta asignación académica?')) return;
+      if (useCloud) {
+        await supabaseClient.from('notas_carga_academica').delete().eq('id', id);
+        await cargarDatosGlobales();
+      } else {
+        cargaAcademica = cargaAcademica.filter(c => c.id !== id);
+        renderTablaCarga();
+        poblarSelectorAreas();
+      }
+    }
+
+    function descargarPlantillaCarga() {
+      const ejemplo = [
+        { area: 'Matemáticas', asignatura: 'Matemáticas', grado: 'Séptimo (7°)', curso: '703', docente: 'NOMBRE DEL DOCENTE', ihs: 6 },
+        { area: 'Matemáticas', asignatura: 'Estadística', grado: 'Séptimo (7°)', curso: '703', docente: 'NOMBRE DEL DOCENTE', ihs: 2 }
+      ];
+      const ws = XLSX.utils.json_to_sheet(ejemplo);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Carga_Academica');
+      XLSX.writeFile(wb, 'Plantilla_Carga_Academica.xlsx');
+    }
+
+    function importarCargaExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        if (!rows.length) { alert('Archivo Excel vacío.'); return; }
+
+        const lote = rows.map((r, idx) => ({
+          id: 'ca-xls-' + Date.now() + '-' + idx,
+          colegio_id: COLEGIO_ID,
+          anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+          area: String(r.area || 'Área').trim(),
+          asignatura: String(r.asignatura || r.area || 'Asignatura').trim(),
+          grado: String(r.grado || 'Séptimo (7°)').trim(),
+          curso: String(r.curso || '').trim(),
+          docente_nombre: String(r.docente || '').trim(),
+          intensidad_horaria: Number(r.ihs || 4)
+        }));
+
+        if (useCloud) {
+          const clean = lote.map(({ id, ...rest }) => rest);
+          const { error } = await supabaseClient
+            .from('notas_carga_academica')
+            .upsert(clean, { onConflict: 'colegio_id,anio,curso,asignatura' });
+          if (error) { alert('Error importando carga: ' + error.message); return; }
+          await cargarDatosGlobales();
+        } else {
+          lote.forEach(reg => {
+            cargaAcademica = cargaAcademica.filter(c => !(c.curso === reg.curso && c.asignatura.toLowerCase() === reg.asignatura.toLowerCase()));
+            cargaAcademica.push(reg);
+          });
+          renderTablaCarga();
+          poblarSelectorAreas();
+        }
+        alert(`Se cargaron ${lote.length} asignaciones académicas.`);
+        event.target.value = '';
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    function renderTablaCarga() {
+      const q = (document.getElementById('filtroCargaTxt')?.value || '').toLowerCase();
+      const base = currentRole === 'docente' ? cargaAcademica.filter(c => mismoNombre(c.docente_nombre, MI_NOMBRE())) : cargaAcademica;
+      const lista = base.filter(c =>
+        c.area.toLowerCase().includes(q) ||
+        c.asignatura.toLowerCase().includes(q) ||
+        c.curso.toLowerCase().includes(q) ||
+        c.docente_nombre.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('tablaCargaBody');
+      if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-400">${currentRole === 'docente' ? 'Aún no tiene materias. Agregue las que dicta con el formulario de la izquierda.' : 'No hay asignaciones registradas aún. Cree la primera área y asignatura en el formulario izquierdo.'}</td></tr>`;
+        return;
+      }
+
+      const esc = Suite.esc;
+      const puedeEliminar = c => currentRole === 'coordinacion' || (c.origen === 'docente' && mismoNombre(c.docente_nombre, MI_NOMBRE()));
+      tbody.innerHTML = lista.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5">
+            <p class="font-bold text-blue-950">${esc(c.asignatura)}</p>
+            <p class="text-[11px] text-slate-500">Área: ${esc(c.area)}</p>
+            ${c.origen === 'docente' ? '<span class="inline-block mt-0.5 text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">Agregada por el docente</span>' : ''}
+          </td>
+          <td class="p-2.5">
+            <span class="bg-blue-100 text-blue-900 font-bold px-2 py-0.5 rounded">${esc(c.curso)}</span>
+            <span class="text-[11px] text-slate-600 ml-1">${esc(c.grado)}</span>
+          </td>
+          <td class="p-2.5 font-semibold text-slate-800">${esc(c.docente_nombre)}</td>
+          <td class="p-2.5 text-center">${esc(c.intensidad_horaria)}h</td>
+          <td class="p-2.5 text-right">
+            ${puedeEliminar(c) ? `<button onclick="eliminarCarga('${esc(c.id)}')" class="text-red-600 hover:underline font-bold">Eliminar</button>` : '<span class="text-[11px] text-slate-400">Asignada por coordinación</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // SELECTORES EN CASCADA (ÁREA -> ASIGNATURA -> GRADO -> CURSO)
+    // =========================================================================
+    function poblarSelectorAreas() {
+      const selArea = document.getElementById('ctxArea');
+      const areas = [...new Set(cargaVisible().map(c => c.area))];
+      const sinCarga = areas.length === 0;
+
+      document.getElementById('alertaSinCarga').classList.toggle('hidden', !sinCarga);
+
+      if (sinCarga) {
+        selArea.innerHTML = '<option value="">-- Sin áreas --</option>';
+        document.getElementById('ctxAsignatura').innerHTML = '<option value="">--</option>';
+        document.getElementById('ctxGrado').innerHTML = '<option value="">--</option>';
+        document.getElementById('ctxCurso').innerHTML = '<option value="">--</option>';
+        document.getElementById('ctxDocente').value = '';
+        renderTablaPlanilla();
+        return;
+      }
+
+      selArea.innerHTML = areas.map(a => `<option value="${a}">${a}</option>`).join('');
+      onAreaChange();
+    }
+
+    function onAreaChange() {
+      const area = document.getElementById('ctxArea').value;
+      const asigs = [...new Set(cargaVisible().filter(c => c.area === area).map(c => c.asignatura))];
+      document.getElementById('ctxAsignatura').innerHTML = asigs.map(a => `<option value="${a}">${a}</option>`).join('');
+      onAsignaturaChange();
+    }
+
+    function onAsignaturaChange() {
+      const area = document.getElementById('ctxArea').value;
+      const asig = document.getElementById('ctxAsignatura').value;
+      const grados = [...new Set(cargaVisible().filter(c => c.area === area && c.asignatura === asig).map(c => c.grado))];
+      document.getElementById('ctxGrado').innerHTML = grados.map(g => `<option value="${g}">${g}</option>`).join('');
+      onGradoChange();
+    }
+
+    function onGradoChange() {
+      const area = document.getElementById('ctxArea').value;
+      const asig = document.getElementById('ctxAsignatura').value;
+      const grado = document.getElementById('ctxGrado').value;
+      const cursos = [...new Set(cargaVisible().filter(c => c.area === area && c.asignatura === asig && c.grado === grado).map(c => c.curso))];
+      document.getElementById('ctxCurso').innerHTML = cursos.map(cu => `<option value="${cu}">${cu}</option>`).join('');
+      sincronizarPlanYNotas();
+    }
+
+    // =========================================================================
+    // ENLACE CON PLANEACIÓN Y PLANILLA DE NOTAS + DIRECTORIO MAESTRO
+    // =========================================================================
+    function sincronizarPlanYNotas() {
+      const area = document.getElementById('ctxArea').value;
+      const asig = document.getElementById('ctxAsignatura').value;
+      const grado = document.getElementById('ctxGrado').value;
+      const curso = document.getElementById('ctxCurso').value;
+      const periodo = document.getElementById('ctxPeriodo').value;
+
+      const carga = cargaVisible().find(c => c.area === area && c.asignatura === asig && c.grado === grado && c.curso === curso);
+      document.getElementById('ctxDocente').value = carga ? carga.docente_nombre : '';
+
+      document.getElementById('tituloPlanillaActiva').textContent = asig
+        ? `Planilla: ${area} • ${asig} — Curso ${curso} (${grado}) • ${periodo}`
+        : 'Planilla de Calificaciones';
+
+      const keyPlan = `${grado}|${periodo}|${(asig || '').toLowerCase()}`;
+      planAreaActivo = planesCache[keyPlan] || null;
+      const badgePlan = document.getElementById('estadoEnlacePlan');
+
+      if (planAreaActivo) {
+        badgePlan.textContent = '✓ Enlazado con Plan de Área';
+        badgePlan.className = 'inline-block font-bold px-2.5 py-0.5 rounded-full text-[11px] bg-emerald-100 text-emerald-800';
+        document.getElementById('txtLogroCog').value = planAreaActivo.competencia_cognitiva || '';
+        document.getElementById('txtLogroPro').value = planAreaActivo.competencia_procedimental || '';
+        document.getElementById('txtLogroSoc').value = planAreaActivo.competencia_socioemocional || '';
+      } else {
+        badgePlan.textContent = 'Sin Plan de Área enlazado aún (puede escribir los logros manualmente aquí)';
+        badgePlan.className = 'inline-block font-bold px-2.5 py-0.5 rounded-full text-[11px] bg-amber-100 text-amber-800';
+      }
+
+      renderTablaPlanilla();
+    }
+
+    // Combina estudiantes matriculados en core_estudiantes para ese curso con las notas ya guardadas
+    function obtenerListaCombinadaCurso() {
+      const curso = String(document.getElementById('ctxCurso').value || '').trim();
+      const periodo = document.getElementById('ctxPeriodo').value;
+      const asignatura = (document.getElementById('ctxAsignatura').value || '').toLowerCase();
+
+      const notasCurso = todasLasNotas.filter(n =>
+        String(n.curso) === curso && n.periodo === periodo && n.asignatura.toLowerCase() === asignatura
+      );
+      const mapaNotas = {};
+      notasCurso.forEach(n => { mapaNotas[String(n.documento_estudiante).trim()] = n; });
+
+      const estCurso = directorioEstudiantes.filter(e => String(e.curso) === curso);
+      const docsVistos = new Set();
+      const filas = [];
+
+      estCurso.forEach(e => {
+        docsVistos.add(e.documento);
+        const notaExistente = mapaNotas[e.documento];
+        filas.push({
+          documento_estudiante: e.documento,
+          nombre_estudiante: e.nombre_completo,
+          tiene_piar: e.tiene_piar,
+          nota_cognitiva: notaExistente ? notaExistente.nota_cognitiva : '',
+          nota_procedimental: notaExistente ? notaExistente.nota_procedimental : '',
+          nota_socioemocional: notaExistente ? notaExistente.nota_socioemocional : '',
+          nota_definitiva: notaExistente ? notaExistente.nota_definitiva : null,
+          desempeno: notaExistente ? notaExistente.desempeno : '',
+          fallas: notaExistente ? notaExistente.fallas : 0,
+          guardada: Boolean(notaExistente)
+        });
+      });
+
+      // Incluir también estudiantes que tuvieran notas guardadas pero no estén en ese curso del directorio
+      notasCurso.forEach(n => {
+        const doc = String(n.documento_estudiante).trim();
+        if (!docsVistos.has(doc)) {
+          filas.push({
+            documento_estudiante: doc,
+            nombre_estudiante: n.nombre_estudiante,
+            tiene_piar: false,
+            nota_cognitiva: n.nota_cognitiva,
+            nota_procedimental: n.nota_procedimental,
+            nota_socioemocional: n.nota_socioemocional,
+            nota_definitiva: n.nota_definitiva,
+            desempeno: n.desempeno,
+            fallas: n.fallas || 0,
+            guardada: true
+          });
+        }
+      });
+
+      return filas;
+    }
+
+    function recalcularFilaVisual(doc) {
+      const cog = parseFloat(document.getElementById(`cog_${doc}`)?.value);
+      const pro = parseFloat(document.getElementById(`pro_${doc}`)?.value);
+      const soc = parseFloat(document.getElementById(`soc_${doc}`)?.value);
+      const elDef = document.getElementById(`def_${doc}`);
+      const elDes = document.getElementById(`des_${doc}`);
+
+      if (!isNaN(cog) && !isNaN(pro) && !isNaN(soc)) {
+        const { def, desempeno } = calcularDefinitiva(cog, pro, soc);
+        elDef.textContent = def.toFixed(1);
+        elDes.textContent = desempeno;
+        elDes.className = `px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeDesempeno(desempeno)}`;
+      } else {
+        elDef.textContent = '-';
+        elDes.textContent = 'PENDIENTE';
+        elDes.className = 'px-2 py-0.5 rounded-full font-bold text-[11px] bg-slate-100 text-slate-500';
+      }
+    }
+
+    async function guardarFilaEstudiante(doc, nombre) {
+      const area = document.getElementById('ctxArea').value;
+      const asignatura = document.getElementById('ctxAsignatura').value;
+      const grado = document.getElementById('ctxGrado').value;
+      const curso = document.getElementById('ctxCurso').value;
+      const periodo = document.getElementById('ctxPeriodo').value;
+      const docente = document.getElementById('ctxDocente').value;
+
+      if (!area || !asignatura || !curso) {
+        alert('Primero configure el Área, Asignatura y Curso.');
+        return;
+      }
+
+      const cog = parseFloat(document.getElementById(`cog_${doc}`).value);
+      const pro = parseFloat(document.getElementById(`pro_${doc}`).value);
+      const soc = parseFloat(document.getElementById(`soc_${doc}`).value);
+      const fallas = parseInt(document.getElementById(`fal_${doc}`).value, 10) || 0;
+
+      if (isNaN(cog) || isNaN(pro) || isNaN(soc)) {
+        alert(`Ingrese las 3 notas (Saber, Hacer y Ser) de ${nombre} antes de guardar.`);
+        return;
+      }
+
+      const { def, desempeno } = calcularDefinitiva(cog, pro, soc);
+      const registro = {
+        colegio_id: COLEGIO_ID,
+        anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+        plan_area_id: planAreaActivo ? planAreaActivo.id : null,
+        area,
+        asignatura,
+        grado,
+        curso,
+        periodo,
+        docente_nombre: docente,
+        documento_estudiante: doc,
+        nombre_estudiante: nombre.toUpperCase(),
+        nota_cognitiva: cog,
+        nota_procedimental: pro,
+        nota_socioemocional: soc,
+        nota_definitiva: def,
+        desempeno,
+        fallas
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('notas_calificaciones')
+          .upsert([registro], { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento_estudiante' });
+        if (error) { alert('Error guardando nota: ' + error.message); return; }
+        await cargarDatosGlobales();
+      } else {
+        todasLasNotas = todasLasNotas.filter(n => !(n.curso === curso && n.periodo === periodo && n.asignatura === asignatura && n.documento_estudiante === doc));
+        todasLasNotas.push(registro);
+        renderTablaPlanilla();
+        actualizarSelectorBoletin();
+      }
+    }
+
+    async function guardarTodasLasNotasCurso() {
+      const area = document.getElementById('ctxArea').value;
+      const asignatura = document.getElementById('ctxAsignatura').value;
+      const grado = document.getElementById('ctxGrado').value;
+      const curso = document.getElementById('ctxCurso').value;
+      const periodo = document.getElementById('ctxPeriodo').value;
+      const docente = document.getElementById('ctxDocente').value;
+
+      if (!area || !asignatura || !curso) {
+        alert('Seleccione Área, Asignatura y Curso válidos.');
+        return;
+      }
+
+      const filas = obtenerListaCombinadaCurso();
+      const lote = [];
+
+      filas.forEach(f => {
+        const cog = parseFloat(document.getElementById(`cog_${f.documento_estudiante}`)?.value);
+        const pro = parseFloat(document.getElementById(`pro_${f.documento_estudiante}`)?.value);
+        const soc = parseFloat(document.getElementById(`soc_${f.documento_estudiante}`)?.value);
+        const fallas = parseInt(document.getElementById(`fal_${f.documento_estudiante}`)?.value, 10) || 0;
+
+        if (!isNaN(cog) && !isNaN(pro) && !isNaN(soc)) {
+          const { def, desempeno } = calcularDefinitiva(cog, pro, soc);
+          lote.push({
+            colegio_id: COLEGIO_ID,
+            anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+            plan_area_id: planAreaActivo ? planAreaActivo.id : null,
+            area,
+            asignatura,
+            grado,
+            curso,
+            periodo,
+            docente_nombre: docente,
+            documento_estudiante: f.documento_estudiante,
+            nombre_estudiante: f.nombre_estudiante.toUpperCase(),
+            nota_cognitiva: cog,
+            nota_procedimental: pro,
+            nota_socioemocional: soc,
+            nota_definitiva: def,
+            desempeno,
+            fallas
+          });
+        }
+      });
+
+      if (!lote.length) {
+        alert('No hay filas completas (con Saber, Hacer y Ser) para guardar en este curso.');
+        return;
+      }
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('notas_calificaciones')
+          .upsert(lote, { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento_estudiante' });
+        if (error) { alert('Error guardando planilla del curso: ' + error.message); return; }
+        await cargarDatosGlobales();
+      } else {
+        lote.forEach(reg => {
+          todasLasNotas = todasLasNotas.filter(n => !(n.curso === curso && n.periodo === periodo && n.asignatura === asignatura && n.documento_estudiante === reg.documento_estudiante));
+          todasLasNotas.push(reg);
+        });
+        renderTablaPlanilla();
+        actualizarSelectorBoletin();
+      }
+
+      alert(`¡Planilla guardada! Se registraron ${lote.length} calificaciones en ${asignatura} (${curso}).`);
+    }
+
+    async function guardarNota(e) {
+      e.preventDefault();
+      const area = document.getElementById('ctxArea').value;
+      const asignatura = document.getElementById('ctxAsignatura').value;
+      const grado = document.getElementById('ctxGrado').value;
+      const curso = document.getElementById('ctxCurso').value;
+      const periodo = document.getElementById('ctxPeriodo').value;
+      const docente = document.getElementById('ctxDocente').value;
+
+      if (!area || !asignatura || !curso) {
+        alert('Primero debe configurar el Área, Asignatura y Curso en la pestaña de Coordinación.');
+        return;
+      }
+
+      const cog = parseFloat(document.getElementById('nCog').value);
+      const pro = parseFloat(document.getElementById('nPro').value);
+      const soc = parseFloat(document.getElementById('nSoc').value);
+      const { def, desempeno } = calcularDefinitiva(cog, pro, soc);
+
+      const registro = {
+        colegio_id: COLEGIO_ID,
+        anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+        plan_area_id: planAreaActivo ? planAreaActivo.id : null,
+        area,
+        asignatura,
+        grado,
+        curso,
+        periodo,
+        docente_nombre: docente,
+        documento_estudiante: document.getElementById('nDoc').value.trim(),
+        nombre_estudiante: document.getElementById('nNombre').value.trim().toUpperCase(),
+        nota_cognitiva: cog,
+        nota_procedimental: pro,
+        nota_socioemocional: soc,
+        nota_definitiva: def,
+        desempeno,
+        fallas: parseInt(document.getElementById('nFallas').value, 10) || 0
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('notas_calificaciones')
+          .upsert([registro], { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento_estudiante' });
+        if (error) { alert('Error guardando nota: ' + error.message); return; }
+        await cargarDatosGlobales();
+      } else {
+        registro.id = 'n-' + Date.now();
+        todasLasNotas = todasLasNotas.filter(n => !(n.curso === curso && n.periodo === periodo && n.asignatura === asignatura && n.documento_estudiante === registro.documento_estudiante));
+        todasLasNotas.push(registro);
+        renderTablaPlanilla();
+        actualizarSelectorBoletin();
+      }
+
+      document.getElementById('formNota').reset();
+    }
+
+    function descargarPlantillaNotas() {
+      const curso = document.getElementById('ctxCurso').value || 'CURSO';
+      const asignatura = document.getElementById('ctxAsignatura').value || 'ASIGNATURA';
+      const filas = obtenerListaCombinadaCurso();
+
+      const datosExcel = filas.length > 0
+        ? filas.map(f => ({
+            documento: f.documento_estudiante,
+            estudiante: f.nombre_estudiante,
+            nota_cognitiva_saber: f.nota_cognitiva !== '' ? Number(f.nota_cognitiva) : '',
+            nota_procedimental_hacer: f.nota_procedimental !== '' ? Number(f.nota_procedimental) : '',
+            nota_socioemocional_ser: f.nota_socioemocional !== '' ? Number(f.nota_socioemocional) : '',
+            fallas: f.fallas || 0
+          }))
+        : [{
+            documento: '1034567890',
+            estudiante: 'SOFÍA VALENTINA HERRERA PINZÓN',
+            nota_cognitiva_saber: 4.5,
+            nota_procedimental_hacer: 4.7,
+            nota_socioemocional_ser: 4.8,
+            fallas: 0
+          }];
+
+      const ws = XLSX.utils.json_to_sheet(datosExcel);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Planilla_Notas');
+      XLSX.writeFile(wb, `Planilla_${asignatura}_${curso}.xlsx`);
+    }
+
+    function importarNotasExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const area = document.getElementById('ctxArea').value;
+      const asignatura = document.getElementById('ctxAsignatura').value;
+      const grado = document.getElementById('ctxGrado').value;
+      const curso = document.getElementById('ctxCurso').value;
+      const periodo = document.getElementById('ctxPeriodo').value;
+      const docente = document.getElementById('ctxDocente').value;
+
+      if (!area || !asignatura || !curso) {
+        alert('Seleccione un Área, Asignatura y Curso válidos antes de importar.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        if (!rows.length) { alert('Archivo vacío.'); return; }
+
+        const lote = rows
+          .filter(r => r.nota_cognitiva_saber !== undefined && r.nota_cognitiva_saber !== '')
+          .map((r, idx) => {
+            const cog = Number(r.nota_cognitiva_saber || 3.0);
+            const pro = Number(r.nota_procedimental_hacer || 3.0);
+            const soc = Number(r.nota_socioemocional_ser || 3.0);
+            const { def, desempeno } = calcularDefinitiva(cog, pro, soc);
+            return {
+              id: 'xls-' + Date.now() + '-' + idx,
+              colegio_id: COLEGIO_ID,
+              anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+              plan_area_id: planAreaActivo ? planAreaActivo.id : null,
+              area,
+              asignatura,
+              grado,
+              curso,
+              periodo,
+              docente_nombre: docente,
+              documento_estudiante: String(r.documento || ('DOC-' + idx)).trim(),
+              nombre_estudiante: String(r.estudiante || 'ESTUDIANTE').trim().toUpperCase(),
+              nota_cognitiva: cog,
+              nota_procedimental: pro,
+              nota_socioemocional: soc,
+              nota_definitiva: def,
+              desempeno,
+              fallas: Number(r.fallas || 0)
+            };
+          });
+
+        if (!lote.length) {
+          alert('No se encontraron filas con notas diligenciadas en el archivo Excel.');
+          return;
+        }
+
+        if (useCloud) {
+          const clean = lote.map(({ id, ...rest }) => rest);
+          const { error } = await supabaseClient
+            .from('notas_calificaciones')
+            .upsert(clean, { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento_estudiante' });
+          if (error) { alert('Error importando: ' + error.message); return; }
+          await cargarDatosGlobales();
+        } else {
+          lote.forEach(reg => {
+            todasLasNotas = todasLasNotas.filter(n => !(n.curso === curso && n.periodo === periodo && n.asignatura === asignatura && n.documento_estudiante === reg.documento_estudiante));
+            todasLasNotas.push(reg);
+          });
+          renderTablaPlanilla();
+          actualizarSelectorBoletin();
+        }
+        alert(`Se cargaron ${lote.length} notas en ${asignatura} (${curso}).`);
+        event.target.value = '';
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    function renderTablaPlanilla() {
+      const lista = obtenerListaCombinadaCurso();
+      document.getElementById('countEstPlanilla').textContent = `${lista.length} estudiantes en curso`;
+      const tbody = document.getElementById('tablaPlanillaBody');
+
+      if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-slate-400">No hay estudiantes registrados en este curso en el directorio.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lista.map((n, i) => {
+        const doc = n.documento_estudiante;
+        const nombreSafe = n.nombre_estudiante.replace(/'/g, "\\'");
+        const tieneNotas = n.nota_cognitiva !== '' && n.nota_procedimental !== '' && n.nota_socioemocional !== '';
+        const calc = tieneNotas ? calcularDefinitiva(Number(n.nota_cognitiva), Number(n.nota_procedimental), Number(n.nota_socioemocional)) : null;
+
+        return `
+          <tr class="hover:bg-slate-50 ${n.guardada ? '' : 'bg-amber-50/30'}">
+            <td class="p-2.5 font-bold text-slate-400">${i + 1}</td>
+            <td class="p-2.5">
+              <div class="flex items-center gap-1.5">
+                <p class="font-bold text-slate-900">${n.nombre_estudiante}</p>
+                ${n.tiene_piar ? '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">PIAR</span>' : ''}
+                ${n.guardada ? '<span class="text-emerald-600 font-bold text-[10px]" title="Guardado en nube">✓</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-500">Doc: ${doc}</p>
+            </td>
+            <td class="p-2 text-center">
+              <input type="number" id="cog_${doc}" value="${n.nota_cognitiva}" step="0.1" min="1" max="5" placeholder="-"
+                oninput="recalcularFilaVisual('${doc}')"
+                class="w-16 border border-blue-300 rounded px-1.5 py-1 text-center font-bold bg-white" />
+            </td>
+            <td class="p-2 text-center">
+              <input type="number" id="pro_${doc}" value="${n.nota_procedimental}" step="0.1" min="1" max="5" placeholder="-"
+                oninput="recalcularFilaVisual('${doc}')"
+                class="w-16 border border-blue-300 rounded px-1.5 py-1 text-center font-bold bg-white" />
+            </td>
+            <td class="p-2 text-center">
+              <input type="number" id="soc_${doc}" value="${n.nota_socioemocional}" step="0.1" min="1" max="5" placeholder="-"
+                oninput="recalcularFilaVisual('${doc}')"
+                class="w-16 border border-blue-300 rounded px-1.5 py-1 text-center font-bold bg-white" />
+            </td>
+            <td id="def_${doc}" class="p-2.5 text-center font-extrabold text-blue-950 text-sm">
+              ${calc ? calc.def.toFixed(1) : '-'}
+            </td>
+            <td class="p-2.5 text-center">
+              <span id="des_${doc}" class="px-2 py-0.5 rounded-full font-bold text-[11px] ${calc ? badgeDesempeno(calc.desempeno) : 'bg-slate-100 text-slate-500'}">
+                ${calc ? calc.desempeno : 'PENDIENTE'}
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <input type="number" id="fal_${doc}" value="${n.fallas || 0}" min="0"
+                class="w-14 border border-slate-300 rounded px-1 py-1 text-center bg-white" />
+            </td>
+            <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+              <button onclick="guardarFilaEstudiante('${doc}', '${nombreSafe}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg">
+                Guardar
+              </button>
+              ${n.guardada ? `<button onclick="abrirBoletinEstudiante('${doc}', '${document.getElementById('ctxPeriodo').value}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-2.5 py-1 rounded-lg">Boletín</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // BOLETÍN OFICIAL DISCRIMINADO POR LOGROS
+    // =========================================================================
+    function abrirBoletinEstudiante(doc, per) {
+      switchTab('boletin');
+      document.getElementById('selEstudianteBoletin').value = doc;
+      document.getElementById('selPeriodoBoletin').value = per;
+      renderBoletin();
+    }
+
+    function actualizarSelectorBoletin() {
+      const sel = document.getElementById('selEstudianteBoletin');
+      const mapaEst = {};
+      todasLasNotas.forEach(n => { mapaEst[n.documento_estudiante] = `${n.nombre_estudiante} (Curso ${n.curso} • Doc: ${n.documento_estudiante})`; });
+      let docs = Object.keys(mapaEst);
+      if (currentRole === 'acudiente') {
+        const fam = Suite.estudianteFamilia();
+        docs = fam ? docs.filter(d => String(d) === String(fam.documento)) : [];
+        if (!docs.length && fam) {
+          sel.innerHTML = `<option value="${fam.documento}">${fam.nombre} (Curso ${fam.curso})</option>`;
+          renderBoletin();
+          return;
+        }
+      }
+
+      if (!docs.length) {
+        sel.innerHTML = '<option value="">Sin estudiantes calificados</option>';
+      } else {
+        sel.innerHTML = docs.map(d => `<option value="${d}">${mapaEst[d]}</option>`).join('');
+      }
+      renderBoletin();
+    }
+
+    function renderBoletin() {
+      const doc = document.getElementById('selEstudianteBoletin').value;
+      const per = document.getElementById('selPeriodoBoletin').value;
+      const box = document.getElementById('boletinDocumento');
+
+      const notasEst = todasLasNotas.filter(n => n.documento_estudiante === doc && n.periodo === per);
+
+      if (!notasEst.length) {
+        box.innerHTML = '<p class="text-center text-slate-400 py-10">No hay calificaciones registradas para este estudiante en el periodo seleccionado.</p>';
+        return;
+      }
+
+      const est = notasEst[0];
+      const promGeneral = (notasEst.reduce((acc, x) => acc + Number(x.nota_definitiva), 0) / notasEst.length).toFixed(2);
+      const totalFallas = notasEst.reduce((acc, x) => acc + Number(x.fallas || 0), 0);
+
+      box.innerHTML = `
+        <div class="border-b-2 border-blue-900 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div>
+            <p class="font-bold text-blue-800 uppercase">${window.SUITE_CONFIG.NOMBRE_INSTITUCION.toUpperCase()} • INFORME ACADÉMICO POR LOGROS</p>
+            <h2 class="text-xl font-extrabold text-slate-900">BOLETÍN DE EVALUACIÓN — ${per} (${est.anio})</h2>
+          </div>
+          <div class="text-left sm:text-right text-slate-600">
+            <p class="font-bold text-slate-900">Promedio Periodo: <span class="text-blue-900 text-sm">${promGeneral}</span></p>
+            <p>Total Inasistencias: <strong>${totalFallas}</strong></p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 my-4">
+          <p><strong>Estudiante:</strong> ${est.nombre_estudiante}</p>
+          <p><strong>Documento:</strong> ${est.documento_estudiante}</p>
+          <p><strong>Grado / Curso:</strong> ${est.grado} — ${est.curso}</p>
+        </div>
+
+        <div class="space-y-4">
+          ${notasEst.map(n => {
+            const plan = planesCache[`${n.grado}|${n.periodo}|${n.asignatura.toLowerCase()}`] || {};
+            return `
+              <div class="border border-slate-400 rounded-lg overflow-hidden">
+                <div class="bg-blue-900 text-white px-3 py-2 flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <span class="text-blue-200 text-[11px] uppercase font-semibold">${n.area ? n.area + ' • ' : ''}</span>
+                    <span class="font-extrabold text-sm uppercase">${n.asignatura}</span>
+                    ${n.docente_nombre ? `<span class="text-blue-200 ml-2">• Docente: ${n.docente_nombre}</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span>Fallas: <strong>${n.fallas}</strong></span>
+                    <span class="bg-white text-blue-950 font-extrabold px-2.5 py-0.5 rounded">
+                      Definitiva: ${Number(n.nota_definitiva).toFixed(1)} (${n.desempeno})
+                    </span>
+                  </div>
+                </div>
+
+                <table class="w-full border-collapse text-[11px]">
+                  <thead class="bg-slate-100 text-slate-700 font-bold">
+                    <tr>
+                      <th class="border-b border-slate-300 p-2 text-left w-1/5">Dimensión / Logro</th>
+                      <th class="border-b border-slate-300 p-2 text-left">Descripción del Logro (Desde Plan de Área)</th>
+                      <th class="border-b border-slate-300 p-2 text-center w-20">Nota</th>
+                      <th class="border-b border-slate-300 p-2 text-center w-24">Nivel</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200">
+                    <tr>
+                      <td class="p-2 font-bold text-blue-950">Cognitivo (SABER)</td>
+                      <td class="p-2 text-slate-700">${plan.competencia_cognitiva || 'Logro cognitivo del periodo registrado en el plan de área.'}</td>
+                      <td class="p-2 text-center font-bold">${Number(n.nota_cognitiva).toFixed(1)}</td>
+                      <td class="p-2 text-center font-bold">${obtenerDesempeno(n.nota_cognitiva)}</td>
+                    </tr>
+                    <tr>
+                      <td class="p-2 font-bold text-blue-950">Procedimental (HACER)</td>
+                      <td class="p-2 text-slate-700">${plan.competencia_procedimental || 'Logro procedimental del periodo registrado en el plan de área.'}</td>
+                      <td class="p-2 text-center font-bold">${Number(n.nota_procedimental).toFixed(1)}</td>
+                      <td class="p-2 text-center font-bold">${obtenerDesempeno(n.nota_procedimental)}</td>
+                    </tr>
+                    <tr>
+                      <td class="p-2 font-bold text-blue-950">Socioemocional (SER)</td>
+                      <td class="p-2 text-slate-700">${plan.competencia_socioemocional || 'Logro socioemocional del periodo registrado en el plan de área.'}</td>
+                      <td class="p-2 text-center font-bold">${Number(n.nota_socioemocional).toFixed(1)}</td>
+                      <td class="p-2 text-center font-bold">${obtenerDesempeno(n.nota_socioemocional)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="grid grid-cols-2 gap-12 pt-10 text-center text-xs max-w-xl mx-auto">
+          <div class="border-t border-slate-500 pt-1">
+            <p class="font-bold text-slate-900">Rectoría / Coordinación Académica</p>
+          </div>
+          <div class="border-t border-slate-500 pt-1">
+            <p class="font-bold text-slate-900">Director(a) de Grupo</p>
+          </div>
+        </div>
+      `;
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'coordinacion', docente: 'docente', acudiente: 'acudiente' },
+      entrar: (rol) => login(rol)
+    });
+  </script>
+</body>
+</html>

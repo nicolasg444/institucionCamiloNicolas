@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestión Curricular Institucional | Macro Malla, Plan de Área y Secuencias</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; font-size: 10px !important; }
+      .print-clean { box-shadow: none !important; border: 1px solid #64748b !important; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- BARRA SUPERIOR INSTITUCIONAL -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-11 h-10 flex items-center justify-center text-xs shadow">
+          IED
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Gestión Curricular Institucional</h1>
+          <p class="text-xs text-blue-200">Macro Malla Curricular • Plan de Área (Preescolar a 11°) • Secuencias Didácticas</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3">
+        <span id="roleBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dbBadge" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL CON 3 PESTAÑAS -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- NAVEGACIÓN DE LAS 3 PESTAÑAS -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
+      <div class="flex flex-wrap gap-2">
+        <button id="tabMacro" onclick="switchTab('macro')" class="px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm">
+          1. Macro Malla Curricular (Por Niveles)
+        </button>
+        <button id="tabPlanArea" onclick="switchTab('planArea')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          2. Plan de Área (Preescolar a 11° • Periodos I–IV)
+        </button>
+        <button id="tabSecuencia" onclick="switchTab('secuencia')" class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          3. Secuencia Didáctica y Rúbrica SIEE
+        </button>
+      </div>
+      <span id="badgeInstitucion" class="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200"></span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: MACRO MALLA CURRICULAR INSTITUCIONAL                       -->
+    <!-- ===================================================================== -->
+    <div id="viewMacro" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Formulario Constructor + Cargue Masivo Excel Macro Malla -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 space-y-4 no-print">
+          <div class="border-b border-slate-100 pb-2">
+            <h3 class="text-base font-bold text-blue-900">Macro Malla Curricular por Nivel</h3>
+            <p class="text-[11px] text-slate-500">Cargue masivamente desde Excel o diligencie nivel por nivel</p>
+          </div>
+
+          <!-- Bloque Cargue Masivo Excel Macro Malla -->
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2 text-xs">
+            <p class="font-bold text-emerald-950">Cargue Masivo desde Excel (.xlsx):</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="descargarPlantillaMacro()" class="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg transition">
+                Descargar Plantilla Excel
+              </button>
+              <label class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                Subir Archivo Excel (.xlsx)
+                <input type="file" accept=".xlsx,.xls" onchange="importarMacroExcel(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <form id="formMacro" onsubmit="guardarMacroMalla(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Nombre del Área *</label>
+                <input type="text" id="mmArea" required placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Fecha de Ajuste</label>
+                <input type="text" id="mmAjuste" placeholder="Ej. Ajuste 22 Julio 2026" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Impronta del Área *</label>
+              <input type="text" id="mmImprontaArea" required placeholder="Ej. Jugar, innovar y emprender" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Nivel Educativo *</label>
+                <select id="mmNivel" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold">
+                  <option value="PRIMERA INFANCIA">PRIMERA INFANCIA (Jardín y Transición)</option>
+                  <option value="PRIMARIA">PRIMARIA (1° a 5°)</option>
+                  <option value="BÁSICA SECUNDARIA">BÁSICA SECUNDARIA (6° a 9°)</option>
+                  <option value="MEDIA">MEDIA (10° y 11°)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Docentes del Nivel</label>
+                <input type="text" id="mmDocentes" placeholder="Nombres docentes..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Impronta del Nivel *</label>
+              <textarea id="mmImprontaNivel" rows="2" required placeholder="Impronta del nivel educativo..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+              <p class="font-bold text-blue-900">Competencias del Área por Ejes PEI:</p>
+              <div>
+                <label class="block font-semibold text-slate-600">Eje Comunicación (Saber saber / Cognitivas) *</label>
+                <textarea id="mmEjeCom" rows="2" required class="w-full border border-slate-300 rounded px-2 py-1 bg-white"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Eje Calidad de Vida (Saber ser y convivir / Socioemocionales HSE) *</label>
+                <textarea id="mmEjeCalidad" rows="2" required class="w-full border border-slate-300 rounded px-2 py-1 bg-white"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Eje Tecnología (Saber hacer / Procedimentales) *</label>
+                <textarea id="mmEjeTec" rows="2" required class="w-full border border-slate-300 rounded px-2 py-1 bg-white"></textarea>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Aprendizajes para el Siglo XXI *</label>
+              <textarea id="mmSigloXXI" rows="3" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Metodología Activa y Estrategias *</label>
+                <textarea id="mmMetodologia" rows="2" required class="w-full border border-slate-300 rounded-lg px-2 py-1.5"></textarea>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Proyectos Transversales y de Área *</label>
+                <textarea id="mmProyectos" rows="2" required class="w-full border border-slate-300 rounded-lg px-2 py-1.5"></textarea>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Tipo de Evaluación Constructivista *</label>
+              <textarea id="mmEvaluacion" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Notas Institucionales del Área (Opcional)</label>
+              <textarea id="mmNotas" rows="2" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
+              Guardar Nivel en Macro Malla
+            </button>
+          </form>
+        </div>
+
+        <!-- Visor Matriz Oficial Macro Malla Curricular -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-2 no-print">
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-bold text-slate-600">Filtrar Área:</label>
+              <select id="filtroAreaMacro" onchange="renderMacroMalla()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50">
+                <option value="TODAS">Todas las áreas registradas</option>
+              </select>
+            </div>
+            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow">
+              Imprimir / Exportar Macro Malla PDF
+            </button>
+          </div>
+
+          <div id="macroMallaDocumento" class="bg-white rounded-xl border border-slate-300 p-5 shadow-sm print-clean text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: PLAN DE ÁREA (PREESCOLAR A 11° • PERIODOS I A IV)          -->
+    <!-- ===================================================================== -->
+    <div id="viewPlanArea" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Formulario Editor + Cargue Masivo Excel Plan de Área -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 space-y-4 no-print">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+            <div>
+              <h3 class="text-base font-bold text-blue-900">Plan de Área (Preescolar a 11°)</h3>
+              <p class="text-[11px] text-slate-500">Importe en bloque desde Excel o registre por grado/periodo</p>
+            </div>
+            <button type="button" onclick="document.getElementById('formPlanArea').reset()" class="text-xs text-blue-700 hover:underline font-semibold">Limpiar</button>
+          </div>
+
+          <!-- Bloque Cargue Masivo Excel Plan de Área -->
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2 text-xs">
+            <p class="font-bold text-emerald-950">Cargue Masivo de Grados y Periodos (.xlsx):</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="descargarPlantillaPlanArea()" class="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg transition">
+                Descargar Plantilla Excel
+              </button>
+              <label class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                Subir Archivo Excel (.xlsx)
+                <input type="file" accept=".xlsx,.xls" onchange="importarPlanAreaExcel(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <form id="formPlanArea" onsubmit="guardarPlanArea(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Área *</label>
+                <input type="text" id="paArea" required placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Asignatura *</label>
+                <input type="text" id="paAsignatura" required placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Grado (Preescolar a 11°) *</label>
+                <select id="paGrado" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
+                  <optgroup label="Primera Infancia (Preescolar)">
+                    <option value="Jardín">Jardín</option>
+                    <option value="Transición">Transición</option>
+                  </optgroup>
+                  <optgroup label="Básica Primaria">
+                    <option value="Primero (1°)">Primero (1°)</option>
+                    <option value="Segundo (2°)">Segundo (2°)</option>
+                    <option value="Tercero (3°)">Tercero (3°)</option>
+                    <option value="Cuarto (4°)">Cuarto (4°)</option>
+                    <option value="Quinto (5°)">Quinto (5°)</option>
+                  </optgroup>
+                  <optgroup label="Básica Secundaria">
+                    <option value="Sexto (6°)">Sexto (6°)</option>
+                    <option value="Séptimo (7°)">Séptimo (7°)</option>
+                    <option value="Octavo (8°)">Octavo (8°)</option>
+                    <option value="Noveno (9°)">Noveno (9°)</option>
+                  </optgroup>
+                  <optgroup label="Educación Media">
+                    <option value="Décimo (10°)">Décimo (10°)</option>
+                    <option value="Undécimo (11°)">Undécimo (11°)</option>
+                  </optgroup>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Periodo *</label>
+                <select id="paPeriodo" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
+                  <option value="PERIODO I">PERIODO I</option>
+                  <option value="PERIODO II">PERIODO II</option>
+                  <option value="PERIODO III">PERIODO III</option>
+                  <option value="PERIODO IV">PERIODO IV</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Intensidad Horaria</label>
+                <input type="text" id="paIntensidad" placeholder="Ej. 6 Hs" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Ciclo *</label>
+                <select id="paCiclo" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
+                  <option value="Ciclo 1 (Preescolar - 2°)">Ciclo 1 (Preescolar - 2°)</option>
+                  <option value="Ciclo 2 (3° - 4°)">Ciclo 2 (3° - 4°)</option>
+                  <option value="Ciclo 3 (5° - 7°)">Ciclo 3 (5° - 7°)</option>
+                  <option value="Ciclo 4 (8° - 9°)">Ciclo 4 (8° - 9°)</option>
+                  <option value="Ciclo 5 (10° - 11°)">Ciclo 5 (10° - 11°)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Docente Responsable *</label>
+              <input type="text" id="paDocente" required placeholder="Nombre completo del docente" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Impronta del Ciclo y Eje de Desarrollo *</label>
+              <textarea id="paImpronta" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+              <p class="font-bold text-blue-900">Ejes Transversales y Pilares Institucionales:</p>
+              <div>
+                <label class="block font-semibold text-slate-600">Habilidades de Pensamiento:</label>
+                <input type="text" id="paHabilidades" class="w-full border border-slate-300 rounded px-2 py-1 bg-white" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Comunicación:</label>
+                <input type="text" id="paComunicacion" class="w-full border border-slate-300 rounded px-2 py-1 bg-white" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Tecnología:</label>
+                <input type="text" id="paTecnologia" class="w-full border border-slate-300 rounded px-2 py-1 bg-white" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Calidad de Vida:</label>
+                <input type="text" id="paCalidadVida" class="w-full border border-slate-300 rounded px-2 py-1 bg-white" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Aprendizajes Esenciales (Líneas Temáticas) *</label>
+              <textarea id="paAprendizajes" rows="3" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Indicadores DBA o Desempeños *</label>
+              <textarea id="paIndicadores" rows="3" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Estrategias Metodológicas (Metodologías Activas) *</label>
+              <input type="text" id="paEstrategias" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+
+            <div class="space-y-2 border-t border-slate-100 pt-2">
+              <div>
+                <label class="block font-bold text-blue-900 mb-1">Competencia Cognitiva (SABER) *</label>
+                <textarea id="paCompCognitiva" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+              </div>
+              <div>
+                <label class="block font-bold text-blue-900 mb-1">Competencia Socioemocional (SER) *</label>
+                <textarea id="paCompSocio" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+              </div>
+              <div>
+                <label class="block font-bold text-blue-900 mb-1">Competencia Procedimental (SABER HACER) *</label>
+                <textarea id="paCompProc" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Autoevaluación</label>
+                <input type="text" id="paAuto" class="w-full border border-slate-300 rounded px-2 py-1" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Coevaluación</label>
+                <input type="text" id="paCoeval" class="w-full border border-slate-300 rounded px-2 py-1" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Heteroevaluación</label>
+                <input type="text" id="paHetero" class="w-full border border-slate-300 rounded px-2 py-1" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
+              Guardar Plan de Área (Grado / Periodo)
+            </button>
+          </form>
+        </div>
+
+        <!-- Visor Oficial del Plan de Área Filtrado por Grado y Periodo -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-2 no-print">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="filtroPlanGrado" onchange="renderPlanAreaFiltro()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-blue-900 bg-blue-50">
+                <option value="TODOS">Todos los grados</option>
+                <option value="Jardín">Jardín</option>
+                <option value="Transición">Transición</option>
+                <option value="Primero (1°)">Primero (1°)</option>
+                <option value="Segundo (2°)">Segundo (2°)</option>
+                <option value="Tercero (3°)">Tercero (3°)</option>
+                <option value="Cuarto (4°)">Cuarto (4°)</option>
+                <option value="Quinto (5°)">Quinto (5°)</option>
+                <option value="Sexto (6°)">Sexto (6°)</option>
+                <option value="Séptimo (7°)">Séptimo (7°)</option>
+                <option value="Octavo (8°)">Octavo (8°)</option>
+                <option value="Noveno (9°)">Noveno (9°)</option>
+                <option value="Décimo (10°)">Décimo (10°)</option>
+                <option value="Undécimo (11°)">Undécimo (11°)</option>
+              </select>
+              <select id="filtroPlanPeriodo" onchange="renderPlanAreaFiltro()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-blue-900 bg-blue-50">
+                <option value="TODOS">Todos los periodos</option>
+                <option value="PERIODO I">PERIODO I</option>
+                <option value="PERIODO II">PERIODO II</option>
+                <option value="PERIODO III">PERIODO III</option>
+                <option value="PERIODO IV">PERIODO IV</option>
+              </select>
+            </div>
+            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg">
+              Imprimir Plan de Área PDF
+            </button>
+          </div>
+
+          <div id="planAreaDocumento" class="space-y-6"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 3: SECUENCIA DIDÁCTICA Y RÚBRICA INSTITUCIONAL                -->
+    <!-- ===================================================================== -->
+    <div id="viewSecuencia" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Formulario Constructor de Secuencia Didáctica -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 space-y-3 no-print">
+          <h3 class="text-base font-bold text-blue-900 border-b border-slate-100 pb-2">
+            Diseñar Secuencia Didáctica de Aula
+          </h3>
+
+          <form id="formSecuencia" onsubmit="guardarSecuencia(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Título de la Secuencia Didáctica *</label>
+              <input type="text" id="sdTitulo" required placeholder="Título de la secuencia..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Grado *</label>
+                <select id="sdGrado" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
+                  <option value="Jardín">Jardín</option>
+                  <option value="Transición">Transición</option>
+                  <option value="Primero (1°)">Primero (1°)</option>
+                  <option value="Segundo (2°)">Segundo (2°)</option>
+                  <option value="Tercero (3°)">Tercero (3°)</option>
+                  <option value="Cuarto (4°)">Cuarto (4°)</option>
+                  <option value="Quinto (5°)">Quinto (5°)</option>
+                  <option value="Sexto (6°)">Sexto (6°)</option>
+                  <option value="Séptimo (7°)">Séptimo (7°)</option>
+                  <option value="Octavo (8°)">Octavo (8°)</option>
+                  <option value="Noveno (9°)">Noveno (9°)</option>
+                  <option value="Décimo (10°)">Décimo (10°)</option>
+                  <option value="Undécimo (11°)">Undécimo (11°)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Periodo *</label>
+                <select id="sdPeriodo" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                  <option value="PERIODO I">PERIODO I</option>
+                  <option value="PERIODO II">PERIODO II</option>
+                  <option value="PERIODO III">PERIODO III</option>
+                  <option value="PERIODO IV">PERIODO IV</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Ciclo *</label>
+                <input type="text" id="sdCiclo" required placeholder="Ej. Ciclo 3" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Fecha Inicial</label>
+                <input type="date" id="sdFechaIni" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Fecha Final</label>
+                <input type="date" id="sdFechaFin" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">IHS / Sesiones</label>
+                <div class="flex gap-1">
+                  <input type="text" id="sdIntensidad" placeholder="6 Hs" class="w-1/2 border border-slate-300 rounded px-1.5 py-1.5" />
+                  <input type="number" id="sdSesiones" value="4" min="1" class="w-1/2 border border-slate-300 rounded px-1.5 py-1.5" />
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Área / Asignatura *</label>
+                <input type="text" id="sdAreaAsig" required placeholder="Ej. Matemáticas • Aritmética" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Docente *</label>
+                <input type="text" id="sdDocente" required placeholder="Nombre completo" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Unidad Temática *</label>
+              <textarea id="sdUnidad" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Objetivo o Propósito de Aprendizaje *</label>
+              <textarea id="sdObjetivo" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+            </div>
+
+            <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <p class="font-bold text-blue-900">Competencias de la Secuencia:</p>
+              <div>
+                <label class="block font-semibold text-slate-600">Competencias Cognitivas *</label>
+                <textarea id="sdCompCog" rows="2" required class="w-full border border-slate-300 rounded px-2 py-1 bg-white"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Competencias Socioemocionales *</label>
+                <textarea id="sdCompSoc" rows="2" required class="w-full border border-slate-300 rounded px-2 py-1 bg-white"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">Competencias Procedimentales *</label>
+                <textarea id="sdCompPro" rows="2" required class="w-full border border-slate-300 rounded px-2 py-1 bg-white"></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Recursos Didácticos</label>
+                <textarea id="sdRecursos" rows="2" class="w-full border border-slate-300 rounded-lg px-2 py-1.5"></textarea>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Estrategias Específicas</label>
+                <textarea id="sdEstrategias" rows="2" class="w-full border border-slate-300 rounded-lg px-2 py-1.5"></textarea>
+              </div>
+            </div>
+
+            <div class="space-y-2 border-t border-slate-100 pt-2">
+              <p class="font-bold text-blue-900">Desarrollo de la Secuencia Didáctica:</p>
+              <div>
+                <label class="block font-semibold text-slate-600">1. Inicio / Exploración Inicial *</label>
+                <textarea id="sdInicio" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">2. Desarrollo / Construcción del Conocimiento *</label>
+                <textarea id="sdDesarrollo" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600">3. Cierre / Aplicación Práctica y Retroalimentación *</label>
+                <textarea id="sdCierre" rows="2" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+              </div>
+            </div>
+
+            <!-- Constructor de Rúbrica Institucional (Escala 1 - 5) -->
+            <div class="bg-blue-50/60 border border-blue-200 rounded-xl p-3 space-y-2">
+              <div class="flex justify-between items-center">
+                <p class="font-bold text-blue-950">Rúbrica de Heteroevaluación (Escala 1.0 – 5.0):</p>
+                <button type="button" onclick="agregarFilaRubrica()" class="bg-blue-800 text-white font-bold px-2.5 py-1 rounded text-[11px]">
+                  + Agregar Criterio
+                </button>
+              </div>
+              <div id="rubricaEditorContainer" class="space-y-2"></div>
+            </div>
+
+            <!-- Firma Digital del Docente -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-slate-700">Firma Digital del Docente:</span>
+                <button type="button" onclick="padDocente.clear()" class="text-red-600 hover:underline">Limpiar</button>
+              </div>
+              <canvas id="padFirmaDocente" width="400" height="75" class="w-full bg-white border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
+              Guardar Secuencia Didáctica Oficial
+            </button>
+          </form>
+        </div>
+
+        <!-- Vista Previa Formato Oficial Secuencia Didáctica -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-2 no-print">
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-bold text-slate-600">Secuencia:</label>
+              <select id="selectSecuenciaVer" onchange="renderSecuenciaDetalle()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50"></select>
+            </div>
+            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow">
+              Imprimir / Exportar Secuencia PDF
+            </button>
+          </div>
+
+          <div id="secuenciaDocumento" class="bg-white rounded-xl border border-slate-300 p-5 sm:p-6 shadow-sm print-clean text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE
+    // =========================================================================
+   const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+    let COLEGIO_ID = 'tomas-carrasquilla-ied';
+
+    // Estado inicial limpio (Cero datos precargados)
+    let macroMallas = [];
+    let planesArea = [];
+    let secuencias = [];
+    let rubricaRows = [];
+
+    // =========================================================================
+    // LIENZO DE FIRMA DIGITAL DOCENTE
+    // =========================================================================
+    function initPad(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      let signed = false;
+
+      function pos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
+      }
+
+      canvas.addEventListener('mousedown', e => { drawing = true; signed = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      window.addEventListener('mouseup', () => { drawing = false; });
+
+      canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; signed = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; const p = pos(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      canvas.addEventListener('touchend', () => { drawing = false; });
+
+      return {
+        clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); signed = false; },
+        toDataURL: () => signed ? canvas.toDataURL('image/png') : null
+      };
+    }
+
+    const padDocente = initPad('padFirmaDocente');
+
+    // =========================================================================
+    // LOGIN Y NAVEGACIÓN ENTRE PESTAÑAS
+    // =========================================================================
+    function login(role) {
+      COLEGIO_ID = window.getColegioId();
+
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      document.getElementById('roleBadge').textContent = role === 'coordinacion' ? 'Coordinación Académica' : 'Docente de Área';
+      document.getElementById('badgeInstitucion').textContent = window.SUITE_CONFIG.NOMBRE_INSTITUCION;
+
+      const dbBadge = document.getElementById('dbBadge');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+
+      cargarDatos();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    function switchTab(tab) {
+      ['macro', 'planArea', 'secuencia'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById('view' + cap).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab' + cap).className = t === tab
+          ? 'px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-800 text-white shadow-sm'
+          : 'px-4 py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      });
+    }
+
+    async function cargarDatos() {
+      if (useCloud) {
+        const { data: mmData } = await supabaseClient.from('curriculo_macro_malla').select('*').eq('colegio_id', COLEGIO_ID);
+        const { data: paData } = await supabaseClient.from('curriculo_plan_area').select('*').eq('colegio_id', COLEGIO_ID);
+        const { data: sdData } = await supabaseClient.from('curriculo_secuencias').select('*').eq('colegio_id', COLEGIO_ID);
+        macroMallas = mmData || [];
+        planesArea = paData || [];
+        secuencias = sdData || [];
+      }
+      actualizarFiltrosMacro();
+      renderMacroMalla();
+      renderPlanAreaFiltro();
+      actualizarSelectSecuencias();
+    }
+
+    // =========================================================================
+    // PLANTILLAS E IMPORTACIÓN MASIVA DESDE EXCEL (SHEETJS)
+    // =========================================================================
+    function descargarPlantillaMacro() {
+      const headers = [{
+        area: 'Matemáticas',
+        fecha_ajuste: 'Ajuste 22 Julio 2026',
+        impronta_area: 'Jugar, innovar y emprender',
+        nivel_educativo: 'PRIMERA INFANCIA',
+        docentes_responsables: 'Docentes del nivel',
+        impronta_nivel: 'Jardín y Transición: Infancia y construcción de sujeto',
+        eje_comunicacion_saber: 'Competencias cognitivas del nivel...',
+        eje_calidad_vida_ser: 'Competencias socioemocionales y HSE...',
+        eje_tecnologia_hacer: 'Competencias procedimentales y manipulación...',
+        aprendizajes_siglo_xxi: 'Maneras de vivir en el mundo, Maneras de pensar...',
+        metodologia_activa: 'Aprendizaje basado en Juegos, Aprendizaje cooperativo...',
+        proyectos_transversales: 'Proyecto Gestión del Riesgo GR-CC, ABJ',
+        evaluacion_constructivista: 'Observación directa, Carpeta de evidencias, Rúbricas',
+        notas_area: 'Notas institucionales del área...'
+      }];
+      const ws = XLSX.utils.json_to_sheet(headers);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Macro_Malla');
+      XLSX.writeFile(wb, 'Plantilla_Macro_Malla_2026.xlsx');
+    }
+
+    function importarMacroExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        if (!rows.length) { alert('El archivo Excel no contiene filas.'); return; }
+
+        const lote = rows.map((r, idx) => ({
+          id: 'mm-xls-' + Date.now() + '-' + idx,
+          colegio_id: COLEGIO_ID,
+          anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+          nombre_area: String(r.area || 'Área Sin Nombre').trim(),
+          fecha_ajuste: String(r.fecha_ajuste || '').trim(),
+          impronta_area: String(r.impronta_area || '').trim(),
+          nivel_educativo: String(r.nivel_educativo || 'PRIMARIA').trim().toUpperCase(),
+          docentes_responsables: String(r.docentes_responsables || '').trim(),
+          impronta_nivel: String(r.impronta_nivel || '').trim(),
+          eje_comunicacion_saber: String(r.eje_comunicacion_saber || '').trim(),
+          eje_calidad_vida_ser: String(r.eje_calidad_vida_ser || '').trim(),
+          eje_tecnologia_hacer: String(r.eje_tecnologia_hacer || '').trim(),
+          aprendizajes_siglo_xxi: String(r.aprendizajes_siglo_xxi || '').trim(),
+          metodologia_activa: String(r.metodologia_activa || '').trim(),
+          proyectos_transversales: String(r.proyectos_transversales || '').trim(),
+          evaluacion_constructivista: String(r.evaluacion_constructivista || '').trim(),
+          notas_area: String(r.notas_area || '').trim()
+        }));
+
+        if (useCloud) {
+          const clean = lote.map(({ id, ...rest }) => rest);
+          const { error } = await supabaseClient
+            .from('curriculo_macro_malla')
+            .upsert(clean, { onConflict: 'colegio_id,anio,nombre_area,nivel_educativo' });
+          if (error) { alert('No se pudo importar la malla curricular: ' + error.message); return; }
+          cargarDatos();
+        } else {
+          lote.forEach(reg => {
+            macroMallas = macroMallas.filter(m => !(m.nombre_area === reg.nombre_area && m.nivel_educativo === reg.nivel_educativo));
+            macroMallas.push(reg);
+          });
+          actualizarFiltrosMacro();
+          renderMacroMalla();
+        }
+        alert(`Se cargaron ${lote.length} niveles en la Macro Malla Curricular.`);
+        event.target.value = '';
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    function descargarPlantillaPlanArea() {
+      const headers = [{
+        area: 'Matemáticas',
+        asignatura: 'Matemáticas',
+        grado: 'Séptimo (7°)',
+        periodo: 'PERIODO I',
+        intensidad_horaria: '6 Hs',
+        ciclo: 'Ciclo 3 (5° - 7°)',
+        docente_nombre: 'NOMBRE DEL DOCENTE',
+        impronta_ciclo: 'Interacción social y construcción de mundos posibles...',
+        habilidades_pensamiento: 'Observación, Análisis, Síntesis, Clasificación...',
+        eje_comunicacion: 'Desarrollo continuo del lenguaje y simbolismo...',
+        eje_tecnologia: 'Identifica problemáticas y usa herramientas tecnológicas...',
+        eje_calidad_vida: 'Pensamiento crítico, proyecto de vida y trabajo en equipo...',
+        aprendizajes_esenciales: 'Números enteros, operaciones básicas, polígonos y triángulos...',
+        indicadores_desempeno: 'Interpreta y opera con números enteros en diversos contextos...',
+        estrategias_metodologicas: 'Resolución de problemas, ABP, Aprendizaje colaborativo, ABJ',
+        competencia_cognitiva: 'Identifica y aplica operaciones con números enteros...',
+        competencia_socioemocional: 'Apela a la mediación escolar y valora el respeto mutuo...',
+        competencia_procedimental: 'Aplica procedimientos matemáticos justificando cada paso...',
+        autoevaluacion: 'Modelo institucional SIEE',
+        coevaluacion: 'Rúbrica en secuencia didáctica',
+        heteroevaluacion: 'Rúbrica institucional (1.0 - 5.0)'
+      }];
+      const ws = XLSX.utils.json_to_sheet(headers);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Plan_de_Area');
+      XLSX.writeFile(wb, 'Plantilla_Plan_Area_2026.xlsx');
+    }
+
+    function importarPlanAreaExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        if (!rows.length) { alert('El archivo Excel no contiene filas.'); return; }
+
+        const lote = rows.map((r, idx) => ({
+          id: 'pa-xls-' + Date.now() + '-' + idx,
+          colegio_id: COLEGIO_ID,
+          anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+          area: String(r.area || 'Área').trim(),
+          asignatura: String(r.asignatura || r.area || 'Asignatura').trim(),
+          grado: String(r.grado || 'Séptimo (7°)').trim(),
+          periodo: String(r.periodo || 'PERIODO I').trim().toUpperCase(),
+          intensidad_horaria: String(r.intensidad_horaria || '').trim(),
+          ciclo: String(r.ciclo || '').trim(),
+          docente_nombre: String(r.docente_nombre || '').trim(),
+          impronta_ciclo: String(r.impronta_ciclo || '').trim(),
+          habilidades_pensamiento: String(r.habilidades_pensamiento || '').trim(),
+          eje_comunicacion: String(r.eje_comunicacion || '').trim(),
+          eje_tecnologia: String(r.eje_tecnologia || '').trim(),
+          eje_calidad_vida: String(r.eje_calidad_vida || '').trim(),
+          aprendizajes_esenciales: String(r.aprendizajes_esenciales || '').trim(),
+          indicadores_desempeno: String(r.indicadores_desempeno || '').trim(),
+          estrategias_metodologicas: String(r.estrategias_metodologicas || '').trim(),
+          competencia_cognitiva: String(r.competencia_cognitiva || '').trim(),
+          competencia_socioemocional: String(r.competencia_socioemocional || '').trim(),
+          competencia_procedimental: String(r.competencia_procedimental || '').trim(),
+          autoevaluacion: String(r.autoevaluacion || '').trim(),
+          coevaluacion: String(r.coevaluacion || '').trim(),
+          heteroevaluacion: String(r.heteroevaluacion || '').trim()
+        }));
+
+        if (useCloud) {
+          const clean = lote.map(({ id, ...rest }) => rest);
+          const { error } = await supabaseClient
+            .from('curriculo_plan_area')
+            .upsert(clean, { onConflict: 'colegio_id,anio,asignatura,grado,periodo' });
+          if (error) { alert('No se pudo importar el plan de área: ' + error.message); return; }
+          cargarDatos();
+        } else {
+          lote.forEach(reg => {
+            planesArea = planesArea.filter(p => !(p.grado === reg.grado && p.periodo === reg.periodo && p.asignatura === reg.asignatura));
+            planesArea.unshift(reg);
+          });
+          renderPlanAreaFiltro();
+        }
+        alert(`Se importaron ${lote.length} registros de Plan de Área correctamente.`);
+        event.target.value = '';
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    // =========================================================================
+    // PESTAÑA 1: GUARDADO MANUAL Y RENDER MACRO MALLA
+    // =========================================================================
+    async function guardarMacroMalla(e) {
+      e.preventDefault();
+      const registro = {
+        colegio_id: COLEGIO_ID,
+        anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+        nombre_area: document.getElementById('mmArea').value.trim(),
+        fecha_ajuste: document.getElementById('mmAjuste').value.trim(),
+        impronta_area: document.getElementById('mmImprontaArea').value.trim(),
+        nivel_educativo: document.getElementById('mmNivel').value,
+        docentes_responsables: document.getElementById('mmDocentes').value.trim(),
+        impronta_nivel: document.getElementById('mmImprontaNivel').value.trim(),
+        eje_comunicacion_saber: document.getElementById('mmEjeCom').value.trim(),
+        eje_calidad_vida_ser: document.getElementById('mmEjeCalidad').value.trim(),
+        eje_tecnologia_hacer: document.getElementById('mmEjeTec').value.trim(),
+        aprendizajes_siglo_xxi: document.getElementById('mmSigloXXI').value.trim(),
+        metodologia_activa: document.getElementById('mmMetodologia').value.trim(),
+        proyectos_transversales: document.getElementById('mmProyectos').value.trim(),
+        evaluacion_constructivista: document.getElementById('mmEvaluacion').value.trim(),
+        notas_area: document.getElementById('mmNotas').value.trim()
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('curriculo_macro_malla')
+          .upsert([registro], { onConflict: 'colegio_id,anio,nombre_area,nivel_educativo' });
+        if (error) { alert('Error guardando Macro Malla: ' + error.message); return; }
+        cargarDatos();
+      } else {
+        registro.id = 'mm-' + Date.now();
+        macroMallas = macroMallas.filter(m => !(m.nombre_area === registro.nombre_area && m.nivel_educativo === registro.nivel_educativo));
+        macroMallas.push(registro);
+        actualizarFiltrosMacro();
+        renderMacroMalla();
+      }
+      document.getElementById('formMacro').reset();
+    }
+
+    function actualizarFiltrosMacro() {
+      const sel = document.getElementById('filtroAreaMacro');
+      const areas = [...new Set(macroMallas.map(m => m.nombre_area))];
+      sel.innerHTML = '<option value="TODAS">Todas las áreas registradas</option>' +
+        areas.map(a => `<option value="${a}">${a}</option>`).join('');
+    }
+
+    function renderMacroMalla() {
+      const fArea = document.getElementById('filtroAreaMacro').value;
+      const ordenNiveles = { 'PRIMERA INFANCIA': 1, 'PRIMARIA': 2, 'BÁSICA SECUNDARIA': 3, 'MEDIA': 4 };
+
+      const lista = macroMallas
+        .filter(m => fArea === 'TODAS' || m.nombre_area === fArea)
+        .sort((a, b) => (ordenNiveles[a.nivel_educativo] || 9) - (ordenNiveles[b.nivel_educativo] || 9));
+
+      const box = document.getElementById('macroMallaDocumento');
+      if (!lista.length) {
+        box.innerHTML = `
+          <div class="text-center py-12 text-slate-400 space-y-1">
+            <p class="font-bold text-slate-600">Macro Malla Curricular sin registros aún</p>
+            <p>Suba su archivo Excel (.xlsx) o diligencie el formulario izquierdo para agregar Primera Infancia, Primaria, Básica Secundaria o Media.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const cabecera = lista[0];
+      box.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-400 text-[11px]">
+            <thead>
+              <tr class="bg-blue-900 text-white">
+                <th colspan="8" class="border border-slate-400 p-2.5 text-center font-extrabold text-sm">
+                  MALLA CURRICULAR INSTITUCIONAL • MACRO CURRÍCULO ${cabecera.anio || 2026}
+                </th>
+              </tr>
+              <tr class="bg-blue-50 text-blue-950 font-bold">
+                <th colspan="4" class="border border-slate-400 p-2 text-left">
+                  ÁREA: ${cabecera.nombre_area} ${cabecera.fecha_ajuste ? `(${cabecera.fecha_ajuste})` : ''}
+                </th>
+                <th colspan="4" class="border border-slate-400 p-2 text-left">
+                  IMPRONTA DEL ÁREA: ${cabecera.impronta_area}
+                </th>
+              </tr>
+              <tr class="bg-slate-200 text-slate-900 font-bold text-center">
+                <th class="border border-slate-400 p-1.5">NIVEL / IMPRONTA</th>
+                <th class="border border-slate-400 p-1.5">COMUNICACIÓN<br>(Saber saber)</th>
+                <th class="border border-slate-400 p-1.5">CALIDAD DE VIDA<br>(Saber ser y convivir)</th>
+                <th class="border border-slate-400 p-1.5">TECNOLOGÍA<br>(Saber hacer)</th>
+                <th class="border border-slate-400 p-1.5">APRENDIZAJES SIGLO XXI</th>
+                <th class="border border-slate-400 p-1.5">METODOLOGÍA ACTIVA</th>
+                <th class="border border-slate-400 p-1.5">PROYECTOS TRANSVERSALES</th>
+                <th class="border border-slate-400 p-1.5">EVALUACIÓN CONSTRUCTIVISTA</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${lista.map(m => `
+                <tr>
+                  <td class="border border-slate-400 p-2 align-top bg-slate-50">
+                    <span class="inline-block bg-blue-900 text-white font-bold px-1.5 py-0.5 rounded mb-1">${m.nivel_educativo}</span>
+                    <p class="mt-1">${m.impronta_nivel}</p>
+                    ${m.docentes_responsables ? `<p class="text-slate-500 italic mt-1">Docentes: ${m.docentes_responsables}</p>` : ''}
+                  </td>
+                  <td class="border border-slate-400 p-2 align-top">${m.eje_comunicacion_saber}</td>
+                  <td class="border border-slate-400 p-2 align-top">${m.eje_calidad_vida_ser}</td>
+                  <td class="border border-slate-400 p-2 align-top">${m.eje_tecnologia_hacer}</td>
+                  <td class="border border-slate-400 p-2 align-top whitespace-pre-line">${m.aprendizajes_siglo_xxi}</td>
+                  <td class="border border-slate-400 p-2 align-top">${m.metodologia_activa}</td>
+                  <td class="border border-slate-400 p-2 align-top">${m.proyectos_transversales}</td>
+                  <td class="border border-slate-400 p-2 align-top">${m.evaluacion_constructivista}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        ${cabecera.notas_area ? `
+          <div class="mt-3 p-3 bg-slate-50 border border-slate-300 rounded text-[11px] text-slate-700 whitespace-pre-line">
+            <strong>Notas Institucionales del Área:</strong> ${cabecera.notas_area}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // =========================================================================
+    // PESTAÑA 2: PLAN DE ÁREA POR GRADO (PREESCOLAR A 11°) Y PERIODO
+    // =========================================================================
+    async function guardarPlanArea(e) {
+      e.preventDefault();
+      const registro = {
+        colegio_id: COLEGIO_ID,
+        anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+        area: document.getElementById('paArea').value.trim(),
+        asignatura: document.getElementById('paAsignatura').value.trim(),
+        grado: document.getElementById('paGrado').value,
+        periodo: document.getElementById('paPeriodo').value,
+        intensidad_horaria: document.getElementById('paIntensidad').value.trim(),
+        ciclo: document.getElementById('paCiclo').value,
+        docente_nombre: document.getElementById('paDocente').value.trim(),
+        impronta_ciclo: document.getElementById('paImpronta').value.trim(),
+        habilidades_pensamiento: document.getElementById('paHabilidades').value.trim(),
+        eje_comunicacion: document.getElementById('paComunicacion').value.trim(),
+        eje_tecnologia: document.getElementById('paTecnologia').value.trim(),
+        eje_calidad_vida: document.getElementById('paCalidadVida').value.trim(),
+        aprendizajes_esenciales: document.getElementById('paAprendizajes').value.trim(),
+        indicadores_desempeno: document.getElementById('paIndicadores').value.trim(),
+        estrategias_metodologicas: document.getElementById('paEstrategias').value.trim(),
+        competencia_cognitiva: document.getElementById('paCompCognitiva').value.trim(),
+        competencia_socioemocional: document.getElementById('paCompSocio').value.trim(),
+        competencia_procedimental: document.getElementById('paCompProc').value.trim(),
+        autoevaluacion: document.getElementById('paAuto').value.trim(),
+        coevaluacion: document.getElementById('paCoeval').value.trim(),
+        heteroevaluacion: document.getElementById('paHetero').value.trim()
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('curriculo_plan_area')
+          .upsert([registro], { onConflict: 'colegio_id,anio,asignatura,grado,periodo' });
+        if (error) { alert('Error guardando Plan de Área: ' + error.message); return; }
+        cargarDatos();
+      } else {
+        registro.id = 'pa-' + Date.now();
+        planesArea = planesArea.filter(p => !(p.grado === registro.grado && p.periodo === registro.periodo && p.asignatura === registro.asignatura));
+        planesArea.unshift(registro);
+        renderPlanAreaFiltro();
+      }
+      document.getElementById('formPlanArea').reset();
+    }
+
+    function renderPlanAreaFiltro() {
+      const fGrado = document.getElementById('filtroPlanGrado').value;
+      const fPeriodo = document.getElementById('filtroPlanPeriodo').value;
+
+      const filtrados = planesArea.filter(p =>
+        (fGrado === 'TODOS' || p.grado === fGrado) &&
+        (fPeriodo === 'TODOS' || p.periodo === fPeriodo)
+      );
+
+      const box = document.getElementById('planAreaDocumento');
+      if (!filtrados.length) {
+        box.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-300 p-12 text-center text-slate-400 space-y-1">
+            <p class="font-bold text-slate-600">No hay planes de área cargados para este filtro</p>
+            <p>Importe su archivo Excel (.xlsx) o diligencie el formulario izquierdo para cualquier grado desde Jardín/Transición hasta Undécimo.</p>
+          </div>
+        `;
+        return;
+      }
+
+      box.innerHTML = filtrados.map(p => `
+        <div class="bg-white rounded-xl border border-slate-300 p-5 shadow-sm print-clean">
+          <table class="w-full border-collapse border border-slate-400 text-xs">
+            <thead>
+              <tr class="bg-blue-900 text-white">
+                <th colspan="4" class="border border-slate-400 p-2 text-center font-extrabold text-sm">
+                  PLAN DE ÁREA ${p.anio || 2026} • ${p.colegio_id.toUpperCase()}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="border border-slate-400 p-2 bg-slate-100 font-bold w-1/4">ÁREA: ${p.area}</td>
+                <td colspan="3" class="border border-slate-400 p-2"><strong>IMPRONTA (${p.ciclo}):</strong> ${p.impronta_ciclo}</td>
+              </tr>
+              <tr class="bg-blue-50 font-bold text-blue-950">
+                <td class="border border-slate-400 p-2">${p.periodo}</td>
+                <td class="border border-slate-400 p-2">ASIGNATURA: ${p.asignatura}</td>
+                <td class="border border-slate-400 p-2">GRADO: ${p.grado} • IHS: ${p.intensidad_horaria || '—'}</td>
+                <td class="border border-slate-400 p-2">DOCENTE: ${p.docente_nombre}</td>
+              </tr>
+              <tr class="bg-slate-100 font-bold text-center">
+                <td class="border border-slate-400 p-2">EJES TRANSVERSALES</td>
+                <td class="border border-slate-400 p-2">COMUNICACIÓN</td>
+                <td class="border border-slate-400 p-2">TECNOLOGÍA</td>
+                <td class="border border-slate-400 p-2">CALIDAD DE VIDA</td>
+              </tr>
+              <tr>
+                <td class="border border-slate-400 p-2 align-top">${p.habilidades_pensamiento || '—'}</td>
+                <td class="border border-slate-400 p-2 align-top">${p.eje_comunicacion || '—'}</td>
+                <td class="border border-slate-400 p-2 align-top">${p.eje_tecnologia || '—'}</td>
+                <td class="border border-slate-400 p-2 align-top">${p.eje_calidad_vida || '—'}</td>
+              </tr>
+              <tr class="bg-slate-100 font-bold text-center">
+                <td colspan="2" class="border border-slate-400 p-2">APRENDIZAJES ESENCIALES (Líneas Temáticas)</td>
+                <td class="border border-slate-400 p-2">INDICADORES DBA O DESEMPEÑOS</td>
+                <td class="border border-slate-400 p-2">ESTRATEGIAS METODOLÓGICAS</td>
+              </tr>
+              <tr>
+                <td colspan="2" class="border border-slate-400 p-2 align-top whitespace-pre-line">${p.aprendizajes_esenciales}</td>
+                <td class="border border-slate-400 p-2 align-top whitespace-pre-line">${p.indicadores_desempeno}</td>
+                <td class="border border-slate-400 p-2 align-top">${p.estrategias_metodologicas}</td>
+              </tr>
+              <tr class="bg-blue-900 text-white font-bold text-center">
+                <td class="border border-slate-400 p-2">COMPETENCIA COGNITIVA (SABER)</td>
+                <td colspan="2" class="border border-slate-400 p-2">COMPETENCIA SOCIOEMOCIONAL (SER)</td>
+                <td class="border border-slate-400 p-2">COMPETENCIA PROCEDIMENTAL (SABER HACER)</td>
+              </tr>
+              <tr>
+                <td class="border border-slate-400 p-2 align-top">${p.competencia_cognitiva}</td>
+                <td colspan="2" class="border border-slate-400 p-2 align-top">${p.competencia_socioemocional}</td>
+                <td class="border border-slate-400 p-2 align-top">${p.competencia_procedimental}</td>
+              </tr>
+              <tr class="bg-slate-100">
+                <td class="border border-slate-400 p-2"><strong>AUTOEVALUACIÓN:</strong><br>${p.autoevaluacion || '—'}</td>
+                <td class="border border-slate-400 p-2"><strong>COEVALUACIÓN:</strong><br>${p.coevaluacion || '—'}</td>
+                <td colspan="2" class="border border-slate-400 p-2"><strong>HETEROEVALUACIÓN:</strong><br>${p.heteroevaluacion || '—'}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // PESTAÑA 3: SECUENCIA DIDÁCTICA Y RÚBRICA (ESCALA 1.0 - 5.0)
+    // =========================================================================
+    function agregarFilaRubrica() {
+      rubricaRows.push({ criterio: '', bajo: '', basico: '', alto: '', superior: '' });
+      renderRubricaEditor();
+    }
+
+    function eliminarFilaRubrica(idx) {
+      rubricaRows.splice(idx, 1);
+      renderRubricaEditor();
+    }
+
+    function renderRubricaEditor() {
+      const container = document.getElementById('rubricaEditorContainer');
+      if (!rubricaRows.length) {
+        container.innerHTML = '<p class="text-[11px] text-slate-500 italic">Presione "+ Agregar Criterio" para construir la rúbrica de heteroevaluación.</p>';
+        return;
+      }
+      container.innerHTML = rubricaRows.map((r, i) => `
+        <div class="bg-white p-2 rounded-lg border border-slate-300 space-y-1.5 text-[11px]">
+          <div class="flex justify-between gap-2">
+            <input type="text" value="${r.criterio}" onchange="rubricaRows[${i}].criterio=this.value" placeholder="Nombre del criterio de evaluación" class="font-bold border border-slate-300 rounded px-2 py-1 flex-1" />
+            <button type="button" onclick="eliminarFilaRubrica(${i})" class="text-red-600 font-bold px-1">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1">
+            <input type="text" value="${r.bajo}" onchange="rubricaRows[${i}].bajo=this.value" placeholder="Bajo (1.0 - 2.9)" class="border border-slate-200 rounded px-1.5 py-1" />
+            <input type="text" value="${r.basico}" onchange="rubricaRows[${i}].basico=this.value" placeholder="Básico (3.0 - 3.9)" class="border border-slate-200 rounded px-1.5 py-1" />
+            <input type="text" value="${r.alto}" onchange="rubricaRows[${i}].alto=this.value" placeholder="Alto (4.0 - 4.5)" class="border border-slate-200 rounded px-1.5 py-1" />
+            <input type="text" value="${r.superior}" onchange="rubricaRows[${i}].superior=this.value" placeholder="Superior (4.6 - 5.0)" class="border border-slate-200 rounded px-1.5 py-1" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function guardarSecuencia(e) {
+      e.preventDefault();
+      const nueva = {
+        colegio_id: COLEGIO_ID,
+        titulo_secuencia: document.getElementById('sdTitulo').value.trim(),
+        grado: document.getElementById('sdGrado').value,
+        periodo: document.getElementById('sdPeriodo').value,
+        ciclo: document.getElementById('sdCiclo').value.trim(),
+        fecha_inicial: document.getElementById('sdFechaIni').value || null,
+        fecha_final: document.getElementById('sdFechaFin').value || null,
+        intensidad_horaria: document.getElementById('sdIntensidad').value.trim(),
+        num_sesiones: parseInt(document.getElementById('sdSesiones').value, 10) || 4,
+        area: document.getElementById('sdAreaAsig').value.trim(),
+        asignatura: document.getElementById('sdAreaAsig').value.trim(),
+        docente_nombre: document.getElementById('sdDocente').value.trim(),
+        unidad_tematica: document.getElementById('sdUnidad').value.trim(),
+        objetivo_aprendizaje: document.getElementById('sdObjetivo').value.trim(),
+        competencias_cognitivas: document.getElementById('sdCompCog').value.trim(),
+        competencias_socioemocionales: document.getElementById('sdCompSoc').value.trim(),
+        competencias_procedimentales: document.getElementById('sdCompPro').value.trim(),
+        recursos: document.getElementById('sdRecursos').value.trim(),
+        estrategias_especificas: document.getElementById('sdEstrategias').value.trim(),
+        fase_inicio: document.getElementById('sdInicio').value.trim(),
+        fase_desarrollo: document.getElementById('sdDesarrollo').value.trim(),
+        fase_cierre: document.getElementById('sdCierre').value.trim(),
+        rubrica_criterios: [...rubricaRows],
+        firma_docente_b64: padDocente.toDataURL()
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient.from('curriculo_secuencias').insert([nueva]);
+        if (error) { alert('Error guardando secuencia: ' + error.message); return; }
+        cargarDatos();
+      } else {
+        nueva.id = 'sd-' + Date.now();
+        secuencias.unshift(nueva);
+        actualizarSelectSecuencias();
+      }
+
+      document.getElementById('formSecuencia').reset();
+      rubricaRows = [];
+      renderRubricaEditor();
+      padDocente.clear();
+    }
+
+    function actualizarSelectSecuencias() {
+      const sel = document.getElementById('selectSecuenciaVer');
+      if (!secuencias.length) {
+        sel.innerHTML = '<option value="">Sin secuencias creadas</option>';
+      } else {
+        sel.innerHTML = secuencias.map(s => `<option value="${s.id}">${s.titulo_secuencia} • ${s.grado} (${s.periodo})</option>`).join('');
+      }
+      renderSecuenciaDetalle();
+    }
+
+    function renderSecuenciaDetalle() {
+      const id = document.getElementById('selectSecuenciaVer').value;
+      const s = secuencias.find(x => x.id === id) || secuencias[0];
+      const box = document.getElementById('secuenciaDocumento');
+
+      if (!s) {
+        box.innerHTML = `
+          <div class="text-center py-12 text-slate-400 space-y-1">
+            <p class="font-bold text-slate-600">No hay secuencias didácticas registradas aún</p>
+            <p>Complete el formulario izquierdo para generar su secuencia didáctica y rúbrica SIEE.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const criterios = Array.isArray(s.rubrica_criterios) ? s.rubrica_criterios : [];
+
+      box.innerHTML = `
+        <table class="w-full border-collapse border border-slate-400 text-xs">
+          <thead>
+            <tr class="bg-blue-900 text-white">
+              <th colspan="4" class="border border-slate-400 p-2.5 text-center font-extrabold">
+                SECUENCIA DIDÁCTICA INSTITUCIONAL • ${s.colegio_id.toUpperCase()}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td colspan="2" class="border border-slate-400 p-2 bg-blue-50 font-bold text-blue-950 text-sm">
+                TÍTULO: ${s.titulo_secuencia}
+              </td>
+              <td class="border border-slate-400 p-2"><strong>${s.grado}</strong> • ${s.periodo} (${s.ciclo})</td>
+              <td class="border border-slate-400 p-2"><strong>IHS:</strong> ${s.intensidad_horaria || '—'} (${s.num_sesiones} sesiones)</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2"><strong>Fecha Inicial:</strong> ${s.fecha_inicial || '—'}</td>
+              <td class="border border-slate-400 p-2"><strong>Fecha Final:</strong> ${s.fecha_final || '—'}</td>
+              <td colspan="2" class="border border-slate-400 p-2"><strong>DOCENTE:</strong> ${s.docente_nombre}</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2 bg-slate-100 font-bold">ÁREA / ASIGNATURA</td>
+              <td colspan="3" class="border border-slate-400 p-2">${s.area}</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2 bg-slate-100 font-bold">UNIDAD TEMÁTICA</td>
+              <td colspan="3" class="border border-slate-400 p-2 whitespace-pre-line">${s.unidad_tematica}</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2 bg-slate-100 font-bold">PROPÓSITO DE APRENDIZAJE</td>
+              <td colspan="3" class="border border-slate-400 p-2">${s.objetivo_aprendizaje}</td>
+            </tr>
+            <tr class="bg-slate-100 font-bold text-center">
+              <td colspan="2" class="border border-slate-400 p-1.5">COMPETENCIAS COGNITIVAS</td>
+              <td class="border border-slate-400 p-1.5">COMPETENCIAS SOCIOEMOCIONALES</td>
+              <td class="border border-slate-400 p-1.5">COMPETENCIAS PROCEDIMENTALES</td>
+            </tr>
+            <tr>
+              <td colspan="2" class="border border-slate-400 p-2 align-top">${s.competencias_cognitivas}</td>
+              <td class="border border-slate-400 p-2 align-top">${s.competencias_socioemocionales}</td>
+              <td class="border border-slate-400 p-2 align-top">${s.competencias_procedimentales}</td>
+            </tr>
+            <tr>
+              <td colspan="2" class="border border-slate-400 p-2 align-top"><strong>RECURSOS:</strong><br>${s.recursos || '—'}</td>
+              <td colspan="2" class="border border-slate-400 p-2 align-top"><strong>ESTRATEGIAS DIDÁCTICAS ESPECÍFICAS:</strong><br>${s.estrategias_especificas || '—'}</td>
+            </tr>
+            <tr class="bg-blue-900 text-white font-bold text-center">
+              <td colspan="4" class="border border-slate-400 p-1.5">DESARROLLO DE LA SECUENCIA DIDÁCTICA (${s.num_sesiones} SESIONES)</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2 bg-slate-50 font-bold">INICIO / EXPLORACIÓN</td>
+              <td colspan="3" class="border border-slate-400 p-2 whitespace-pre-line">${s.fase_inicio}</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2 bg-slate-50 font-bold">DESARROLLO / CONSTRUCCIÓN</td>
+              <td colspan="3" class="border border-slate-400 p-2 whitespace-pre-line">${s.fase_desarrollo}</td>
+            </tr>
+            <tr>
+              <td class="border border-slate-400 p-2 bg-slate-50 font-bold">CIERRE / APLICACIÓN</td>
+              <td colspan="3" class="border border-slate-400 p-2 whitespace-pre-line">${s.fase_cierre}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        ${criterios.length ? `
+          <div class="mt-4">
+            <p class="font-bold text-blue-900 uppercase mb-1.5">Evaluación a través de Rúbrica Institucional (Escala SIEE 1.0 – 5.0)</p>
+            <table class="w-full border-collapse border border-slate-400 text-[11px]">
+              <thead class="bg-slate-100 font-bold">
+                <tr>
+                  <th class="border border-slate-400 p-1.5 text-left">Criterio</th>
+                  <th class="border border-slate-400 p-1.5 text-left">Bajo (1.0 – 2.9)</th>
+                  <th class="border border-slate-400 p-1.5 text-left">Básico (3.0 – 3.9)</th>
+                  <th class="border border-slate-400 p-1.5 text-left">Alto (4.0 – 4.5)</th>
+                  <th class="border border-slate-400 p-1.5 text-left">Superior (4.6 – 5.0)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${criterios.map(c => `
+                  <tr>
+                    <td class="border border-slate-400 p-1.5 font-bold">${c.criterio}</td>
+                    <td class="border border-slate-400 p-1.5">${c.bajo}</td>
+                    <td class="border border-slate-400 p-1.5">${c.basico}</td>
+                    <td class="border border-slate-400 p-1.5">${c.alto}</td>
+                    <td class="border border-slate-400 p-1.5">${c.superior}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        <div class="pt-6 flex justify-end">
+          <div class="text-center w-64">
+            ${s.firma_docente_b64 ? `<img src="${s.firma_docente_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+            <div class="border-t border-slate-500 pt-1">
+              <p class="font-bold text-slate-900">${s.docente_nombre}</p>
+              <p class="text-slate-500 text-[11px]">Firma del Docente</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    renderRubricaEditor();
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'coordinacion', docente: 'docente' },
+      entrar: (rol) => login(rol)
+    });
+  </script>
+</body>
+</html>

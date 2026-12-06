@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestión de Cartera y Pagos Escolares</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { background-color: #f8fafc; color: #1e293b; font-family: system-ui, -apple-system, sans-serif; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior -->
+  <header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-blue-700 flex items-center justify-center font-bold text-lg border border-blue-500">
+          CE
+        </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">Portal Financiero y Cartera Escolar</h1>
+          <p class="text-xs text-blue-200">Estados de cuenta, mensualidades y registro de pagos</p>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+
+    <!-- ==================== VISTA 1: PORTAL DE PADRES ==================== -->
+    <section id="viewPadres" class="space-y-6">
+      <div id="cajaBusquedaPadre" class="card p-6 max-w-2xl mx-auto">
+        <h2 class="text-xl font-bold text-slate-800 mb-1">Consulta y Pago de Pensiones</h2>
+        <p class="text-sm text-slate-500 mb-5">Ingresa el <b>documento o código del estudiante</b> o la cédula del acudiente.</p>
+
+        <form onsubmit="buscarCarteraPadre(event)" class="flex flex-col sm:flex-row gap-3">
+          <input type="text" id="inputBusquedaPadre" required placeholder="Documento del estudiante o Cédula acudiente..."
+            class="flex-1 border border-slate-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition">
+            Consultar Estado
+          </button>
+        </form>
+      </div>
+
+      <!-- Resultado de consulta del Padre -->
+      <div id="resultadoPadre" class="hidden max-w-4xl mx-auto space-y-6">
+        <!-- Ficha del Estudiante y Débito Automático -->
+        <div class="card p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-l-4 border-l-blue-700">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded">
+              Estudiante Verificado
+            </span>
+            <h3 id="padreNombreEst" class="text-xl font-bold text-slate-800 mt-2"></h3>
+            <p id="padreInfoAcudiente" class="text-sm text-slate-600"></p>
+          </div>
+
+        </div>
+
+        <!-- Listado de Facturas del Estudiante -->
+        <div class="card overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+            <h4 class="font-bold text-slate-800">Estado de Cuenta y Mensualidades</h4>
+            <span class="text-xs text-slate-500">Pague en Tesorería o por los medios autorizados por la institución</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/50">
+                  <th class="py-3 px-4">Referencia</th>
+                  <th class="py-3 px-4">Periodo / Concepto</th>
+                  <th class="py-3 px-4">Vencimiento</th>
+                  <th class="py-3 px-4">Valor</th>
+                  <th class="py-3 px-4">Estado</th>
+                  <th class="py-3 px-4 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tablaFacturasPadre" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 2: PANEL ADMINISTRATIVO ==================== -->
+    <section id="viewAdmin" class="hidden space-y-6">
+
+
+      <!-- Contenido Protegido Admin -->
+      <div id="adminDashboard" class="hidden space-y-6">
+
+        <!-- Barra de Sincronización con Directorio de estudiantes -->
+        <div class="card p-4 flex flex-wrap items-center justify-between gap-3 bg-blue-50/60 border-blue-200">
+          <div class="text-xs">
+            <span class="font-bold text-blue-950">Sincronización con el directorio de estudiantes:</span>
+            <span id="infoSyncCartera" class="text-slate-600 ml-1">Listo para sincronizar matrícula activa</span>
+          </div>
+          <button type="button" onclick="sincronizarDesdeDirectorioMaestro(true)" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition">
+            🔄 Sincronizar Estudiantes desde Directorio
+          </button>
+        </div>
+
+        <!-- KPIs de Cartera -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card p-5 border-t-4 border-t-emerald-600">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total Recaudado</p>
+            <p id="kpiRecaudado" class="text-2xl font-bold text-emerald-700 mt-1">$0</p>
+          </div>
+          <div class="card p-5 border-t-4 border-t-amber-500">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Cartera Pendiente</p>
+            <p id="kpiPendiente" class="text-2xl font-bold text-amber-600 mt-1">$0</p>
+          </div>
+          <div class="card p-5 border-t-4 border-t-rose-600">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Cartera Vencida</p>
+            <p id="kpiVencida" class="text-2xl font-bold text-rose-700 mt-1">$0</p>
+          </div>
+          <div class="card p-5 border-t-4 border-t-blue-700">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Estudiantes en cartera</p>
+            <p id="kpiDebitoAuto" class="text-2xl font-bold text-blue-800 mt-1">0</p>
+          </div>
+        </div>
+
+        <!-- Acciones Rápidas: Registro Individual, Cargue Masivo Excel y Facturación -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- 1. Registrar Estudiante Individual -->
+          <div class="card p-6">
+            <h3 class="font-bold text-slate-800 mb-3 text-base">1. Registro Individual</h3>
+            <form onsubmit="registrarEstudiante(event)" class="grid grid-cols-2 gap-2.5 text-sm">
+              <input type="text" id="newCodigo" required placeholder="Documento / Código" class="border border-slate-300 rounded-lg px-3 py-2" />
+              <input type="text" id="newCurso" required placeholder="Curso (703)" class="border border-slate-300 rounded-lg px-3 py-2" />
+              <input type="text" id="newNombreEst" required placeholder="Nombre estudiante" class="col-span-2 border border-slate-300 rounded-lg px-3 py-2" />
+              <input type="text" id="newNombreAcu" required placeholder="Nombre acudiente" class="border border-slate-300 rounded-lg px-3 py-2" />
+              <input type="text" id="newDocAcu" required placeholder="Cédula acudiente" class="border border-slate-300 rounded-lg px-3 py-2" />
+              <input type="email" id="newEmailAcu" required placeholder="Correo acudiente" class="border border-slate-300 rounded-lg px-3 py-2" />
+              <input type="number" id="newPension" required placeholder="Pensión ($)" value="380000" class="border border-slate-300 rounded-lg px-3 py-2" />
+              <button type="submit" class="col-span-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2 rounded-lg transition mt-1">
+                Guardar Estudiante
+              </button>
+            </form>
+          </div>
+
+          <!-- 2. Cargue Masivo desde Excel -->
+          <div class="card p-6 flex flex-col justify-between border-t-4 border-t-blue-600">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="font-bold text-slate-800 text-base">2. Cargue Masivo Excel</h3>
+                <button type="button" onclick="descargarPlantillaExcel()" class="text-xs font-semibold text-blue-700 hover:underline">
+                  ↓ Plantilla .xlsx
+                </button>
+              </div>
+              <p class="text-xs text-slate-500 mb-4">
+                Sube el listado completo de estudiantes desde Excel. Si el código ya existe, actualizará su pensión y datos del acudiente.
+              </p>
+
+              <div class="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50 hover:bg-slate-100/70 transition">
+                <input type="file" id="inputExcelEstudiantes" accept=".xlsx, .xls, .csv" class="hidden" onchange="procesarArchivoExcel(event)" />
+                <label for="inputExcelEstudiantes" class="cursor-pointer block">
+                  <span class="text-sm font-semibold text-blue-800 block">Seleccionar archivo Excel</span>
+                  <span class="text-xs text-slate-500 mt-1 block">Formatos soportados: .xlsx, .xls, .csv</span>
+                </label>
+              </div>
+              <p id="estadoCargueExcel" class="text-xs text-slate-600 mt-3 font-medium"></p>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400">
+              Columnas requeridas: <span class="font-mono">codigo, estudiante, curso, acudiente, cedula, correo, pension</span>
+            </div>
+          </div>
+
+          <!-- 3. Facturación Masiva Mensual y Cobro Recurrente -->
+          <div class="card p-6 flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-slate-800 mb-2 text-base">3. Facturación y Cobros</h3>
+              <p class="text-xs text-slate-500 mb-3">Emite la factura del mes a todos los estudiantes registrados.</p>
+              <form onsubmit="generarFacturacionMasiva(event)" class="space-y-2.5 text-sm">
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" id="masivoPeriodo" required placeholder="Periodo" value="Diciembre 2026" class="border border-slate-300 rounded-lg px-3 py-2" />
+                  <input type="date" id="masivoVencimiento" required value="2026-12-10" class="border border-slate-300 rounded-lg px-3 py-2" />
+                </div>
+                <input type="text" id="masivoConcepto" required placeholder="Concepto" value="Pensión Escolar Mensual" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+                <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2 rounded-lg transition">
+                  Emitir Facturas del Mes
+                </button>
+              </form>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Tabla General de Cartera -->
+        <div class="card overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+            <h3 class="font-bold text-slate-800">Detalle General de Cartera y Movimientos</h3>
+            <div class="flex gap-2">
+              <select id="filtroEstadoAdmin" onchange="cargarDatosAdmin()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white">
+                <option value="TODOS">Todos los estados</option>
+                <option value="PENDIENTE">Pendientes</option>
+                <option value="VENCIDA">Vencidas</option>
+                <option value="PAGADA">Pagadas</option>
+              </select>
+              <button onclick="exportarCSV()" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                Exportar Excel (CSV)
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/50">
+                  <th class="py-3 px-4">Ref. Factura</th>
+                  <th class="py-3 px-4">Estudiante / Curso</th>
+                  <th class="py-3 px-4">Periodo</th>
+                  <th class="py-3 px-4">Valor</th>
+                  <th class="py-3 px-4">Estado</th>
+                  <th class="py-3 px-4">Pago</th>
+                </tr>
+              </thead>
+              <tbody id="tablaCarteraAdmin" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ================= CONFIGURACIÓN DE SUPABASE DESDE config.js =================
+    const sb = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+
+    let estudianteActual = null;
+    let facturasAdminCache = [];
+
+    const formatoCOP = (valor) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor);
+
+    function switchView(vista) {
+      document.getElementById('viewPadres').classList.toggle('hidden', vista !== 'padres');
+      document.getElementById('viewAdmin').classList.toggle('hidden', vista !== 'admin');
+
+    }
+
+    // Sincroniza los estudiantes activos de core_estudiantes hacia cartera_estudiantes
+    async function sincronizarDesdeDirectorioMaestro(mostrarAlerta = false) {
+      if (!sb) return;
+      const [coreRes, cartRes] = await Promise.all([
+        sb.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo'),
+        sb.from('cartera_estudiantes').select('codigo_estudiante, valor_pension_base, email_acudiente')
+      ]);
+
+      const listaCore = coreRes.data || [];
+      const existentesMap = new Map();
+      (cartRes.data || []).forEach(c => existentesMap.set(String(c.codigo_estudiante).trim().toUpperCase(), c));
+
+      const loteUpsert = listaCore
+        .filter(c => c.documento)
+        .map(c => {
+          const cod = String(c.documento).trim().toUpperCase();
+          const prev = existentesMap.get(cod);
+          return {
+            codigo_estudiante: cod,
+            nombre_estudiante: (c.nombre_completo || `${c.apellidos || ''} ${c.nombres || ''}`).trim().toUpperCase(),
+            curso: String(c.curso || 'General').trim(),
+            nombre_acudiente: c.acudiente_nombre || 'Acudiente por confirmar',
+            documento_acudiente: cod,
+            email_acudiente: prev ? prev.email_acudiente : 'sin_correo@colegio.edu.co',
+            telefono_acudiente: c.acudiente_tel || '',
+            valor_pension_base: prev ? prev.valor_pension_base : 380000
+          };
+        });
+
+      if (loteUpsert.length > 0) {
+        await sb.from('cartera_estudiantes').upsert(loteUpsert, { onConflict: 'codigo_estudiante' });
+      }
+
+      const infoEl = document.getElementById('infoSyncCartera');
+      if (infoEl) {
+        infoEl.textContent = `${loteUpsert.length} estudiantes activos sincronizados`;
+      }
+      if (mostrarAlerta) {
+        alert(`Sincronización completada: ${loteUpsert.length} estudiantes verificados desde el directorio.`);
+        await cargarDatosAdmin();
+      }
+    }
+
+    // ================= LÓGICA PORTAL DE PADRES =================
+    async function buscarCarteraPadre(e) {
+      if (e) e.preventDefault();
+      const termino = document.getElementById('inputBusquedaPadre').value.trim();
+      if (!termino) return;
+
+      // Buscar primero en cartera_estudiantes
+      let { data: est } = await sb
+        .from('cartera_estudiantes')
+        .select('*')
+        .or(`codigo_estudiante.ilike.${termino},documento_acudiente.eq.${termino}`)
+        .limit(1)
+        .maybeSingle();
+
+      // Si no está aún en cartera_estudiantes, buscar en core_estudiantes y crearlo automáticamente
+      if (!est) {
+        const { data: coreEst } = await sb
+          .from('core_estudiantes')
+          .select('*')
+          .eq('colegio_id', COLEGIO_ID)
+          .eq('documento', termino)
+          .limit(1)
+          .maybeSingle();
+
+        if (coreEst) {
+          const cod = String(coreEst.documento).trim().toUpperCase();
+          const nuevoCartera = {
+            codigo_estudiante: cod,
+            nombre_estudiante: (coreEst.nombre_completo || `${coreEst.apellidos || ''} ${coreEst.nombres || ''}`).trim().toUpperCase(),
+            curso: String(coreEst.curso || 'General').trim(),
+            nombre_acudiente: coreEst.acudiente_nombre || 'Acudiente por confirmar',
+            documento_acudiente: cod,
+            email_acudiente: 'sin_correo@colegio.edu.co',
+            telefono_acudiente: coreEst.acudiente_tel || '',
+            valor_pension_base: 380000
+          };
+          const { data: creado } = await sb
+            .from('cartera_estudiantes')
+            .upsert([nuevoCartera], { onConflict: 'codigo_estudiante' })
+            .select()
+            .single();
+          est = creado;
+        }
+      }
+
+      if (!est) {
+        alert('No se encontró ningún estudiante con ese documento, código o cédula.');
+        return;
+      }
+
+      estudianteActual = est;
+      renderizarFichaPadre();
+      await cargarFacturasPadre();
+      document.getElementById('resultadoPadre').classList.remove('hidden');
+    }
+
+    function renderizarFichaPadre() {
+      document.getElementById('padreNombreEst').textContent = `${estudianteActual.nombre_estudiante} (Curso ${estudianteActual.curso})`;
+      document.getElementById('padreInfoAcudiente').textContent = `Doc / Código: ${estudianteActual.codigo_estudiante} | Acudiente: ${estudianteActual.nombre_acudiente}`;
+
+    }
+
+    async function cargarFacturasPadre() {
+      if (!estudianteActual || !estudianteActual.id) {
+        document.getElementById('tablaFacturasPadre').innerHTML = '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-400">Aún no hay estado de cuenta registrado para este estudiante.</td></tr>';
+        return;
+      }
+      const { data: facturas } = await sb
+        .from('cartera_facturas')
+        .select('*')
+        .eq('estudiante_id', estudianteActual.id)
+        .order('fecha_vencimiento', { ascending: false });
+
+      const tbody = document.getElementById('tablaFacturasPadre');
+      tbody.innerHTML = '';
+
+      if (!facturas || facturas.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-400">El estudiante aún no tiene facturas emitidas en este periodo.</td></tr>';
+        return;
+      }
+
+      facturas.forEach(f => {
+        const badge = f.estado === 'PAGADA'
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Pagada</span>'
+          : f.estado === 'VENCIDA'
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Vencida</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pendiente</span>';
+
+        const accion = f.estado === 'PAGADA'
+          ? `<span class="text-xs text-slate-400">Pagado${f.metodo_pago ? ' · ' + f.metodo_pago : ''}</span>`
+          : `<span class="text-xs text-slate-500">Pendiente de pago</span>`;
+
+        tbody.innerHTML += `
+          <tr>
+            <td class="py-3 px-4 font-mono text-xs text-slate-600">${f.referencia}</td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-800">${f.periodo}</div>
+              <div class="text-xs text-slate-500">${f.concepto}</div>
+            </td>
+            <td class="py-3 px-4 text-slate-600">${f.fecha_vencimiento}</td>
+            <td class="py-3 px-4 font-bold text-slate-800">${formatoCOP(f.valor_cop)}</td>
+            <td class="py-3 px-4">${badge}</td>
+            <td class="py-3 px-4 text-right">${accion}</td>
+          </tr>
+        `;
+      });
+    }
+
+    // Tesorería registra un pago recibido (efectivo, consignación o transferencia)
+    async function registrarPagoFactura(facturaId) {
+      const metodo = prompt('Medio de pago recibido (Efectivo, Consignación, Transferencia, PSE):', 'Consignación');
+      if (!metodo) return;
+      const soporte = prompt('Número de recibo o comprobante (opcional):', '') || '';
+      const { error } = await sb
+        .from('cartera_facturas')
+        .update({
+          estado: 'PAGADA',
+          metodo_pago: soporte ? `${metodo} · ${soporte}` : metodo,
+          fecha_pago: new Date().toISOString()
+        })
+        .eq('id', facturaId);
+      if (error) return alert('No se pudo registrar el pago: ' + error.message);
+      Suite.aviso('Pago registrado', 'ok');
+      await cargarDatosAdmin();
+    }
+
+    // ================= LÓGICA PANEL ADMINISTRATIVO =================
+    async function abrirPanelAdmin() {
+      switchView('admin');
+      document.getElementById('adminDashboard').classList.remove('hidden');
+      await sincronizarDesdeDirectorioMaestro(false);
+      await cargarDatosAdmin();
+    }
+
+    async function abrirPortalFamilia() {
+      switchView('padres');
+      const fam = Suite.estudianteFamilia();
+      document.getElementById('cajaBusquedaPadre').classList.add('hidden');
+      if (!fam) return;
+      document.getElementById('inputBusquedaPadre').value = fam.documento;
+      await buscarCarteraPadre();
+    }
+
+    async function cargarDatosAdmin() {
+      const { data: estudiantes } = await sb.from('cartera_estudiantes').select('*');
+      const { data: facturas } = await sb
+        .from('cartera_facturas')
+        .select('*, cartera_estudiantes(codigo_estudiante, nombre_estudiante, curso)')
+        .order('created_at', { ascending: false });
+
+      facturasAdminCache = facturas || [];
+
+      let recaudado = 0, pendiente = 0, vencida = 0;
+      facturasAdminCache.forEach(f => {
+        if (f.estado === 'PAGADA') recaudado += f.valor_cop;
+        else if (f.estado === 'VENCIDA') vencida += f.valor_cop;
+        else pendiente += f.valor_cop;
+      });
+
+      const conDebito = (estudiantes || []).filter(e => e.debito_automatico_activo).length;
+
+      document.getElementById('kpiRecaudado').textContent = formatoCOP(recaudado);
+      document.getElementById('kpiPendiente').textContent = formatoCOP(pendiente);
+      document.getElementById('kpiVencida').textContent = formatoCOP(vencida);
+      document.getElementById('kpiDebitoAuto').textContent = `${(estudiantes || []).length}`;
+
+      const filtro = document.getElementById('filtroEstadoAdmin').value;
+      const tbody = document.getElementById('tablaCarteraAdmin');
+      tbody.innerHTML = '';
+
+      facturasAdminCache
+        .filter(f => filtro === 'TODOS' || f.estado === filtro)
+        .forEach(f => {
+          const est = f.cartera_estudiantes || {};
+          const badge = f.estado === 'PAGADA'
+            ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Pagada</span>'
+            : f.estado === 'VENCIDA'
+            ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Vencida</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pendiente</span>';
+
+          const infoPago = f.estado === 'PAGADA'
+            ? `${f.metodo_pago || ''} · ${new Date(f.fecha_pago).toLocaleDateString('es-CO')}`
+            : `Vence: ${f.fecha_vencimiento} <button onclick="registrarPagoFactura('${f.id}')" class="ml-2 bg-blue-700 hover:bg-blue-800 text-white font-semibold px-2.5 py-1 rounded-md">Registrar pago</button>`;
+
+          tbody.innerHTML += `
+            <tr>
+              <td class="py-3 px-4 font-mono text-xs text-slate-600">${f.referencia}</td>
+              <td class="py-3 px-4">
+                <div class="font-semibold text-slate-800">${est.nombre_estudiante || ''}</div>
+                <div class="text-xs text-slate-500">${est.codigo_estudiante || ''} · Curso ${est.curso || ''}</div>
+              </td>
+              <td class="py-3 px-4 text-slate-700">${f.periodo}</td>
+              <td class="py-3 px-4 font-bold text-slate-800">${formatoCOP(f.valor_cop)}</td>
+              <td class="py-3 px-4">${badge}</td>
+              <td class="py-3 px-4 text-xs text-slate-500">${infoPago}</td>
+            </tr>
+          `;
+        });
+    }
+
+    async function registrarEstudiante(e) {
+      e.preventDefault();
+      const payload = {
+        codigo_estudiante: document.getElementById('newCodigo').value.trim().toUpperCase(),
+        curso: document.getElementById('newCurso').value.trim(),
+        nombre_estudiante: document.getElementById('newNombreEst').value.trim(),
+        nombre_acudiente: document.getElementById('newNombreAcu').value.trim(),
+        documento_acudiente: document.getElementById('newDocAcu').value.trim(),
+        email_acudiente: document.getElementById('newEmailAcu').value.trim(),
+        valor_pension_base: parseInt(document.getElementById('newPension').value, 10)
+      };
+
+      const { error } = await sb.from('cartera_estudiantes').upsert([payload], { onConflict: 'codigo_estudiante' });
+      if (error) {
+        alert('Error al guardar estudiante: ' + error.message);
+      } else {
+        alert('Estudiante registrado en cartera.');
+        e.target.reset();
+        cargarDatosAdmin();
+      }
+    }
+
+    // ================= CARGUE MASIVO DESDE EXCEL (SHEETJS) =================
+    function descargarPlantillaExcel() {
+      const datosEjemplo = [
+        {
+          codigo: '1034567890',
+          estudiante: 'Valeria Gómez Ruiz',
+          curso: '601',
+          acudiente: 'Jorge Gómez',
+          cedula: '79456123',
+          correo: 'jorge.gomez@correo.com',
+          telefono: '3105551234',
+          pension: 390000
+        }
+      ];
+
+      const hoja = XLSX.utils.json_to_sheet(datosEjemplo);
+      const libro = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(libro, hoja, 'Estudiantes');
+      XLSX.writeFile(libro, 'Plantilla_Cargue_Cartera.xlsx');
+    }
+
+    async function procesarArchivoExcel(event) {
+      const archivo = event.target.files[0];
+      if (!archivo) return;
+
+      const estadoLabel = document.getElementById('estadoCargueExcel');
+      estadoLabel.textContent = 'Leyendo archivo Excel...';
+      estadoLabel.className = 'text-xs text-blue-700 mt-3 font-medium';
+
+      const lector = new FileReader();
+      lector.onload = async function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const primeraHoja = workbook.Sheets[workbook.SheetNames[0]];
+          const filas = XLSX.utils.sheet_to_json(primeraHoja, { defval: '' });
+
+          if (filas.length === 0) {
+            estadoLabel.textContent = 'El archivo está vacío.';
+            estadoLabel.className = 'text-xs text-rose-600 mt-3 font-medium';
+            return;
+          }
+
+          const registrosLimpos = filas.map(fila => {
+            const norm = {};
+            Object.keys(fila).forEach(k => {
+              norm[k.toLowerCase().trim()] = fila[k];
+            });
+
+            const codigo = String(norm.codigo || norm.codigo_estudiante || '').trim().toUpperCase();
+            const nombreEst = String(norm.estudiante || norm.nombre_estudiante || '').trim();
+            const curso = String(norm.curso || '').trim();
+            const acudiente = String(norm.acudiente || norm.nombre_acudiente || '').trim();
+            const cedula = String(norm.cedula || norm.documento_acudiente || '').trim();
+            const correo = String(norm.correo || norm.email_acudiente || 'sin_correo@colegio.edu.co').trim();
+            const telefono = String(norm.telefono || norm.telefono_acudiente || '').trim();
+            const pensionNum = parseInt(String(norm.pension || norm.valor_pension_base || '380000').replace(/[^0-9]/g, ''), 10);
+
+            if (!codigo || !nombreEst) return null;
+
+            return {
+              codigo_estudiante: codigo,
+              nombre_estudiante: nombreEst,
+              curso: curso || 'General',
+              nombre_acudiente: acudiente || 'Acudiente por confirmar',
+              documento_acudiente: cedula || '000000',
+              email_acudiente: correo,
+              telefono_acudiente: telefono,
+              valor_pension_base: isNaN(pensionNum) ? 380000 : pensionNum
+            };
+          }).filter(Boolean);
+
+          if (registrosLimpos.length === 0) {
+            estadoLabel.textContent = 'No se encontraron filas válidas. Revisa los nombres de las columnas.';
+            estadoLabel.className = 'text-xs text-rose-600 mt-3 font-medium';
+            return;
+          }
+
+          estadoLabel.textContent = `Subiendo ${registrosLimpos.length} estudiantes...`;
+
+          const { error } = await sb
+            .from('cartera_estudiantes')
+            .upsert(registrosLimpos, { onConflict: 'codigo_estudiante' });
+
+          if (error) {
+            estadoLabel.textContent = 'No se pudo guardar: ' + error.message;
+            estadoLabel.className = 'text-xs text-rose-600 mt-3 font-medium';
+          } else {
+            estadoLabel.textContent = `¡Éxito! ${registrosLimpos.length} estudiantes cargados/actualizados.`;
+            estadoLabel.className = 'text-xs text-emerald-700 mt-3 font-semibold';
+            event.target.value = '';
+            cargarDatosAdmin();
+          }
+        } catch (err) {
+          estadoLabel.textContent = 'Error leyendo el archivo: ' + err.message;
+          estadoLabel.className = 'text-xs text-rose-600 mt-3 font-medium';
+        }
+      };
+
+      lector.readAsArrayBuffer(archivo);
+    }
+
+    async function generarFacturacionMasiva(e) {
+      e.preventDefault();
+      await sincronizarDesdeDirectorioMaestro(false);
+      const periodo = document.getElementById('masivoPeriodo').value.trim();
+      const vencimiento = document.getElementById('masivoVencimiento').value;
+      const concepto = document.getElementById('masivoConcepto').value.trim();
+
+      const { data: estudiantes } = await sb.from('cartera_estudiantes').select('*');
+      if (!estudiantes || estudiantes.length === 0) return;
+
+      const nuevasFacturas = estudiantes.map(est => ({
+        referencia: `FAC-${Date.now().toString().slice(-4)}-${est.codigo_estudiante}`,
+        estudiante_id: est.id,
+        periodo,
+        concepto,
+        valor_cop: est.valor_pension_base,
+        fecha_vencimiento: vencimiento,
+        estado: 'PENDIENTE'
+      }));
+
+      const { error } = await sb.from('cartera_facturas').insert(nuevasFacturas);
+      if (error) {
+        alert('Error generando facturas: ' + error.message);
+      } else {
+        alert(`Se emitieron ${nuevasFacturas.length} facturas para ${periodo}.`);
+        cargarDatosAdmin();
+      }
+    }
+
+    function exportarCSV() {
+      const filas = [['Referencia', 'Codigo', 'Estudiante', 'Curso', 'Periodo', 'Valor', 'Estado', 'Metodo Pago']];
+      facturasAdminCache.forEach(f => {
+        const est = f.cartera_estudiantes || {};
+        filas.push([f.referencia, est.codigo_estudiante, est.nombre_estudiante, est.curso, f.periodo, f.valor_cop, f.estado, f.metodo_pago || '']);
+      });
+      const csv = filas.map(r => r.join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'reporte_cartera_escolar.csv';
+      a.click();
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      entrar: (rol) => rol === 'acudiente' ? abrirPortalFamilia() : abrirPanelAdmin()
+    });
+  </script>
+</body>
+</html>

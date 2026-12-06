@@ -1,0 +1,13 @@
+{
+  "name": "Suite Escolar · Colegio Tomás Carrasquilla I.E.D.",
+  "short_name": "Suite CTC",
+  "description": "Plataforma institucional: académico, convivencia, inclusión y familias",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1733",
+  "theme_color": "#0b1733",
+  "icons": [
+    { "src": "assets/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

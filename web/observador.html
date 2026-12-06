@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Observador del estudiante · Suite Escolar</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- SheetJS (XLSX) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Supabase JS Client v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Configuración Centralizada Suite -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background: white !important; }
+      .print-box { box-shadow: none !important; border: 1px solid #000 !important; margin: 0 !important; max-width: 100% !important; }
+    }
+    canvas { touch-action: none; }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased selection:bg-blue-800 selection:text-white">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    // --- CREDENCIALES SUPABASE POR DEFECTO DESDE config.js ---
+    const DEFAULT_SUPABASE_URL = (window.SUITE_CONFIG && window.SUITE_CONFIG.SUPABASE_URL) || "";
+    const DEFAULT_SUPABASE_KEY = (window.SUITE_CONFIG && window.SUITE_CONFIG.SUPABASE_ANON_KEY) || "";
+    const COLEGIO_ID = window.getColegioId ? window.getColegioId() : "tomas-carrasquilla-ied";
+
+    // Perfil y nombre vienen del inicio de sesión único de la plataforma
+    const SESION_SUITE = window.Suite ? Suite.sesion() : null;
+    const ROL_OBSERVADOR = ({ directivo: "admin", orientacion: "orientacion", docente: "docente", acudiente: "acudiente" })[SESION_SUITE && SESION_SUITE.rol] || "acudiente";
+    const NOMBRE_SESION = (SESION_SUITE && SESION_SUITE.nombre) || "";
+    const FAMILIA_DOC = SESION_SUITE && SESION_SUITE.estudiante ? String(SESION_SUITE.estudiante.documento) : null;
+
+    // --- ESCUDO OFICIAL COLEGIO TOMÁS CARRASQUILLA I.E.D. ---
+    function EscudoColegio({ className = "w-16 h-16", customLogo }) {
+      if (customLogo) {
+        return <img src={customLogo} alt="Escudo Colegio Tomás Carrasquilla I.E.D." className={`${className} object-contain`} />;
+      }
+      return (
+        <svg viewBox="0 0 240 240" className={className} xmlns="http://www.w3.org/2000/svg">
+          <path d="M 15 15 Q 120 42 225 15 Q 202 120 225 225 Q 120 198 15 225 Q 38 120 15 15 Z" fill="#ffffff" stroke="#1e2266" strokeWidth="4.5" />
+          <path d="M 48 45 Q 120 66 192 45 Q 175 120 192 195 Q 120 174 48 195 Q 65 120 48 45 Z" fill="#ffffff" stroke="#1e2266" strokeWidth="3" />
+          <text x="90" y="38" fill="#1e2266" fontWeight="900" fontSize="16" fontFamily="Arial, sans-serif">I.</text>
+          <text x="116" y="42" fill="#1e2266" fontWeight="900" fontSize="16" fontFamily="Arial, sans-serif">E.</text>
+          <text x="148" y="38" fill="#1e2266" fontWeight="900" fontSize="16" fontFamily="Arial, sans-serif">D.</text>
+          <g fill="#1e2266" fontWeight="900" fontSize="19" fontFamily="Arial, sans-serif" textAnchor="middle">
+            <text x="34" y="72">T</text>
+            <text x="34" y="100">O</text>
+            <text x="34" y="128">M</text>
+            <text x="34" y="156">Á</text>
+            <text x="34" y="182">S</text>
+          </g>
+          <g fill="#1e2266" fontWeight="900" fontSize="12.5" fontFamily="Arial, sans-serif" textAnchor="middle">
+            <text x="205" y="53">C</text>
+            <text x="205" y="66">A</text>
+            <text x="205" y="79">R</text>
+            <text x="205" y="92">R</text>
+            <text x="205" y="105">A</text>
+            <text x="205" y="118">S</text>
+            <text x="205" y="131">Q</text>
+            <text x="205" y="144">U</text>
+            <text x="205" y="157">I</text>
+            <text x="205" y="170">L</text>
+            <text x="205" y="183">L</text>
+            <text x="205" y="196">A</text>
+          </g>
+          <path d="M 88 158 C 98 135, 122 92, 160 68 C 165 82, 148 118, 112 142 L 84 162 Z" fill="#9ca3af" opacity="0.85" />
+          <line x1="82" y1="164" x2="155" y2="73" stroke="#6b7280" strokeWidth="2.5" />
+          <line x1="88" y1="88" x2="160" y2="88" stroke="#d92626" strokeWidth="5.5" strokeLinecap="square" />
+          <line x1="88" y1="85" x2="88" y2="94" stroke="#d92626" strokeWidth="4" />
+          <line x1="160" y1="85" x2="160" y2="94" stroke="#d92626" strokeWidth="4" />
+          <line x1="124" y1="88" x2="124" y2="168" stroke="#d92626" strokeWidth="5.5" />
+          <path d="M 160 148 L 160 155 L 122 155 C 85 155, 85 112, 122 112 L 146 112" fill="none" stroke="#d92626" strokeWidth="5.5" />
+          <text x="68" y="210" fill="#1e2266" fontWeight="900" fontSize="11.5" fontFamily="Arial, sans-serif" textAnchor="middle">VIRTUD</text>
+          <text x="122" y="206" fill="#1e2266" fontWeight="900" fontSize="11.5" fontFamily="Arial, sans-serif" textAnchor="middle">CIENCIA</text>
+          <text x="176" y="210" fill="#1e2266" fontWeight="900" fontSize="11.5" fontFamily="Arial, sans-serif" textAnchor="middle">LIBERTAD</text>
+        </svg>
+      );
+    }
+
+    // --- ESTRUCTURA INSTITUCIONAL DE GRADOS Y CURSOS ---
+    const ESTRUCTURA_GRADOS = [
+      { gradoCod: "PI-PJ", nombreGrado: "Primera Infancia - Prejardín", nivel: "Primera Infancia", grupos: ["PJ01", "PJ02", "PJ03", "PJ04"] },
+      { gradoCod: "PI-J", nombreGrado: "Primera Infancia - Jardín", nivel: "Primera Infancia", grupos: ["J01", "J02", "J03", "J04"] },
+      { gradoCod: "0", nombreGrado: "Transición (Grado Cero)", nivel: "Primera Infancia", grupos: ["001", "002", "003", "004"] },
+      { gradoCod: "1", nombreGrado: "Primero", nivel: "Básica Primaria", grupos: ["101", "102", "103", "104"] },
+      { gradoCod: "2", nombreGrado: "Segundo", nivel: "Básica Primaria", grupos: ["201", "202", "203", "204"] },
+      { gradoCod: "3", nombreGrado: "Tercero", nivel: "Básica Primaria", grupos: ["301", "302", "303", "304"] },
+      { gradoCod: "4", nombreGrado: "Cuarto", nivel: "Básica Primaria", grupos: ["401", "402", "403", "404"] },
+      { gradoCod: "5", nombreGrado: "Quinto", nivel: "Básica Primaria", grupos: ["501", "502", "503", "504"] },
+      { gradoCod: "6", nombreGrado: "Sexto", nivel: "Básica Secundaria", grupos: ["601", "602", "603", "604"] },
+      { gradoCod: "7", nombreGrado: "Séptimo", nivel: "Básica Secundaria", grupos: ["701", "702", "703", "704"] },
+      { gradoCod: "8", nombreGrado: "Octavo", nivel: "Básica Secundaria", grupos: ["801", "802", "803", "804"] },
+      { gradoCod: "9", nombreGrado: "Noveno", nivel: "Básica Secundaria", grupos: ["901", "902", "903", "904"] },
+      { gradoCod: "10", nombreGrado: "Décimo", nivel: "Educación Media", grupos: ["1001", "1002", "1003", "1004"] },
+      { gradoCod: "11", nombreGrado: "Undécimo", nivel: "Educación Media", grupos: ["1101", "1102", "1103", "1104"] }
+    ];
+
+    const inferirGradoDesdeGrupo = (grupoStr) => {
+      const g = String(grupoStr || "").trim().toUpperCase();
+      for (const item of ESTRUCTURA_GRADOS) {
+        if (item.grupos.includes(g)) return item.gradoCod;
+      }
+      if (g.startsWith("11")) return "11";
+      if (g.startsWith("10")) return "10";
+      if (g.startsWith("0")) return "0";
+      if (/^[1-9]\d{2}$/.test(g)) return g.charAt(0);
+      return "7";
+    };
+
+    // Los estudiantes se leen del directorio institucional (nunca se incrustan en la página)
+    const INITIAL_STUDENTS = [];
+
+    const INITIAL_TEACHERS = [];
+
+    const INITIAL_DIRECTORES_GRUPO = {};
+
+    const INITIAL_RECORDS = [];
+
+    const PLANTILLAS_PEDAGOGICAS = [
+      {
+        titulo: "Comedor Escolar (Orden en la Mesa y Valoración de Alimentos)",
+        tipo: "Tipo I",
+        categoria: "Comedor Escolar / Convivencia",
+        hechos: "Se evidencia la necesidad de fortalecer hábitos de orden en la mesa y el respeto por los alimentos en el comedor escolar, evitando conductas como arrojar comida o generar desorden.",
+        compromisos: "1. Mantener el orden y aseo en la mesa asignada del comedor escolar. 2. Valorar los alimentos suministrados y abstenerse de arrojarlos."
+      },
+      {
+        titulo: "Seguimiento Académico y Entrega de Actividades",
+        tipo: "Llamado Pedagógico",
+        categoria: "Académico / Responsabilidad",
+        hechos: "El estudiante presenta actividades pendientes en la asignatura, requiriendo mayor constancia en el trabajo de aula y revisión de compromisos escolares en casa.",
+        compromisos: "1. Desarrollar y sustentar el plan de mejoramiento académico. 2. Realizar seguimiento semanal por parte de los acudientes."
+      },
+      {
+        titulo: "Reconocimiento por Desempeño y Trabajo Colaborativo",
+        tipo: "Reconocimiento",
+        categoria: "Excelencia Académica y Liderazgo",
+        hechos: "Se destaca por su compromiso académico, respeto por las normas del aula y liderazgo positivo en las actividades grupales.",
+        compromisos: "Continuar proyectando sus capacidades académicas y humanas en el grupo."
+      },
+      {
+        titulo: "Situación Tipo I - Conflicto Interpersonal en Aula (Ley 1620)",
+        tipo: "Tipo I",
+        categoria: "Convivencia / Aula",
+        hechos: "Se registra desacuerdo verbal entre pares durante el cambio de actividad pedagógica que afectó momentáneamente el desarrollo de la clase.",
+        compromisos: "1. Participar en diálogo reflexivo y restaurativo. 2. Acudir oportunamente al docente o director de grupo ante cualquier desacuerdo."
+      }
+    ];
+
+    const ROLES_CONFIG = {
+      admin: { nombre: "Coordinación", puedeEditar: true },
+      docente: { nombre: "Docente / Director de grupo", puedeEditar: true },
+      orientacion: { nombre: "Orientación Escolar", puedeEditar: true },
+      acudiente: { nombre: "Familia (consulta)", puedeEditar: false }
+    };
+
+    // --- LIENZO DE FIRMA DIGITAL UNIFICADO (ESTUDIANTE, ACUDIENTE Y PROFESOR) ---
+    function SignaturePad({ label, subtitle, onSaveSignature, resetSignal }) {
+      const canvasRef = useRef(null);
+      const [isDrawing, setIsDrawing] = useState(false);
+      const [hasSigned, setHasSigned] = useState(false);
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        ctx.strokeStyle = "#1e2266";
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+      }, []);
+
+      useEffect(() => {
+        if (resetSignal > 0 && canvasRef.current) {
+          const canvas = canvasRef.current;
+          const ctx = canvas.getContext("2d");
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          setHasSigned(false);
+        }
+      }, [resetSignal]);
+
+      const getCoords = (e) => {
+        const canvas = canvasRef.current;
+        const rect = canvas.getBoundingClientRect();
+        if (e.touches && e.touches[0]) {
+          return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+        }
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      };
+
+      const startDrawing = (e) => {
+        e.preventDefault();
+        const { x, y } = getCoords(e);
+        const ctx = canvasRef.current.getContext("2d");
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        setIsDrawing(true);
+        setHasSigned(true);
+      };
+
+      const draw = (e) => {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const { x, y } = getCoords(e);
+        const ctx = canvasRef.current.getContext("2d");
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      };
+
+      const stopDrawing = () => {
+        if (!isDrawing) return;
+        setIsDrawing(false);
+        if (hasSigned && canvasRef.current) {
+          onSaveSignature(canvasRef.current.toDataURL("image/png"));
+        }
+      };
+
+      const clearCanvas = () => {
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        setHasSigned(false);
+        onSaveSignature("");
+      };
+
+      return (
+        <div className="bg-slate-50 p-3 rounded-xl border border-slate-300 flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-xs font-extrabold uppercase text-blue-950">{label}</span>
+              <button type="button" onClick={clearCanvas} className="text-[11px] text-red-600 hover:underline font-bold">
+                Borrar firma
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-600 mb-2 truncate" title={subtitle}>{subtitle}</p>
+          </div>
+          <div>
+            <canvas
+              ref={canvasRef}
+              width={320}
+              height={110}
+              onMouseDown={startDrawing}
+              onMouseMove={draw}
+              onMouseUp={stopDrawing}
+              onMouseLeave={stopDrawing}
+              onTouchStart={startDrawing}
+              onTouchMove={draw}
+              onTouchEnd={stopDrawing}
+              className="w-full bg-white border border-dashed border-slate-400 rounded-lg cursor-crosshair"
+            />
+            <p className="text-[10px] text-slate-500 mt-1">
+              {hasSigned ? "✓ Firma digital capturada (Ley 527 de 1999)" : "Firme aquí con mouse, lápiz o pantalla táctil"}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // --- APLICACIÓN PRINCIPAL ---
+    function App() {
+      const [selectedRoleKey] = useState(ROL_OBSERVADOR);
+      const [activeTab, setActiveTab] = useState("dashboard");
+
+      // Configuración de Supabase
+      const [sbUrl, setSbUrl] = useState(() => DEFAULT_SUPABASE_URL || localStorage.getItem("ctc_sb_url") || "");
+      const [sbKey, setSbKey] = useState(() => DEFAULT_SUPABASE_KEY || localStorage.getItem("ctc_sb_key") || "");
+      const [cloudStatus, setCloudStatus] = useState("connecting");
+      const [cloudMessage, setCloudMessage] = useState("Conectando…");
+      const [showCloudModal, setShowCloudModal] = useState(false);
+
+      const supabase = useMemo(() => (window.initSuiteSupabase ? window.initSuiteSupabase() : null), []);
+
+      const [customLogo, setCustomLogo] = useState(() => localStorage.getItem("ctc_custom_logo_v2") || "");
+
+      const [students, setStudents] = useState(() => {
+        const saved = localStorage.getItem("ctc_students_v4");
+        return saved ? JSON.parse(saved) : INITIAL_STUDENTS;
+      });
+
+      const [teachers, setTeachers] = useState(() => {
+        const saved = localStorage.getItem("ctc_teachers_v4");
+        return saved ? JSON.parse(saved) : INITIAL_TEACHERS;
+      });
+
+      const [directoresGrupo, setDirectoresGrupo] = useState(() => {
+        const saved = localStorage.getItem("ctc_directores_v4");
+        return saved ? JSON.parse(saved) : INITIAL_DIRECTORES_GRUPO;
+      });
+
+      const [records, setRecords] = useState(() => {
+        const saved = localStorage.getItem("ctc_records_v4");
+        return saved ? JSON.parse(saved) : INITIAL_RECORDS;
+      });
+
+      // Filtros de navegación
+      const [grupoFiltro, setGrupoFiltro] = useState(FAMILIA_DOC ? "Todos" : "Todos");
+      const [busqueda, setBusqueda] = useState("");
+      const [selectedStudentId, setSelectedStudentId] = useState("");
+
+      // Estados para el Importador Inteligente de Excel
+      const [excelWorkbook, setExcelWorkbook] = useState(null);
+      const [excelFileName, setExcelFileName] = useState("");
+      const [excelSheets, setExcelSheets] = useState([]);
+      const [selectedSheet, setSelectedSheet] = useState("__ALL__");
+      const [modoAsignacionCurso, setModoAsignacionCurso] = useState("auto");
+      const [cursoDestinoExcel, setCursoDestinoExcel] = useState("703");
+      const [sedeDestinoExcel, setSedeDestinoExcel] = useState("SEDE A");
+      const [modoCombinacion, setModoCombinacion] = useState("merge");
+      const [previewStudentsExcel, setPreviewStudentsExcel] = useState([]);
+      const [isSyncingExcel, setIsSyncingExcel] = useState(false);
+
+      // Estado del Formulario de Observador
+      const [formTipo, setFormTipo] = useState("Tipo I");
+      const [formPeriodo, setFormPeriodo] = useState("IV Periodo");
+      const [formCategoria, setFormCategoria] = useState("Convivencia / Aula");
+      const [formAsignatura, setFormAsignatura] = useState("Matemáticas y Estadística");
+      const [formDocente, setFormDocente] = useState(NOMBRE_SESION);
+      const [formHechos, setFormHechos] = useState("");
+      const [formDescargos, setFormDescargos] = useState("");
+      const [formCompromisos, setFormCompromisos] = useState("");
+      const [isSavingRecord, setIsSavingRecord] = useState(false);
+
+      // Tres firmas digitales idénticas (Estudiante, Acudiente y Profesor)
+      const [firmaEstImg, setFirmaEstImg] = useState("");
+      const [nombreAcudienteFirma, setNombreAcudienteFirma] = useState("");
+      const [firmaAcuImg, setFirmaAcuImg] = useState("");
+      const [firmaDocenteImg, setFirmaDocenteImg] = useState("");
+      const [resetSignaturesCount, setResetSignaturesCount] = useState(0);
+
+      // Estado para nuevo estudiante individual
+      const [nuevoEst, setNuevoEst] = useState({
+        sede: "SEDE A",
+        gradoCod: "7",
+        grupo: "703",
+        doc: "",
+        apellido1: "",
+        apellido2: "",
+        nombre1: "",
+        nombre2: "",
+        genero: "MASCULINO",
+        fechaNacimiento: "",
+        edad: 12,
+        discapacidad: "NO APLICA",
+        eps: "COMPENSAR E.P.S.",
+        acudiente1: "",
+        acudiente2: "NO REGISTRA",
+        telefonos: "",
+        barrio: "",
+        correo: ""
+      });
+
+      // Estado para nuevo profesor
+      const [nuevoDoc, setNuevoDoc] = useState({
+        nombre: "",
+        documento: "",
+        area: "",
+        correo: "",
+        telefono: "",
+        sede: "SEDE A",
+        rolInstitucional: "Docente de Área"
+      });
+      const [grupoAsignarDir, setGrupoAsignarDir] = useState("703");
+      const [docenteAsignarDir, setDocenteAsignarDir] = useState(NOMBRE_SESION);
+
+      // Respaldo continuo en LocalStorage
+      useEffect(() => { localStorage.setItem("ctc_students_v4", JSON.stringify(students)); }, [students]);
+      useEffect(() => { localStorage.setItem("ctc_teachers_v4", JSON.stringify(teachers)); }, [teachers]);
+      useEffect(() => { localStorage.setItem("ctc_directores_v4", JSON.stringify(directoresGrupo)); }, [directoresGrupo]);
+      useEffect(() => { localStorage.setItem("ctc_records_v4", JSON.stringify(records)); }, [records]);
+
+      // --- MAPPERS ENTRE JS Y SUPABASE (SNAKE_CASE) ---
+      const mapStudentToDB = (s) => ({
+        id: s.id,
+        sede: s.sede || "SEDE A",
+        grado_cod: String(s.gradoCod || "7"),
+        grupo: String(s.grupo),
+        doc: String(s.doc),
+        apellido1: s.apellido1,
+        apellido2: s.apellido2 || "",
+        nombre1: s.nombre1,
+        nombre2: s.nombre2 || "",
+        nombre_completo: s.nombreCompleto,
+        genero: s.genero || "",
+        fecha_nacimiento: s.fechaNacimiento || "",
+        edad: Number(s.edad) || 12,
+        discapacidad: s.discapacidad || "NO APLICA",
+        eps: s.eps || "",
+        acudiente1: s.acudiente1 || "",
+        acudiente2: s.acudiente2 || "NO REGISTRA",
+        telefonos: s.telefonos || "",
+        barrio: s.barrio || "",
+        correo: s.correo || ""
+      });
+
+      const mapStudentFromDB = (e) => ({
+        id: e.id,
+        sede: e.sede || "SEDE A",
+        gradoCod: e.grado_cod || "7",
+        grupo: e.grupo,
+        doc: e.doc,
+        apellido1: e.apellido1,
+        apellido2: e.apellido2 || "",
+        nombre1: e.nombre1,
+        nombre2: e.nombre2 || "",
+        nombreCompleto: e.nombre_completo,
+        genero: e.genero || "",
+        fechaNacimiento: e.fecha_nacimiento || "",
+        edad: e.edad || 12,
+        discapacidad: e.discapacidad || "NO APLICA",
+        eps: e.eps || "",
+        acudiente1: e.acudiente1 || "",
+        acudiente2: e.acudiente2 || "NO REGISTRA",
+        telefonos: e.telefonos || "",
+        barrio: e.barrio || "",
+        correo: e.correo || ""
+      });
+
+      const mapCoreStudentToObs = (c) => {
+        const curso = String(c.curso || "703").trim();
+        const doc = String(c.documento || "").trim();
+        const apPartes = String(c.apellidos || "").trim().toUpperCase().split(/\s+/);
+        const nomPartes = String(c.nombres || "").trim().toUpperCase().split(/\s+/);
+        const nombreCompleto = (c.nombre_completo || `${c.apellidos || ""} ${c.nombres || ""}`).trim().toUpperCase();
+        return {
+          id: `SIMAT-2026-${curso}-${doc}`,
+          sede: "SEDE A",
+          gradoCod: String(c.grado || inferirGradoDesdeGrupo(curso)),
+          grupo: curso,
+          doc,
+          apellido1: apPartes[0] || "",
+          apellido2: apPartes.slice(1).join(" ") || "",
+          nombre1: nomPartes[0] || "",
+          nombre2: nomPartes.slice(1).join(" ") || "",
+          nombreCompleto,
+          genero: "NO REGISTRA",
+          fechaNacimiento: "",
+          edad: 12,
+          discapacidad: c.tiene_piar ? "REQUIERE PIAR (DECRETO 1421)" : "NO APLICA",
+          eps: "SIN REGISTRAR",
+          acudiente1: c.acudiente_nombre || "SIN REGISTRAR",
+          acudiente2: "NO REGISTRA",
+          telefonos: c.acudiente_tel || "",
+          barrio: "",
+          correo: ""
+        };
+      };
+
+      const mapRecordToDB = (r) => ({
+        id: r.id,
+        student_id: r.studentId,
+        fecha: r.fecha,
+        hora: r.hora,
+        periodo: r.periodo,
+        tipo: r.tipo,
+        categoria: r.categoria,
+        asignatura: r.asignatura,
+        docente: r.docente,
+        hechos: r.hechos,
+        descargos: r.descargos,
+        compromisos: r.compromisos,
+        firma_est_img: r.firmaEstImg || "",
+        nombre_acudiente_firma: r.nombreAcudienteFirma || "",
+        firma_acu_img: r.firmaAcuImg || "",
+        firma_docente_img: r.firmaDocenteImg || "",
+        estado_compromiso: r.estadoCompromiso || "En Seguimiento",
+        bitacora: r.bitacora || []
+      });
+
+      const mapRecordFromDB = (r) => ({
+        id: r.id,
+        studentId: r.student_id,
+        fecha: r.fecha,
+        hora: r.hora,
+        periodo: r.periodo,
+        tipo: r.tipo,
+        categoria: r.categoria,
+        asignatura: r.asignatura,
+        docente: r.docente,
+        hechos: r.hechos,
+        descargos: r.descargos,
+        compromisos: r.compromisos,
+        firmaEstImg: r.firma_est_img || "",
+        nombreAcudienteFirma: r.nombre_acudiente_firma || "",
+        firmaAcuImg: r.firma_acu_img || "",
+        firmaDocenteImg: r.firma_docente_img || "",
+        estadoCompromiso: r.estado_compromiso || "En Seguimiento",
+        bitacora: r.bitacora || []
+      });
+
+      // --- SINCRONIZACIÓN INICIAL CON SUPABASE (core_estudiantes + obs_*) ---
+      const sincronizarDesdeSupabase = useCallback(async () => {
+        if (!supabase) {
+          setCloudStatus("offline");
+          setCloudMessage("Sin conexión");
+          return;
+        }
+        setCloudStatus("connecting");
+        setCloudMessage("Sincronizando…");
+        try {
+          // 1. Consultar directorio central (core_estudiantes) y tabla específica (obs_estudiantes)
+          const [coreRes, obsRes] = await Promise.all([
+            supabase.from("core_estudiantes").select("*").eq("colegio_id", COLEGIO_ID).eq("estado", "Activo"),
+            supabase.from("obs_estudiantes").select("*").order("nombre_completo", { ascending: true })
+          ]);
+
+          const listaObs = (!obsRes.error && obsRes.data) ? obsRes.data.map(mapStudentFromDB) : [];
+          const listaCore = (!coreRes.error && coreRes.data) ? coreRes.data.map(mapCoreStudentToObs) : [];
+
+          const mapaUnificado = new Map();
+          listaObs.forEach((s) => mapaUnificado.set(String(s.doc).trim(), s));
+          listaCore.forEach((c) => {
+            const docKey = String(c.doc).trim();
+            if (!mapaUnificado.has(docKey)) {
+              mapaUnificado.set(docKey, c);
+            } else {
+              // Actualizar curso y acudiente si cambiaron en el directorio
+              const existente = mapaUnificado.get(docKey);
+              mapaUnificado.set(docKey, {
+                ...existente,
+                grupo: c.grupo || existente.grupo,
+                gradoCod: c.gradoCod || existente.gradoCod,
+                acudiente1: c.acudiente1 !== "SIN REGISTRAR" ? c.acudiente1 : existente.acudiente1,
+                telefonos: c.telefonos || existente.telefonos
+              });
+            }
+          });
+
+          const estudiantesCombinados = Array.from(mapaUnificado.values()).sort((a, b) =>
+            (a.nombreCompleto || "").localeCompare(b.nombreCompleto || "")
+          );
+
+          if (estudiantesCombinados.length > 0) {
+            setStudents(estudiantesCombinados);
+          } else if (!obsRes.error) {
+            await supabase.from("obs_estudiantes").upsert(INITIAL_STUDENTS.map(mapStudentToDB));
+          }
+
+          // 2. Consultar docentes
+          const { data: docDB, error: errDoc } = await supabase
+            .from("obs_docentes")
+            .select("*")
+            .order("nombre", { ascending: true });
+
+          if (!errDoc && docDB) {
+            if (docDB.length > 0) {
+              setTeachers(docDB.map((d) => ({
+                id: d.id,
+                nombre: d.nombre,
+                documento: d.documento || "",
+                area: d.area || "",
+                correo: d.correo || "",
+                telefono: d.telefono || "",
+                sede: d.sede || "SEDE A",
+                rolInstitucional: d.rol_institucional || "Docente"
+              })));
+            } else {
+              await supabase.from("obs_docentes").upsert(
+                INITIAL_TEACHERS.map((t) => ({
+                  id: t.id,
+                  nombre: t.nombre,
+                  documento: t.documento,
+                  area: t.area,
+                  correo: t.correo,
+                  telefono: t.telefono,
+                  sede: t.sede,
+                  rol_institucional: t.rolInstitucional
+                }))
+              );
+            }
+          }
+
+          // 3. Consultar directores de grupo
+          const { data: dirDB, error: errDir } = await supabase
+            .from("obs_directores_grupo")
+            .select("*");
+
+          if (!errDir && dirDB) {
+            if (dirDB.length > 0) {
+              const mapaDir = {};
+              dirDB.forEach((item) => { mapaDir[item.grupo] = item.docente_nombre; });
+              setDirectoresGrupo(mapaDir);
+            } else {
+              const filasDir = Object.entries(INITIAL_DIRECTORES_GRUPO).map(([grupo, docente_nombre]) => ({
+                colegio_id: window.getColegioId(),
+                grupo,
+                docente_nombre
+              }));
+              if (filasDir.length) await supabase.from("obs_directores_grupo").upsert(filasDir, { onConflict: "colegio_id,grupo" });
+            }
+          }
+
+          // 4. Consultar registros del observador y firmas
+          const { data: regDB, error: errReg } = await supabase
+            .from("obs_registros")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+          if (!errReg && regDB) {
+            if (regDB.length > 0) {
+              setRecords(regDB.map(mapRecordFromDB));
+            } else {
+              await supabase.from("obs_registros").upsert(INITIAL_RECORDS.map(mapRecordToDB));
+            }
+          }
+
+          setCloudStatus("online");
+          setCloudMessage("En línea");
+        } catch (error) {
+          console.error("Error conectando con Supabase:", error);
+          setCloudStatus("offline");
+          setCloudMessage("Sin conexión");
+        }
+      }, [supabase]);
+
+      useEffect(() => {
+        sincronizarDesdeSupabase();
+      }, [sincronizarDesdeSupabase]);
+
+      // --- SUSCRIPCIÓN EN TIEMPO REAL (REALTIME) ---
+      useEffect(() => {
+        if (!supabase || cloudStatus !== "online") return;
+        const channel = supabase
+          .channel("observador-ctc-realtime")
+          .on("postgres_changes", { event: "*", schema: "public", table: "obs_registros" }, () => {
+            sincronizarDesdeSupabase();
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "obs_estudiantes" }, () => {
+            sincronizarDesdeSupabase();
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "core_estudiantes" }, () => {
+            sincronizarDesdeSupabase();
+          })
+          .subscribe();
+        const intervalo = Suite.refrescarCada(() => sincronizarDesdeSupabase(), 60000);
+
+        return () => {
+          clearInterval(intervalo);
+          supabase.removeChannel(channel);
+        };
+      }, [supabase, cloudStatus, sincronizarDesdeSupabase]);
+
+
+      const conteoPorCurso = useMemo(() => {
+        const mapa = {};
+        students.forEach((st) => {
+          const g = String(st.grupo || "Sin Curso");
+          mapa[g] = (mapa[g] || 0) + 1;
+        });
+        return mapa;
+      }, [students]);
+
+      const filteredStudents = useMemo(() => {
+        return students.filter((st) => {
+          if (FAMILIA_DOC && String(st.doc).trim() !== FAMILIA_DOC) return false;
+          const matchGrupo = grupoFiltro === "Todos" || String(st.grupo) === String(grupoFiltro);
+          const q = busqueda.toLowerCase();
+          const matchBusqueda =
+            !q ||
+            (st.nombreCompleto && st.nombreCompleto.toLowerCase().includes(q)) ||
+            (st.doc && String(st.doc).toLowerCase().includes(q)) ||
+            (st.barrio && st.barrio.toLowerCase().includes(q)) ||
+            (st.acudiente1 && st.acudiente1.toLowerCase().includes(q));
+          return matchGrupo && matchBusqueda;
+        });
+      }, [students, grupoFiltro, busqueda]);
+
+      const currentStudent = useMemo(() => {
+        return students.find((s) => s.id === selectedStudentId && (!FAMILIA_DOC || String(s.doc).trim() === FAMILIA_DOC)) || filteredStudents[0] || (FAMILIA_DOC ? null : students[0]);
+      }, [students, selectedStudentId, filteredStudents]);
+
+      const currentStudentRecords = useMemo(() => {
+        if (!currentStudent) return [];
+        return records.filter((r) => r.studentId === currentStudent.id);
+      }, [records, currentStudent]);
+
+      const directorCursoActual = useMemo(() => {
+        if (!currentStudent) return "Por Asignar";
+        return directoresGrupo[currentStudent.grupo] || "Sin asignar";
+      }, [currentStudent, directoresGrupo]);
+
+      const calcularRiesgo = (studentId) => {
+        const recs = records.filter((r) => r.studentId === studentId);
+        const t23 = recs.filter((r) => r.tipo === "Tipo II" || r.tipo === "Tipo III").length;
+        const t1 = recs.filter((r) => r.tipo === "Tipo I" || r.tipo === "Llamado Pedagógico").length;
+        if (t23 > 0 || t1 >= 3) return { texto: "Riesgo Alto (Ruta)", clase: "bg-red-100 text-red-800 border-red-300" };
+        if (t1 >= 1) return { texto: "Preventivo (Seguimiento)", clase: "bg-amber-100 text-amber-800 border-amber-300" };
+        return { texto: "Óptimo", clase: "bg-emerald-100 text-emerald-800 border-emerald-300" };
+      };
+
+      // --- MOTOR INTELIGENTE DE PARSEO EXCEL ---
+      const normalizarClave = (str) =>
+        String(str || "")
+          .trim()
+          .toUpperCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[\s_]+/g, "");
+
+      const obtenerValorColumna = (filaNorm, posiblesClaves) => {
+        for (const k of posiblesClaves) {
+          if (filaNorm[k] !== undefined && filaNorm[k] !== null && String(filaNorm[k]).trim() !== "") {
+            return String(filaNorm[k]).replace(/\u00a0/g, " ").trim();
+          }
+        }
+        return "";
+      };
+
+      const procesarFilasExcel = (wb, sheetOption, modoCurso, cursoForzado, sedeForzada) => {
+        if (!wb) return [];
+        const hojasAProcesar = sheetOption === "__ALL__" ? wb.SheetNames : [sheetOption];
+        const resultado = [];
+
+        hojasAProcesar.forEach((nombreHoja) => {
+          const ws = wb.Sheets[nombreHoja];
+          if (!ws) return;
+          const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+
+          jsonRows.forEach((rawRow) => {
+            const filaNorm = {};
+            Object.keys(rawRow).forEach((colName) => {
+              filaNorm[normalizarClave(colName)] = rawRow[colName];
+            });
+
+            let ap1 = obtenerValorColumna(filaNorm, ["APELLIDO1", "PRIMERAPELLIDO", "APELLIDOS"]);
+            let ap2 = obtenerValorColumna(filaNorm, ["APELLIDO2", "SEGUNDOAPELLIDO"]);
+            let nom1 = obtenerValorColumna(filaNorm, ["NOMBRE1", "PRIMERNOMBRE", "NOMBRES"]);
+            let nom2 = obtenerValorColumna(filaNorm, ["NOMBRE2", "SEGUNDONOMBRE"]);
+            const nombreUnico = obtenerValorColumna(filaNorm, ["ESTUDIANTE", "NOMBRECOMPLETO", "ALUMNO", "APELLIDOSYNOMBRES"]);
+
+            if (!ap1 && !nom1 && nombreUnico) {
+              const partes = nombreUnico.split(/\s+/);
+              if (partes.length >= 4) {
+                ap1 = partes[0]; ap2 = partes[1]; nom1 = partes[2]; nom2 = partes.slice(3).join(" ");
+              } else if (partes.length === 3) {
+                ap1 = partes[0]; ap2 = partes[1]; nom1 = partes[2];
+              } else {
+                ap1 = partes[0] || ""; nom1 = partes.slice(1).join(" ") || "";
+              }
+            }
+
+            const docVal = obtenerValorColumna(filaNorm, ["DOC", "DOCUMENTO", "NUMERODOCUMENTO", "IDENTIFICACION", "TI", "RC"]);
+            if ((!ap1 && !nom1) || docVal.toLowerCase().includes("otros cursos")) return;
+
+            let grupoDetectado = obtenerValorColumna(filaNorm, ["GRUPO", "CURSO", "SALON"]);
+            if (grupoDetectado && !isNaN(Number(grupoDetectado))) {
+              grupoDetectado = String(Math.trunc(Number(grupoDetectado)));
+            }
+            const hojaLimpia = nombreHoja.trim().toUpperCase();
+            if (!grupoDetectado && /^\d{3,4}$|^PJ\d{2}$|^J\d{2}$/.test(hojaLimpia)) {
+              grupoDetectado = hojaLimpia;
+            }
+
+            const grupoFinal = modoCurso === "forzar" ? cursoForzado : (grupoDetectado || cursoForzado);
+            let gradoDetectado = obtenerValorColumna(filaNorm, ["GRADOCOD", "GRADO", "NIVEL"]);
+            if (gradoDetectado && !isNaN(Number(gradoDetectado))) {
+              gradoDetectado = String(Math.trunc(Number(gradoDetectado)));
+            }
+            const gradoFinal = gradoDetectado || inferirGradoDesdeGrupo(grupoFinal);
+
+            const sedeDetectada = obtenerValorColumna(filaNorm, ["SEDE", "JORNADA"]) || sedeForzada;
+            const genero = obtenerValorColumna(filaNorm, ["GENERO", "SEXO"]) || "NO REGISTRA";
+            const fechaNacimiento = obtenerValorColumna(filaNorm, ["FECHANACIMIENTO", "NACIMIENTO", "FECHANAC"]);
+            const edadRaw = obtenerValorColumna(filaNorm, ["EDAD", "ANOS"]);
+            const edad = edadRaw && !isNaN(Number(edadRaw)) ? Math.trunc(Number(edadRaw)) : 12;
+            const discapacidad = obtenerValorColumna(filaNorm, ["DISCAPACIDAD", "NEE", "CONDICION"]) || "NO APLICA";
+            const eps = obtenerValorColumna(filaNorm, ["EPS", "SALUD", "ENTIDADSALUD"]) || "SIN REGISTRAR";
+            const acudiente1 = obtenerValorColumna(filaNorm, ["ACUDIENTE1", "ACUDIENTE", "PADREOMADRE"]) || "SIN REGISTRAR";
+            const acudiente2 = obtenerValorColumna(filaNorm, ["ACUDIENTE2", "SEGUNDOACUDIENTE"]) || "NO REGISTRA";
+            const telefonos = obtenerValorColumna(filaNorm, ["TELEFONOS", "TELEFONO", "CELULAR", "CONTACTO"]);
+            const barrio = obtenerValorColumna(filaNorm, ["BARRIO", "DIRECCION", "LOCALIDAD"]);
+            const correo = obtenerValorColumna(filaNorm, ["CORREO", "EMAIL", "CORREOELECTRONICO"]);
+
+            const nombreCompleto = [ap1, ap2, nom1, nom2]
+              .map((s) => s.toUpperCase().trim())
+              .filter(Boolean)
+              .join(" ");
+
+            resultado.push({
+              id: `SIMAT-2026-${grupoFinal}-${docVal || String(resultado.length + 1).padStart(2, "0")}`,
+              sede: sedeDetectada.toUpperCase(),
+              gradoCod: String(gradoFinal),
+              grupo: String(grupoFinal),
+              doc: docVal || `SIN-DOC-${resultado.length + 1}`,
+              apellido1: ap1.toUpperCase(),
+              apellido2: ap2.toUpperCase(),
+              nombre1: nom1.toUpperCase(),
+              nombre2: nom2.toUpperCase(),
+              nombreCompleto,
+              genero: genero.toUpperCase(),
+              fechaNacimiento,
+              edad,
+              discapacidad: discapacidad.toUpperCase(),
+              eps: eps.toUpperCase(),
+              acudiente1,
+              acudiente2,
+              telefonos,
+              barrio,
+              correo
+            });
+          });
+        });
+
+        return resultado;
+      };
+
+      useEffect(() => {
+        if (excelWorkbook) {
+          const parsed = procesarFilasExcel(
+            excelWorkbook,
+            selectedSheet,
+            modoAsignacionCurso,
+            cursoDestinoExcel,
+            sedeDestinoExcel
+          );
+          setPreviewStudentsExcel(parsed);
+        }
+      }, [excelWorkbook, selectedSheet, modoAsignacionCurso, cursoDestinoExcel, sedeDestinoExcel]);
+
+      const handleSeleccionarArchivoExcel = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        setExcelFileName(file.name);
+
+        const matchCursoNombre = file.name.match(/\b([1-9]0[1-4]|100[1-4]|110[1-4]|00[1-4])\b/);
+        if (matchCursoNombre) {
+          setCursoDestinoExcel(matchCursoNombre[1]);
+        }
+
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = new Uint8Array(evt.target.result);
+            const wb = XLSX.read(data, { type: "array" });
+            setExcelWorkbook(wb);
+            setExcelSheets(wb.SheetNames);
+            setSelectedSheet(wb.SheetNames.length === 1 ? wb.SheetNames[0] : "__ALL__");
+          } catch (err) {
+            alert("No se pudo leer el archivo Excel.");
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      // Confirmar cargue de Excel y subir masivamente a Supabase
+      const confirmarCargueExcel = async () => {
+        if (previewStudentsExcel.length === 0) {
+          alert("No hay estudiantes en la vista previa para importar.");
+          return;
+        }
+        setIsSyncingExcel(true);
+        const cursosImportados = [...new Set(previewStudentsExcel.map((s) => s.grupo))];
+
+        let listaActualizada = [];
+        if (modoCombinacion === "replace_course") {
+          const conservados = students.filter((s) => !cursosImportados.includes(String(s.grupo)));
+          listaActualizada = [...conservados, ...previewStudentsExcel];
+          if (supabase && cloudStatus === "online") {
+            for (const c of cursosImportados) {
+              await supabase.from("obs_estudiantes").delete().eq("grupo", String(c));
+            }
+          }
+        } else {
+          const mapaExistentes = new Map();
+          students.forEach((s) => { mapaExistentes.set(`${s.grupo}_${s.doc}`, s); });
+          previewStudentsExcel.forEach((nuevo) => {
+            const clave = `${nuevo.grupo}_${nuevo.doc}`;
+            if (mapaExistentes.has(clave)) {
+              const anterior = mapaExistentes.get(clave);
+              mapaExistentes.set(clave, { ...nuevo, id: anterior.id });
+            } else {
+              mapaExistentes.set(clave, nuevo);
+            }
+          });
+          listaActualizada = Array.from(mapaExistentes.values());
+        }
+
+        setStudents(listaActualizada);
+
+        if (supabase && cloudStatus === "online") {
+          const { error } = await supabase
+            .from("obs_estudiantes")
+            .upsert(previewStudentsExcel.map(mapStudentToDB));
+          if (error) {
+            alert("Guardado en este equipo, pero hubo un aviso al sincronizar: " + error.message);
+          }
+        }
+
+        setIsSyncingExcel(false);
+        const primerCurso = cursosImportados[0] || "Todos";
+        setGrupoFiltro(primerCurso);
+        if (previewStudentsExcel[0]) {
+          setSelectedStudentId(previewStudentsExcel[0].id);
+        }
+        alert(`¡Carga exitosa y sincronizada en la nube! Se procesaron ${previewStudentsExcel.length} estudiantes en: ${cursosImportados.join(", ")}.`);
+        setActiveTab("dashboard");
+      };
+
+      const descargarPlantillaExcel = () => {
+        const ejemploFila = [
+          {
+            "SEDE": "SEDE A",
+            "GRADO_COD": Number(inferirGradoDesdeGrupo(cursoDestinoExcel)) || 7,
+            "GRUPO": Number(cursoDestinoExcel) || 703,
+            "DOC": "1015000001",
+            "APELLIDO1": "PEREZ",
+            "APELLIDO2": "GOMEZ",
+            "NOMBRE1": "JUAN",
+            "NOMBRE2": "SEBASTIAN",
+            "GENERO": "MASCULINO",
+            "FECHA_NACIMIENTO": "15/04/2013",
+            "EDAD": 12,
+            "DISCAPACIDAD": "NO APLICA",
+            "EPS": "COMPENSAR E.P.S.",
+            "ACUDIENTE 1": "MARIA GOMEZ",
+            "ACUDIENTE 2": "PEDRO PEREZ",
+            "TELEFONOS ": "3100000000",
+            "BARRIO": "SAN FERNANDO",
+            "CORREO": "acudiente@gmail.com"
+          }
+        ];
+        const ws = XLSX.utils.json_to_sheet(ejemploFila);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Directorio");
+        XLSX.writeFile(wb, `Plantilla_Directorio_Curso_${cursoDestinoExcel}_Tomas_Carrasquilla.xlsx`);
+      };
+
+      const exportarDirectorioCompletoExcel = () => {
+        const filasExport = students.map((s) => ({
+          "SEDE": s.sede,
+          "GRADO_COD": s.gradoCod,
+          "GRUPO": s.grupo,
+          "DOC": s.doc,
+          "APELLIDO1": s.apellido1,
+          "APELLIDO2": s.apellido2,
+          "NOMBRE1": s.nombre1,
+          "NOMBRE2": s.nombre2,
+          "GENERO": s.genero,
+          "FECHA_NACIMIENTO": s.fechaNacimiento,
+          "EDAD": s.edad,
+          "DISCAPACIDAD": s.discapacidad,
+          "EPS": s.eps,
+          "ACUDIENTE 1": s.acudiente1,
+          "ACUDIENTE 2": s.acudiente2,
+          "TELEFONOS ": s.telefonos,
+          "BARRIO": s.barrio,
+          "CORREO": s.correo
+        }));
+        const ws = XLSX.utils.json_to_sheet(filasExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Directorio_Consolidado");
+        XLSX.writeFile(wb, `Directorio_Consolidado_Tomas_Carrasquilla_2026.xlsx`);
+      };
+
+      // Guardar nueva anotación con las 3 firmas digitales en Local y Supabase
+      const handleGuardarObservacion = async (e) => {
+        e.preventDefault();
+        if (!currentStudent) return;
+        setIsSavingRecord(true);
+        const ahora = new Date();
+        const nuevoReg = {
+          id: `OBS-2026-${ahora.getTime().toString().slice(-6)}`,
+          studentId: currentStudent.id,
+          fecha: ahora.toISOString().split("T")[0],
+          hora: ahora.toTimeString().slice(0, 5),
+          periodo: formPeriodo,
+          tipo: formTipo,
+          categoria: formCategoria,
+          asignatura: formAsignatura,
+          docente: formDocente,
+          hechos: formHechos,
+          descargos: formDescargos || "Se escucha al estudiante en versión libre conforme al debido proceso escolar.",
+          compromisos: formCompromisos,
+          firmaEstImg,
+          nombreAcudienteFirma: nombreAcudienteFirma || currentStudent.acudiente1,
+          firmaAcuImg,
+          firmaDocenteImg,
+          estadoCompromiso: formTipo === "Reconocimiento" ? "Cumplido" : "En Seguimiento",
+          bitacora: []
+        };
+
+        setRecords([nuevoReg, ...records]);
+
+        if (supabase && cloudStatus === "online") {
+          await supabase.from("obs_estudiantes").upsert([mapStudentToDB(currentStudent)]);
+          const { error } = await supabase.from("obs_registros").insert([mapRecordToDB(nuevoReg)]);
+          if (error) {
+            alert("Aviso al sincronizar el registro: " + error.message);
+          }
+        }
+
+        setIsSavingRecord(false);
+        setFormHechos("");
+        setFormDescargos("");
+        setFormCompromisos("");
+        setFirmaEstImg("");
+        setFirmaAcuImg("");
+        setFirmaDocenteImg("");
+        setResetSignaturesCount((c) => c + 1);
+        alert(`Seguimiento y las 3 firmas guardados para ${currentStudent.nombreCompleto}.`);
+        setActiveTab("acta");
+      };
+
+      const handleCrearEstudiante = async (e) => {
+        e.preventDefault();
+        const nombreCompleto = [nuevoEst.apellido1, nuevoEst.apellido2, nuevoEst.nombre1, nuevoEst.nombre2]
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean)
+          .join(" ");
+        if (!nombreCompleto) return;
+        const nuevoId = `SIMAT-2026-${nuevoEst.grupo}-${nuevoEst.doc || String(students.length + 1).padStart(2, "0")}`;
+        const obj = {
+          ...nuevoEst,
+          id: nuevoId,
+          apellido1: nuevoEst.apellido1.toUpperCase(),
+          apellido2: nuevoEst.apellido2.toUpperCase(),
+          nombre1: nuevoEst.nombre1.toUpperCase(),
+          nombre2: nuevoEst.nombre2.toUpperCase(),
+          nombreCompleto
+        };
+        setStudents([...students, obj]);
+        if (supabase && cloudStatus === "online") {
+          await supabase.from("obs_estudiantes").upsert([mapStudentToDB(obj)]);
+        }
+        setGrupoFiltro(obj.grupo);
+        setSelectedStudentId(obj.id);
+        alert(`Estudiante ${obj.nombreCompleto} guardado en la nube en el curso ${obj.grupo}.`);
+      };
+
+      const handleCrearProfesor = async (e) => {
+        e.preventDefault();
+        if (!nuevoDoc.nombre.trim()) return;
+        const nuevo = { ...nuevoDoc, id: `DOC-${Date.now().toString().slice(-5)}` };
+        setTeachers([...teachers, nuevo]);
+        if (supabase && cloudStatus === "online") {
+          await supabase.from("obs_docentes").upsert([{
+            id: nuevo.id,
+            nombre: nuevo.nombre,
+            documento: nuevo.documento,
+            area: nuevo.area,
+            correo: nuevo.correo,
+            telefono: nuevo.telefono,
+            sede: nuevo.sede,
+            rol_institucional: nuevo.rolInstitucional
+          }]);
+        }
+        setNuevoDoc({ nombre: "", documento: "", area: "", correo: "", telefono: "", sede: "SEDE A", rolInstitucional: "Docente de Área" });
+        alert(`Profesor(a) ${nuevo.nombre} guardado.`);
+      };
+
+      const handleAsignarDirector = async (e) => {
+        e.preventDefault();
+        setDirectoresGrupo({ ...directoresGrupo, [grupoAsignarDir]: docenteAsignarDir });
+        if (supabase && cloudStatus === "online") {
+          await supabase.from("obs_directores_grupo").upsert([{
+            colegio_id: window.getColegioId(),
+            grupo: grupoAsignarDir,
+            docente_nombre: docenteAsignarDir
+          }], { onConflict: "colegio_id,grupo" });
+        }
+        alert(`Dirección del curso ${grupoAsignarDir} asignada a: ${docenteAsignarDir}`);
+      };
+
+      const handleGuardarConfigSupabase = (e) => {
+        e.preventDefault();
+        localStorage.setItem("ctc_sb_url", sbUrl.trim());
+        localStorage.setItem("ctc_sb_key", sbKey.trim());
+        setShowCloudModal(false);
+        sincronizarDesdeSupabase();
+      };
+
+      const handleLogoUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          localStorage.setItem("ctc_custom_logo_v2", ev.target.result);
+          setCustomLogo(ev.target.result);
+        };
+        reader.readAsDataURL(file);
+      };
+
+      // --- INTERFAZ PRINCIPAL ---
+      return (
+        <div className="min-h-screen flex flex-col">
+
+          {/* ENCABEZADO */}
+          <header className="bg-blue-950 text-white border-b-4 border-red-600 shadow-lg no-print">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                <div className="bg-white p-1.5 rounded-xl shadow shrink-0">
+                  <EscudoColegio className="w-14 h-14" customLogo={customLogo} />
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase tracking-widest text-blue-200 font-bold block">
+                    Secretaría de Educación del Distrito • Sede A / Sede B
+                  </span>
+                  <h1 className="text-lg md:text-2xl font-black tracking-tight">
+                    COLEGIO TOMÁS CARRASQUILLA I.E.D.
+                  </h1>
+                  <p className="text-xs text-yellow-300 font-semibold">
+                    Virtud, Ciencia, Libertad • Observador del estudiante
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  className={`px-3 py-2 rounded-lg text-xs font-extrabold border flex items-center gap-1.5 ${
+                    cloudStatus === "online"
+                      ? "bg-emerald-950/80 border-emerald-500 text-emerald-200"
+                      : "bg-amber-950/80 border-amber-500 text-amber-200"
+                  }`}
+                  title="Estado de la conexión"
+                >
+                  <span className={`w-2.5 h-2.5 rounded-full ${cloudStatus === "online" ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`}></span>
+                  {cloudStatus === "online" ? "En línea" : "Sin conexión"}
+                </button>
+
+                <button
+                  onClick={sincronizarDesdeSupabase}
+                  className="bg-blue-800 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-lg border border-blue-600"
+                  title="Sincronizar últimos registros desde la nube"
+                >
+                  🔄 Sincronizar
+                </button>
+
+                <div className="bg-blue-900 border border-blue-700 px-3 py-1.5 rounded-lg text-xs">
+                  <span className="text-[10px] text-blue-300 uppercase block">Rol Activo</span>
+                  <strong className="text-white">{ROLES_CONFIG[selectedRoleKey].nombre}</strong>
+                </div>
+
+              </div>
+            </div>
+
+            {/* PESTAÑAS */}
+            <div className="bg-blue-900/90 border-t border-blue-800">
+              <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1 py-2">
+                {[
+                  { id: "dashboard", label: "1. Directorio Curso & Semáforo SAT" },
+                  { id: "excel", label: "2. 📥 Subir Cualquier Curso desde Excel" },
+                  { id: "ficha", label: "3. Ficha Integral (18 Campos) & Matrícula" },
+                  { id: "docentes", label: "4. Profesores & Directores de Curso" },
+                  { id: "registro", label: "5. Diligenciar Observador & Firmas" },
+                  { id: "acta", label: "6. Hoja Oficial Imprimible (PDF)" }
+                ].filter((t) => ROL_OBSERVADOR !== "acudiente" || ["dashboard", "ficha", "acta"].includes(t.id))
+                 .map((t, i) => ({ ...t, label: t.label.replace(/^\d+\.\s*/, `${i + 1}. `) }))
+                 .map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setActiveTab(t.id)}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                      activeTab === t.id
+                        ? "bg-yellow-400 text-blue-950 shadow"
+                        : "text-blue-100 hover:bg-blue-800"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          {/* BARRA SELECTORA DE CURSO Y ESTUDIANTE */}
+          <section className="bg-white border-b border-slate-200 shadow-sm no-print">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className={`flex flex-wrap items-center gap-2${FAMILIA_DOC ? " hidden" : ""}`}>
+                <span className="font-bold text-slate-600 uppercase">Filtrar Curso:</span>
+                <select
+                  value={grupoFiltro}
+                  onChange={(e) => {
+                    const nuevoG = e.target.value;
+                    setGrupoFiltro(nuevoG);
+                    const primero = students.find((s) => String(s.grupo) === String(nuevoG));
+                    if (primero) setSelectedStudentId(primero.id);
+                  }}
+                  className="border border-slate-300 rounded-lg px-2.5 py-1.5 font-extrabold bg-slate-50 text-blue-950"
+                >
+                  <option value="Todos">Todos los Cursos ({students.length} estudiantes)</option>
+                  {ESTRUCTURA_GRADOS.map((g) => (
+                    <optgroup key={g.gradoCod} label={`${g.nivel} - ${g.nombreGrado}`}>
+                      {g.grupos.map((gr) => {
+                        const cant = conteoPorCurso[gr] || 0;
+                        return (
+                          <option key={gr} value={gr}>
+                            Curso {gr} ({g.nombreGrado}) — {cant} {cant === 1 ? "alumno" : "alumnos"}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  ))}
+                </select>
+
+                <span className="font-bold text-slate-600 uppercase ml-2">Estudiante ({filteredStudents.length}):</span>
+                <select
+                  value={currentStudent?.id || ""}
+                  onChange={(e) => setSelectedStudentId(e.target.value)}
+                  className="border border-blue-400 rounded-lg px-3 py-1.5 font-bold bg-blue-50 text-blue-950 max-w-xs sm:max-w-md"
+                >
+                  {filteredStudents.length === 0 ? (
+                    <option value="">Sin estudiantes cargados en este curso</option>
+                  ) : (
+                    filteredStudents.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        [{st.grupo}] {st.nombreCompleto} — Doc: {st.doc}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="bg-blue-100 text-blue-950 px-2.5 py-1 rounded font-bold">
+                  Director(a) Curso {currentStudent?.grupo || grupoFiltro}: {directorCursoActual}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* CONTENIDO PRINCIPAL */}
+          <main className="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+            {/* PESTAÑA 1: DIRECTORIO Y SEMÁFORO SAT */}
+            {activeTab === "dashboard" && (
+              <div className="space-y-5">
+                <div className={`bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3${FAMILIA_DOC ? " hidden" : ""}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold text-blue-950 uppercase mr-1">
+                      Cursos en Base de Datos:
+                    </span>
+                    {Object.entries(conteoPorCurso).map(([cursoKey, totalCurso]) => (
+                      <button
+                        key={cursoKey}
+                        onClick={() => setGrupoFiltro(cursoKey)}
+                        className={`px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+                          String(grupoFiltro) === String(cursoKey)
+                            ? "bg-blue-950 text-white border-blue-950"
+                            : "bg-slate-100 text-slate-800 border-slate-300 hover:bg-blue-50"
+                        }`}
+                      >
+                        Curso {cursoKey}: {totalCurso} al.
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => setActiveTab("excel")}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow"
+                  >
+                    + Subir otro curso desde Excel
+                  </button>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                  <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                      <h2 className="font-extrabold text-blue-950 text-sm">
+                        Directorio de Estudiantes ({grupoFiltro === "Todos" ? "Todos los Cursos" : `Curso ${grupoFiltro}`})
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Total en vista: {filteredStudents.length} estudiantes • Estado Nube: {cloudMessage}
+                      </p>
+                    </div>
+                    <input
+                      type="text"
+                      value={busqueda}
+                      onChange={(e) => setBusqueda(e.target.value)}
+                      placeholder="Buscar por apellido, documento, barrio o acudiente..."
+                      className="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-72"
+                    />
+                  </div>
+
+                  {filteredStudents.length === 0 ? (
+                    <div className="p-10 text-center space-y-3">
+                      <p className="text-sm font-bold text-slate-700">
+                        El curso {grupoFiltro} aún no tiene estudiantes cargados.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setCursoDestinoExcel(grupoFiltro !== "Todos" ? grupoFiltro : "701");
+                          setModoAsignacionCurso("forzar");
+                          setActiveTab("excel");
+                        }}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow"
+                      >
+                        📥 Subir listado del Curso {grupoFiltro} desde Excel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-600 uppercase text-[11px]">
+                            <th className="p-2.5">Sede / Grupo</th>
+                            <th className="p-2.5">Documento</th>
+                            <th className="p-2.5">Estudiante (Apellidos y Nombres)</th>
+                            <th className="p-2.5">Edad / Género</th>
+                            <th className="p-2.5">EPS / Discapacidad</th>
+                            <th className="p-2.5">Acudiente 1 y 2</th>
+                            <th className="p-2.5">Teléfonos / Barrio</th>
+                            <th className="p-2.5">Estado</th>
+                            <th className="p-2.5 text-right">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {filteredStudents.map((st) => {
+                            const riesgo = calcularRiesgo(st.id);
+                            return (
+                              <tr key={st.id} className="hover:bg-blue-50/50">
+                                <td className="p-2.5 font-bold text-blue-950">
+                                  {st.sede} • <span className="bg-blue-100 px-1.5 py-0.5 rounded">{st.grupo}</span>
+                                </td>
+                                <td className="p-2.5 font-mono">{st.doc}</td>
+                                <td className="p-2.5 font-extrabold text-slate-900">{st.nombreCompleto}</td>
+                                <td className="p-2.5">
+                                  {st.edad} años ({st.genero === "MASCULINO" ? "M" : "F"})
+                                  <div className="text-[10px] text-slate-400">Nac: {st.fechaNacimiento}</div>
+                                </td>
+                                <td className="p-2.5">
+                                  <div className="font-semibold text-slate-700 truncate max-w-[160px]" title={st.eps}>{st.eps}</div>
+                                  <div className="text-[10px] text-slate-500">Disc: {st.discapacidad}</div>
+                                </td>
+                                <td className="p-2.5">
+                                  <div className="font-semibold text-slate-800">{st.acudiente1}</div>
+                                  {st.acudiente2 && st.acudiente2 !== "NO REGISTRA" && (
+                                    <div className="text-[10px] text-slate-500">2°: {st.acudiente2}</div>
+                                  )}
+                                </td>
+                                <td className="p-2.5">
+                                  <div className="font-bold text-blue-900">{st.telefonos}</div>
+                                  <div className="text-[10px] text-slate-500">{st.barrio}</div>
+                                </td>
+                                <td className="p-2.5">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${riesgo.clase}`}>
+                                    {riesgo.texto}
+                                  </span>
+                                </td>
+                                <td className="p-2.5 text-right whitespace-nowrap space-x-1">
+                                  <button
+                                    onClick={() => {
+                                      setSelectedStudentId(st.id);
+                                      setActiveTab("registro");
+                                    }}
+                                    className={`bg-blue-950 text-white px-2.5 py-1 rounded font-bold hover:bg-blue-800${FAMILIA_DOC ? " hidden" : ""}`}
+                                  >
+                                    + Seguimiento
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setSelectedStudentId(st.id);
+                                      setActiveTab("ficha");
+                                    }}
+                                    className="bg-slate-200 text-slate-800 px-2 py-1 rounded font-bold hover:bg-slate-300"
+                                  >
+                                    Ficha
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* PESTAÑA 2: CARGA MASIVA DESDE EXCEL HACIA SUPABASE */}
+            {activeTab === "excel" && (
+              <div className="space-y-6">
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                  <div className="flex flex-wrap justify-between items-start gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                      <span className="bg-emerald-100 text-emerald-900 text-xs font-extrabold px-2.5 py-1 rounded">
+                        IMPORTADOR UNIVERSAL DE CURSOS (.XLSX / .XLS / .CSV) → SUPABASE CLOUD
+                      </span>
+                      <h2 className="text-lg font-black text-blue-950 mt-2">
+                        Subir Base de Datos de Cualquier Curso desde Excel
+                      </h2>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Al confirmar la importación, los estudiantes quedan guardados en la plataforma y disponibles para todos los profesores del colegio.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={descargarPlantillaExcel}
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3.5 py-2 rounded-lg"
+                      >
+                        📄 Descargar Plantilla Excel (18 Columnas)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportarDirectorioCompletoExcel}
+                        className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow"
+                      >
+                        📊 Exportar Base Actual a Excel (.xlsx)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid md:grid-cols-3 gap-5 text-xs">
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-300 space-y-3">
+                      <h3 className="font-extrabold text-blue-950 uppercase">Paso 1. Seleccionar Archivo Excel</h3>
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        onChange={handleSeleccionarArchivoExcel}
+                        className="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-blue-950 file:text-white hover:file:bg-blue-800 cursor-pointer"
+                      />
+                      {excelFileName && (
+                        <div className="p-2 bg-emerald-50 border border-emerald-200 rounded text-emerald-900 font-semibold">
+                          ✓ Archivo cargado: {excelFileName}
+                        </div>
+                      )}
+                      {excelSheets.length > 1 && (
+                        <div>
+                          <label className="font-bold block mb-1 text-slate-700">Hoja a importar:</label>
+                          <select
+                            value={selectedSheet}
+                            onChange={(e) => setSelectedSheet(e.target.value)}
+                            className="w-full border border-slate-300 rounded-lg p-2 font-bold bg-white"
+                          >
+                            <option value="__ALL__">📚 Importar TODAS las hojas ({excelSheets.length} hojas)</option>
+                            {excelSheets.map((sh) => (
+                              <option key={sh} value={sh}>Hoja: {sh}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-300 space-y-3">
+                      <h3 className="font-extrabold text-blue-950 uppercase">Paso 2. ¿A qué curso pertenecen?</h3>
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="modoCurso"
+                          checked={modoAsignacionCurso === "auto"}
+                          onChange={() => setModoAsignacionCurso("auto")}
+                          className="mt-0.5"
+                        />
+                        <span><strong>Automático:</strong> Leer desde columna <code>GRUPO</code>.</span>
+                      </label>
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="modoCurso"
+                          checked={modoAsignacionCurso === "forzar"}
+                          onChange={() => setModoAsignacionCurso("forzar")}
+                          className="mt-0.5"
+                        />
+                        <span><strong>Asignar a un Curso Específico:</strong></span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                          <label className="font-bold block mb-1">Curso Destino:</label>
+                          <select
+                            value={cursoDestinoExcel}
+                            onChange={(e) => setCursoDestinoExcel(e.target.value)}
+                            className="w-full border border-slate-300 rounded-lg p-2 font-extrabold bg-white text-blue-950"
+                          >
+                            {ESTRUCTURA_GRADOS.map((g) => (
+                              <optgroup key={g.gradoCod} label={g.nombreGrado}>
+                                {g.grupos.map((gr) => (
+                                  <option key={gr} value={gr}>Curso {gr}</option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="font-bold block mb-1">Sede:</label>
+                          <select
+                            value={sedeDestinoExcel}
+                            onChange={(e) => setSedeDestinoExcel(e.target.value)}
+                            className="w-full border border-slate-300 rounded-lg p-2 font-bold bg-white"
+                          >
+                            <option value="SEDE A">SEDE A</option>
+                            <option value="SEDE B">SEDE B</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-300 flex flex-col justify-between space-y-3">
+                      <div className="space-y-2.5">
+                        <h3 className="font-extrabold text-blue-950 uppercase">Paso 3. Modo de Actualización</h3>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="modoComb"
+                            checked={modoCombinacion === "merge"}
+                            onChange={() => setModoCombinacion("merge")}
+                            className="mt-0.5"
+                          />
+                          <span><strong>Combinar / Actualizar:</strong> Conserva todos los cursos existentes.</span>
+                        </label>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="modoComb"
+                            checked={modoCombinacion === "replace_course"}
+                            onChange={() => setModoCombinacion("replace_course")}
+                            className="mt-0.5"
+                          />
+                          <span><strong>Reemplazar listado del curso importado.</strong></span>
+                        </label>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={previewStudentsExcel.length === 0 || isSyncingExcel}
+                        onClick={confirmarCargueExcel}
+                        className={`w-full py-3 px-4 rounded-xl font-black text-xs shadow-lg transition ${
+                          previewStudentsExcel.length > 0
+                            ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                            : "bg-slate-300 text-slate-500 cursor-not-allowed"
+                        }`}
+                      >
+                        {isSyncingExcel
+                          ? "Guardando..."
+                          : `✓ Confirmar e Importar ${previewStudentsExcel.length} Estudiantes`}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs">
+                  <div>
+                    <h3 className="font-extrabold text-blue-950 text-sm">Personalizar Imagen del Escudo del Colegio (Opcional)</h3>
+                    <p className="text-slate-500">Carga un archivo <code>.png</code> o <code>.jpg</code> si deseas reemplazar el escudo vectorial:</p>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoUpload}
+                    className="text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-200 file:text-slate-800"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* PESTAÑA 3: FICHA INTEGRAL DE 18 CAMPOS Y MATRÍCULA MANUAL */}
+            {activeTab === "ficha" && (
+              <div className="grid lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                  {currentStudent && (
+                    <>
+                      <div className="flex justify-between items-start border-b border-slate-200 pb-4">
+                        <div>
+                          <span className="bg-blue-100 text-blue-950 text-xs font-black px-2.5 py-1 rounded">
+                            {currentStudent.sede} • GRADO {currentStudent.gradoCod}° • GRUPO {currentStudent.grupo}
+                          </span>
+                          <h2 className="text-xl font-black text-slate-900 mt-2">{currentStudent.nombreCompleto}</h2>
+                          <p className="text-xs text-slate-500">
+                            ID Sistema: {currentStudent.id} • Director(a) de Curso: <strong>{directorCursoActual}</strong>
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => setActiveTab("registro")}
+                          className="bg-blue-950 text-white text-xs font-bold px-4 py-2 rounded-lg"
+                        >
+                          + Anotar en Observador
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">1. SEDE</span><strong>{currentStudent.sede}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">2. GRADO / 3. GRUPO</span><strong>Grado {currentStudent.gradoCod} — Curso {currentStudent.grupo}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">4. DOCUMENTO</span><strong className="text-blue-950 font-mono">{currentStudent.doc}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">5-6. APELLIDOS</span><strong>{currentStudent.apellido1} {currentStudent.apellido2}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">7-8. NOMBRES</span><strong>{currentStudent.nombre1} {currentStudent.nombre2}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">9. GÉNERO</span><strong>{currentStudent.genero}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">10-11. NAC. / EDAD</span><strong>{currentStudent.fechaNacimiento} ({currentStudent.edad} años)</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">12. DISCAPACIDAD</span><strong>{currentStudent.discapacidad}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">13. EPS</span><strong>{currentStudent.eps}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">14. ACUDIENTE 1</span><strong>{currentStudent.acudiente1}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">15. ACUDIENTE 2</span><strong>{currentStudent.acudiente2 || "NO REGISTRA"}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">16. TELÉFONOS</span><strong className="text-blue-900">{currentStudent.telefonos}</strong></div>
+                        <div><span className="text-slate-400 font-bold uppercase block text-[10px]">17. BARRIO</span><strong>{currentStudent.barrio}</strong></div>
+                        <div className="col-span-2"><span className="text-slate-400 font-bold uppercase block text-[10px]">18. CORREO</span><strong className="text-blue-800">{currentStudent.correo}</strong></div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className={`bg-white p-5 rounded-xl shadow-sm border border-slate-200${FAMILIA_DOC ? " hidden" : ""}`}>
+                  <h3 className="font-extrabold text-blue-950 text-sm mb-1">Matricular Alumno Individualmente</h3>
+                  <form onSubmit={handleCrearEstudiante} className="space-y-2.5 text-xs mt-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={nuevoEst.sede} onChange={(e) => setNuevoEst({ ...nuevoEst, sede: e.target.value })} className="border rounded p-1.5">
+                        <option value="SEDE A">SEDE A</option>
+                        <option value="SEDE B">SEDE B</option>
+                      </select>
+                      <select
+                        value={nuevoEst.grupo}
+                        onChange={(e) => {
+                          const gr = e.target.value;
+                          setNuevoEst({ ...nuevoEst, grupo: gr, gradoCod: inferirGradoDesdeGrupo(gr) });
+                        }}
+                        className="border rounded p-1.5 font-bold"
+                      >
+                        {ESTRUCTURA_GRADOS.map((g) => (
+                          <optgroup key={g.gradoCod} label={g.nombreGrado}>
+                            {g.grupos.map((gr) => (<option key={gr} value={gr}>Curso {gr}</option>))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="text" required placeholder="Primer Apellido *" value={nuevoEst.apellido1} onChange={(e) => setNuevoEst({ ...nuevoEst, apellido1: e.target.value })} className="border rounded p-1.5" />
+                      <input type="text" placeholder="Segundo Apellido" value={nuevoEst.apellido2} onChange={(e) => setNuevoEst({ ...nuevoEst, apellido2: e.target.value })} className="border rounded p-1.5" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="text" required placeholder="Primer Nombre *" value={nuevoEst.nombre1} onChange={(e) => setNuevoEst({ ...nuevoEst, nombre1: e.target.value })} className="border rounded p-1.5" />
+                      <input type="text" placeholder="Segundo Nombre" value={nuevoEst.nombre2} onChange={(e) => setNuevoEst({ ...nuevoEst, nombre2: e.target.value })} className="border rounded p-1.5" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input type="text" required placeholder="Documento *" value={nuevoEst.doc} onChange={(e) => setNuevoEst({ ...nuevoEst, doc: e.target.value })} className="border rounded p-1.5" />
+                      <select value={nuevoEst.genero} onChange={(e) => setNuevoEst({ ...nuevoEst, genero: e.target.value })} className="border rounded p-1.5">
+                        <option value="MASCULINO">MASCULINO</option>
+                        <option value="FEMENINO">FEMENINO</option>
+                      </select>
+                      <input type="number" placeholder="Edad" value={nuevoEst.edad} onChange={(e) => setNuevoEst({ ...nuevoEst, edad: Number(e.target.value) })} className="border rounded p-1.5" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="text" placeholder="Fecha Nac. (DD/MM/AAAA)" value={nuevoEst.fechaNacimiento} onChange={(e) => setNuevoEst({ ...nuevoEst, fechaNacimiento: e.target.value })} className="border rounded p-1.5" />
+                      <input type="text" placeholder="EPS" value={nuevoEst.eps} onChange={(e) => setNuevoEst({ ...nuevoEst, eps: e.target.value })} className="border rounded p-1.5" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="text" required placeholder="Acudiente 1 *" value={nuevoEst.acudiente1} onChange={(e) => setNuevoEst({ ...nuevoEst, acudiente1: e.target.value })} className="border rounded p-1.5" />
+                      <input type="text" placeholder="Acudiente 2" value={nuevoEst.acudiente2} onChange={(e) => setNuevoEst({ ...nuevoEst, acudiente2: e.target.value })} className="border rounded p-1.5" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="text" placeholder="Teléfonos" value={nuevoEst.telefonos} onChange={(e) => setNuevoEst({ ...nuevoEst, telefonos: e.target.value })} className="border rounded p-1.5" />
+                      <input type="text" placeholder="Barrio" value={nuevoEst.barrio} onChange={(e) => setNuevoEst({ ...nuevoEst, barrio: e.target.value })} className="border rounded p-1.5" />
+                    </div>
+                    <input type="text" placeholder="Correo electrónico" value={nuevoEst.correo} onChange={(e) => setNuevoEst({ ...nuevoEst, correo: e.target.value })} className="w-full border rounded p-1.5" />
+                    <button type="submit" className="w-full bg-blue-950 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg shadow">
+                      Guardar estudiante (Curso {nuevoEst.grupo})
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* PESTAÑA 4: PROFESORES Y DIRECTORES DE CURSO */}
+            {activeTab === "docentes" && (
+              <div className="space-y-6">
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h2 className="font-extrabold text-blue-950 text-base mb-1">Registrar Profesor(a)</h2>
+                    <form onSubmit={handleCrearProfesor} className="space-y-3 text-xs mt-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <input type="text" required placeholder="Nombre Completo del Maestro *" value={nuevoDoc.nombre} onChange={(e) => setNuevoDoc({ ...nuevoDoc, nombre: e.target.value })} className="border rounded-lg p-2" />
+                        <input type="text" placeholder="Documento / Cédula" value={nuevoDoc.documento} onChange={(e) => setNuevoDoc({ ...nuevoDoc, documento: e.target.value })} className="border rounded-lg p-2" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input type="text" required placeholder="Área / Asignatura *" value={nuevoDoc.area} onChange={(e) => setNuevoDoc({ ...nuevoDoc, area: e.target.value })} className="border rounded-lg p-2" />
+                        <select value={nuevoDoc.sede} onChange={(e) => setNuevoDoc({ ...nuevoDoc, sede: e.target.value })} className="border rounded-lg p-2">
+                          <option value="SEDE A">SEDE A</option>
+                          <option value="SEDE B">SEDE B</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input type="email" placeholder="Correo Institucional" value={nuevoDoc.correo} onChange={(e) => setNuevoDoc({ ...nuevoDoc, correo: e.target.value })} className="border rounded-lg p-2" />
+                        <input type="text" placeholder="Teléfono" value={nuevoDoc.telefono} onChange={(e) => setNuevoDoc({ ...nuevoDoc, telefono: e.target.value })} className="border rounded-lg p-2" />
+                      </div>
+                      <button type="submit" className="w-full bg-blue-950 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg">
+                        + Guardar profesor(a)
+                      </button>
+                    </form>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h2 className="font-extrabold text-blue-950 text-base mb-1">Asignar Director(a) de Curso por Grupo</h2>
+                    <form onSubmit={handleAsignarDirector} className="space-y-3 text-xs mt-3">
+                      <select value={grupoAsignarDir} onChange={(e) => setGrupoAsignarDir(e.target.value)} className="w-full border rounded-lg p-2.5 font-bold bg-slate-50">
+                        {ESTRUCTURA_GRADOS.map((g) => (
+                          <optgroup key={g.gradoCod} label={`${g.nivel} - ${g.nombreGrado}`}>
+                            {g.grupos.map((gr) => (
+                              <option key={gr} value={gr}>
+                                Curso {gr} ({g.nombreGrado}) — Dir: {directoresGrupo[gr] || "Sin asignar"}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                      <select value={docenteAsignarDir} onChange={(e) => setDocenteAsignarDir(e.target.value)} className="w-full border rounded-lg p-2.5 font-bold">
+                        {teachers.map((t) => (
+                          <option key={t.id} value={t.nombre}>{t.nombre} ({t.area})</option>
+                        ))}
+                      </select>
+                      <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-lg">
+                        Guardar Dirección del Curso {grupoAsignarDir}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PESTAÑA 5: DILIGENCIAR OBSERVADOR CON 3 FIRMAS DIGITALES IDÉNTICAS */}
+            {activeTab === "registro" && (
+              <div className="grid lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-1 space-y-4">
+                  <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h3 className="font-extrabold text-blue-950 text-sm mb-2">Plantillas Pedagógicas</h3>
+                    <div className="space-y-2">
+                      {PLANTILLAS_PEDAGOGICAS.map((pl, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => {
+                            setFormTipo(pl.tipo);
+                            setFormCategoria(pl.categoria);
+                            setFormHechos(pl.hechos);
+                            setFormCompromisos(pl.compromisos);
+                          }}
+                          className="w-full text-left p-3 rounded-lg border border-slate-200 hover:border-blue-700 hover:bg-blue-50/50 transition block"
+                        >
+                          <div className="flex justify-between">
+                            <span className="font-bold text-xs text-blue-950">{pl.titulo}</span>
+                            <span className="text-[10px] bg-slate-200 px-1.5 py-0.5 rounded font-bold">{pl.tipo}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">{pl.hechos}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                  <div className="border-b border-slate-200 pb-3 mb-4 flex justify-between items-center">
+                    <div>
+                      <h2 className="text-base font-extrabold text-blue-950">
+                        Registrar Seguimiento en el Observador Cloud
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Estudiante: <strong className="text-slate-900">{currentStudent?.nombreCompleto}</strong> • Curso: <strong>{currentStudent?.grupo}</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleGuardarObservacion} className="space-y-4 text-xs">
+                    <div className="grid sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="font-bold block mb-1">Tipo de Anotación</label>
+                        <select value={formTipo} onChange={(e) => setFormTipo(e.target.value)} className="w-full border rounded-lg p-2 font-bold bg-slate-50">
+                          <option value="Reconocimiento">Reconocimiento / Estímulo</option>
+                          <option value="Llamado Pedagógico">Seguimiento Académico / Pedagógico</option>
+                          <option value="Tipo I">Situación Tipo I (Ley 1620)</option>
+                          <option value="Tipo II">Situación Tipo II (Ley 1620)</option>
+                          <option value="Tipo III">Situación Tipo III (Ley 1620)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="font-bold block mb-1">Periodo Académico</label>
+                        <select value={formPeriodo} onChange={(e) => setFormPeriodo(e.target.value)} className="w-full border rounded-lg p-2">
+                          <option value="I Periodo">I Periodo</option>
+                          <option value="II Periodo">II Periodo</option>
+                          <option value="III Periodo">III Periodo</option>
+                          <option value="IV Periodo">IV Periodo</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="font-bold block mb-1">Maestro que Registra</label>
+                        <select value={formDocente} onChange={(e) => setFormDocente(e.target.value)} className="w-full border rounded-lg p-2 font-bold">
+                          {teachers.map((t) => (
+                            <option key={t.id} value={t.nombre}>{t.nombre}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-bold block mb-1">1. Descripción Objetiva de los Hechos *</label>
+                      <textarea rows="3" required value={formHechos} onChange={(e) => setFormHechos(e.target.value)} className="w-full border rounded-lg p-2.5" />
+                    </div>
+
+                    <div>
+                      <label className="font-bold block mb-1">2. Versión Libre / Descargos del Estudiante</label>
+                      <textarea rows="2" value={formDescargos} onChange={(e) => setFormDescargos(e.target.value)} className="w-full border rounded-lg p-2.5" />
+                    </div>
+
+                    <div>
+                      <label className="font-bold block mb-1">3. Compromisos Pedagógicos de Estudiante y Acudiente *</label>
+                      <textarea rows="2" required value={formCompromisos} onChange={(e) => setFormCompromisos(e.target.value)} className="w-full border rounded-lg p-2.5" />
+                    </div>
+
+                    {/* TRES PANELES DE FIRMA DIGITAL IDÉNTICOS (ESTUDIANTE, ACUDIENTE Y PROFESOR) */}
+                    <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-3">
+                      <h3 className="font-extrabold text-blue-950 text-xs uppercase tracking-wider">
+                        Firmas digitales de aceptación y compromiso
+                      </h3>
+
+                      <div className="grid md:grid-cols-3 gap-3">
+                        {/* 1. Firma del Estudiante */}
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={currentStudent?.nombreCompleto || ""}
+                            className="w-full border border-slate-300 rounded-lg p-2 bg-slate-100 font-bold text-slate-800"
+                          />
+                          <SignaturePad
+                            label="A. Firma del Estudiante"
+                            subtitle={`Alumno(a): ${currentStudent?.nombreCompleto || ""}`}
+                            onSaveSignature={(img) => setFirmaEstImg(img)}
+                            resetSignal={resetSignaturesCount}
+                          />
+                        </div>
+
+                        {/* 2. Firma del Padre, Madre o Acudiente */}
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={nombreAcudienteFirma}
+                            onChange={(e) => setNombreAcudienteFirma(e.target.value)}
+                            placeholder={currentStudent?.acudiente1 || "Nombre del padre, madre o acudiente"}
+                            className="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold"
+                          />
+                          <SignaturePad
+                            label="B. Firma Padre, Madre o Acudiente"
+                            subtitle={`Acudiente: ${nombreAcudienteFirma || currentStudent?.acudiente1 || ""}`}
+                            onSaveSignature={(img) => setFirmaAcuImg(img)}
+                            resetSignal={resetSignaturesCount}
+                          />
+                        </div>
+
+                        {/* 3. Firma del Maestro */}
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={formDocente}
+                            className="w-full border border-slate-300 rounded-lg p-2 bg-slate-100 font-bold text-slate-800"
+                          />
+                          <SignaturePad
+                            label="C. Firma del Maestro(a)"
+                            subtitle={`Docente: ${formDocente}`}
+                            onSaveSignature={(img) => setFirmaDocenteImg(img)}
+                            resetSignal={resetSignaturesCount}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={isSavingRecord}
+                        className="bg-blue-950 hover:bg-blue-900 text-white font-extrabold px-6 py-3 rounded-xl shadow-lg"
+                      >
+                        {isSavingRecord ? "Guardando..." : "Guardar seguimiento y firmas"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* PESTAÑA 6: HOJA OFICIAL IMPRIMIBLE (PDF) CON LAS 3 FIRMAS GRÁFICAS */}
+            {activeTab === "acta" && currentStudent && (
+              <div className="space-y-4">
+                <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center no-print">
+                  <div>
+                    <h2 className="font-extrabold text-blue-950 text-sm">
+                      Hoja Oficial del Observador del Estudiante (Impresión / PDF)
+                    </h2>
+                  </div>
+                  <button
+                    onClick={() => window.print()}
+                    className="bg-blue-950 hover:bg-blue-900 text-white font-extrabold text-xs px-5 py-2.5 rounded-lg shadow"
+                  >
+                    🖨️ Imprimir / Guardar en PDF
+                  </button>
+                </div>
+
+                <div className="bg-white p-8 rounded-xl shadow-md border border-slate-300 print-box max-w-4xl mx-auto text-slate-900">
+                  <div className="border-2 border-slate-900 p-4 mb-5">
+                    <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-3 gap-4">
+                      <div className="flex items-center gap-3">
+                        <EscudoColegio className="w-16 h-16 shrink-0" customLogo={customLogo} />
+                        <div>
+                          <p className="text-[10px] font-bold uppercase">Secretaría de Educación del Distrito • Bogotá, D.C.</p>
+                          <h1 className="text-lg font-black uppercase">COLEGIO TOMÁS CARRASQUILLA I.E.D.</h1>
+                          <p className="text-[11px] font-bold text-blue-950">"VIRTUD, CIENCIA, LIBERTAD"</p>
+                          <p className="text-[11px] font-semibold">OBSERVADOR DEL ESTUDIANTE — LEY 1620 DE 2013 Y LEY 1098 DE 2006</p>
+                        </div>
+                      </div>
+                      <div className="text-right text-xs">
+                        <p className="font-black">AÑO LECTIVO 2026</p>
+                        <p>Sede: <strong>{currentStudent.sede}</strong></p>
+                        <p>Grado: <strong>{currentStudent.gradoCod}°</strong> | Grupo: <strong>{currentStudent.grupo}</strong></p>
+                        <p>Director(a) de Curso: <strong>{directorCursoActual}</strong></p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                      <div><strong>Estudiante:</strong> {currentStudent.nombreCompleto}</div>
+                      <div><strong>Documento:</strong> {currentStudent.doc}</div>
+                      <div><strong>Nac. / Edad:</strong> {currentStudent.fechaNacimiento} ({currentStudent.edad} años)</div>
+                      <div><strong>Género / Disc.:</strong> {currentStudent.genero} / {currentStudent.discapacidad}</div>
+                      <div><strong>EPS:</strong> {currentStudent.eps}</div>
+                      <div><strong>Acudiente 1:</strong> {currentStudent.acudiente1}</div>
+                      <div><strong>Acudiente 2:</strong> {currentStudent.acudiente2}</div>
+                      <div><strong>Tel / Barrio:</strong> {currentStudent.telefonos} ({currentStudent.barrio})</div>
+                      <div className="col-span-2 sm:col-span-4"><strong>Correo:</strong> {currentStudent.correo}</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {currentStudentRecords.map((rec) => (
+                      <div key={rec.id} className="border border-slate-800 p-3 text-xs space-y-2">
+                        <div className="flex justify-between font-bold border-b border-slate-300 pb-1">
+                          <span>{rec.id} • Fecha: {rec.fecha} ({rec.hora}) • {rec.periodo} • Tipo: {rec.tipo}</span>
+                          <span>Asignatura: {rec.asignatura} • Maestro: {rec.docente}</span>
+                        </div>
+                        <p><strong>1. Hechos:</strong> {rec.hechos}</p>
+                        <p><strong>2. Descargos:</strong> {rec.descargos}</p>
+                        <p><strong>3. Compromisos:</strong> {rec.compromisos}</p>
+
+                        {/* TRES ESPACIOS DE FIRMA DIGITAL EN EL ACTA */}
+                        <div className="grid grid-cols-3 gap-4 pt-3 mt-2 border-t border-slate-300 text-center">
+                          <div className="border border-dashed border-slate-400 p-2 rounded flex flex-col justify-end items-center">
+                            {rec.firmaEstImg ? <img src={rec.firmaEstImg} alt="Firma Estudiante" className="h-11 object-contain" /> : <div className="h-11"></div>}
+                            <p className="text-[10px] font-bold uppercase border-t border-slate-400 pt-1 w-full">
+                              Firma del Estudiante ({currentStudent.nombreCompleto})
+                            </p>
+                          </div>
+                          <div className="border border-dashed border-slate-400 p-2 rounded flex flex-col justify-end items-center">
+                            {rec.firmaAcuImg ? <img src={rec.firmaAcuImg} alt="Firma Acudiente" className="h-11 object-contain" /> : <div className="h-11"></div>}
+                            <p className="text-[10px] font-bold uppercase border-t border-slate-400 pt-1 w-full">
+                              Firma Padre, Madre o Acudiente ({rec.nombreAcudienteFirma || currentStudent.acudiente1})
+                            </p>
+                          </div>
+                          <div className="border border-dashed border-slate-400 p-2 rounded flex flex-col justify-end items-center">
+                            {rec.firmaDocenteImg ? <img src={rec.firmaDocenteImg} alt="Firma Maestro" className="h-11 object-contain" /> : <div className="h-11"></div>}
+                            <p className="text-[10px] font-bold uppercase border-t border-slate-400 pt-1 w-full">
+                              Firma del Maestro(a) ({rec.docente})
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+  <script>
+    Suite.integrar({});
+  </script>
+</body>
+</html>

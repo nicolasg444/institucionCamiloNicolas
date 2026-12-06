@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ConectaEscolar I.E.D. | Comunicación Oficial</title>
+  <link id="dynamicManifest" rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="ConectaEscolar" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2997/2997322.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-blue-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/10 p-2 rounded-xl border border-white/20">
+          <i data-lucide="shield-check" class="w-6 h-6 text-amber-400"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg leading-tight">ConectaEscolar I.E.D.</h1>
+            <span id="badgeConexion" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              Conectando...
+            </span>
+          </div>
+          <p class="text-xs text-blue-200">Canal Oficial • Colegio Tomás Carrasquilla I.E.D.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="solicitarPermisoNotificaciones()" id="btnNotif" class="text-xs bg-blue-800 hover:bg-blue-700 border border-blue-600 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+          <i data-lucide="bell-ring" class="w-4 h-4 text-amber-400"></i>
+          <span>Activar Alertas</span>
+        </button>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- NOTIFICACIÓN EN VIVO -->
+  <div id="toastNotificacion" class="fixed top-16 right-4 z-50 hidden max-w-sm bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border-l-4 border-amber-400 flex items-start gap-3">
+    <i data-lucide="bell" class="w-6 h-6 text-amber-400 shrink-0 mt-0.5"></i>
+    <div class="flex-1 text-xs">
+      <p id="toastTitulo" class="font-bold text-sm text-amber-300">Nuevo Comunicado</p>
+      <p id="toastCuerpo" class="text-slate-200 mt-1"></p>
+    </div>
+    <button type="button" onclick="document.getElementById('toastNotificacion').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
+  </div>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-4 flex flex-col justify-center">
+
+
+    <!-- ==================== 2. VISTA DOCENTE ==================== -->
+    <section id="vistaDocente" class="hidden space-y-6 my-auto">
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold text-indigo-600 uppercase">Panel Oficial del Profesor</span>
+          <h2 id="tituloDocenteActivo" class="text-lg font-extrabold text-slate-900">Docente</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="copiarEnlacePadres()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-800 px-3 py-1.5 rounded-xl font-bold border border-blue-200">
+            📲 Copiar enlace para familias
+          </button>
+          <div id="indicadorHorarioDocente" class="text-xs px-3 py-1.5 rounded-xl font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+            🟢 Horario Laboral Activo (06:30 - 14:30)
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h3 class="font-bold text-slate-800 flex items-center gap-2 text-base border-b pb-2">
+            <i data-lucide="send" class="w-5 h-5 text-blue-700"></i> Enviar Circular o Citación
+          </h3>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Curso Destino</label>
+              <select id="docCurso" onchange="actualizarSelectEstudiantesDocente()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                <option value="703">Curso 703</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tipo de Mensaje</label>
+              <select id="docTipo" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                <option value="Circular General">📢 Circular de Curso</option>
+                <option value="Citacion Acudiente">⚠️ Citación Ley 1620</option>
+                <option value="Recordatorio Academico">📚 Plan de Mejoramiento</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Destinatario</label>
+            <select id="docDestino" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+              <option value="TODOS">Todos los acudientes del curso</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Asunto Oficial</label>
+            <input id="docAsunto" type="text" placeholder="Ej: Entrega de guía de estadística / Citación" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Mensaje detallado</label>
+            <textarea id="docContenido" rows="3" placeholder="Escriba el comunicado oficial..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+          </div>
+
+          <button type="button" onclick="publicarComunicadoSupabase()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 rounded-xl text-sm shadow transition flex items-center justify-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Publicar y Enviar Alerta Push
+          </button>
+        </div>
+
+        <div class="lg:col-span-7 space-y-6">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                <i data-lucide="file-check-2" class="w-5 h-5 text-emerald-600"></i> Comunicados Enviados y Acuses de Recibo
+              </h3>
+              <button type="button" onclick="cargarDatosDesdeSupabase()" class="text-xs text-blue-700 font-semibold hover:underline">🔄 Actualizar</button>
+            </div>
+            <div id="listaComunicadosDocente" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-bold text-slate-800 flex items-center gap-2 border-b pb-3 mb-4">
+              <i data-lucide="inbox" class="w-5 h-5 text-indigo-600"></i> Mensajes de Acudientes
+            </h3>
+            <div id="listaMensajesPadresDocente" class="space-y-3 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. VISTA ACUDIENTE ==================== -->
+    <section id="vistaAcudiente" class="hidden max-w-md w-full mx-auto space-y-4 my-auto">
+      <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 rounded-2xl shadow-md">
+        <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">Billetera Escolar Digital</span>
+        <h2 id="nombreEstudianteActivo" class="text-lg font-extrabold mt-2">Estudiante</h2>
+        <p id="detallesAcudienteActivo" class="text-xs text-blue-200">Acudiente • Curso</p>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
+          <i data-lucide="bell" class="w-4 h-4 text-amber-500"></i> Circulares y Citaciones Oficiales
+        </h3>
+        <div id="listaComunicadosAcudiente" class="space-y-3"></div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
+          <i data-lucide="message-square" class="w-4 h-4 text-blue-700"></i> Escribir al Docente
+        </h3>
+        <div id="avisoDesconexionAcudiente" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-xl text-xs">
+          🌙 <b>Modo Desconexión Laboral Activo:</b> Tu mensaje quedará guardado y será entregado al docente mañana a las 6:30 a. m.
+        </div>
+        <textarea id="txtMensajePadre" rows="3" placeholder="Escriba su inquietud o excusa médica aquí..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+        <button type="button" onclick="enviarMensajePadreSupabase()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl text-xs shadow transition">
+          Enviar Mensaje Oficial al Docente
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 4. VISTA ADMINISTRADOR ==================== -->
+    <section id="vistaAdmin" class="hidden space-y-6 my-auto">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Consola de Matrícula y Sincronización</h2>
+            <p class="text-xs text-slate-500">Estudiantes del directorio institucional y cargas adicionales en Excel.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="descargarPlantillaExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow">
+              <i data-lucide="download" class="w-4 h-4"></i> 1. Descargar Plantilla Excel
+            </button>
+            <label class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i> 2. Subir Excel
+              <input type="file" accept=".xlsx,.xls" onchange="importarExcelASupabase(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b">
+                <th class="p-3 font-bold">Documento / Código</th>
+                <th class="p-3 font-bold">Estudiante</th>
+                <th class="p-3 font-bold">Curso</th>
+                <th class="p-3 font-bold">Acudiente</th>
+              </tr>
+            </thead>
+            <tbody id="tablaEstudiantesAdmin" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ============================================================================
+    // CONFIGURACIÓN SUPABASE Y MODO EXCLUSIVO FAMILIAS (?vista=acudiente)
+    // ============================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+    const urlParams = new URLSearchParams(window.location.search);
+    const SOLO_ACUDIENTE = (urlParams.get('vista') || '').toLowerCase() === 'acudiente';
+
+    let estudiantes = [];
+    let comunicados = [];
+    let mensajesPadres = [];
+    let usuarioActual = null;
+    let horarioLaboralActivo = true;
+    let staffVisible = false;
+    let datosIniciales = Promise.resolve();
+
+    function configurarModoExclusivoPadres() {
+      // Genera un manifest dinámico anclado exclusivamente a conectaescolar.html?vista=acudiente
+      const startUrl = `${window.location.origin}${window.location.pathname}?colegio=${encodeURIComponent(COLEGIO_ID)}&vista=acudiente`;
+      const manifestData = {
+        name: "ConectaEscolar I.E.D.",
+        short_name: "ConectaEscolar",
+        description: "Portal de Familias y Comunicados Oficiales",
+        start_url: startUrl,
+        scope: window.location.origin + window.location.pathname,
+        display: "standalone",
+        background_color: "#f1f5f9",
+        theme_color: "#1e3a8a",
+        icons: [
+          {
+            src: "https://cdn-icons-png.flaticon.com/512/2997/2997322.png",
+            sizes: "512x512",
+            type: "image/png"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+      const manifestLink = document.getElementById('dynamicManifest');
+      if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+
+      if (SOLO_ACUDIENTE) {
+        const contStaff = document.getElementById('contenedorAccesoStaff');
+        const barraStaff = document.getElementById('barraTabsStaff');
+        if (contStaff) contStaff.remove();
+        if (barraStaff) barraStaff.remove();
+      }
+    }
+
+    function copiarEnlacePadres() {
+      const enlace = new URL('index.html', window.location.href).href;
+      navigator.clipboard?.writeText(enlace);
+      alert(`Enlace para familias copiado:\n\n${enlace}\n\nLas familias ingresan con el perfil "Familias", el documento del estudiante y la clave de familias.`);
+    }
+
+    function inicializarSupabase() {
+      const badge = document.getElementById('badgeConexion');
+      if (supabaseClient) {
+        badge.textContent = '🟢 En Línea';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        suscribirTiempoReal();
+        datosIniciales = cargarDatosDesdeSupabase();
+        return;
+      }
+      badge.textContent = 'Sin conexión';
+    }
+
+    async function cargarDatosDesdeSupabase() {
+      if (!supabaseClient) return;
+
+      const [coreRes, estRes, comRes, msgRes] = await Promise.all([
+        supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
+        supabaseClient.from('estudiantes').select('*').order('curso'),
+        supabaseClient.from('comunicados').select('*').order('id', { ascending: false }),
+        supabaseClient.from('mensajes_padres').select('*').order('id', { ascending: false })
+      ]);
+
+      const mapaEst = new Map();
+
+      (estRes.data || []).forEach(e => {
+        const cod = String(e.codigo || '').trim();
+        if (cod) mapaEst.set(cod, e);
+      });
+
+      (coreRes.data || []).forEach(c => {
+        const doc = String(c.documento || '').trim();
+        if (!doc) return;
+        const existente = mapaEst.get(doc);
+        mapaEst.set(doc, {
+          codigo: doc,
+          estudiante: (c.nombre_completo || `${c.apellidos || ''} ${c.nombres || ''}`).trim().toUpperCase(),
+          curso: String(c.curso || '').trim(),
+          acudiente: c.acudiente_nombre || (existente ? existente.acudiente : 'Acudiente'),
+          pin: existente ? existente.pin : '1234'
+        });
+      });
+
+      estudiantes = Array.from(mapaEst.values()).sort((a, b) =>
+        String(a.curso).localeCompare(String(b.curso)) || String(a.estudiante).localeCompare(String(b.estudiante))
+      );
+
+      if (comRes.data) comunicados = comRes.data;
+      if (msgRes.data) mensajesPadres = msgRes.data;
+
+      poblarCursosDocente();
+      refrescarVistas();
+    }
+
+    function poblarCursosDocente() {
+      const selCurso = document.getElementById('docCurso');
+      if (!selCurso) return;
+      const actual = selCurso.value;
+      const cursosSet = new Set(['701', '702', '703', '901', '902']);
+      estudiantes.forEach(e => { if (e.curso) cursosSet.add(String(e.curso)); });
+      const lista = Array.from(cursosSet).sort();
+
+      selCurso.innerHTML = lista.map(c => {
+        const total = estudiantes.filter(e => String(e.curso) === c).length;
+        return `<option value="${c}">Curso ${c}${total > 0 ? ` (${total} est.)` : ''}</option>`;
+      }).join('');
+
+      if (cursosSet.has(actual)) {
+        selCurso.value = actual;
+      } else if (estudiantes.length > 0 && estudiantes[0].curso) {
+        selCurso.value = String(estudiantes[0].curso);
+      }
+      actualizarSelectEstudiantesDocente();
+    }
+
+    function suscribirTiempoReal() {
+      if (!supabaseClient) return;
+      supabaseClient
+        .channel('canal-escolar-ied')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'comunicados' }, (payload) => {
+          cargarDatosDesdeSupabase();
+          if (payload.eventType === 'INSERT') {
+            dispararNotificacionNativa(payload.new.asunto, payload.new.contenido);
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mensajes_padres' }, () => {
+          cargarDatosDesdeSupabase();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'core_estudiantes' }, () => {
+          cargarDatosDesdeSupabase();
+        })
+        .subscribe();
+      Suite.refrescarCada(() => cargarDatosDesdeSupabase(), 30000);
+    }
+
+    function iniciarSesionAcudiente(fam) {
+      const encontrado = estudiantes.find(e => String(e.codigo) === String(fam.documento)) || {
+        codigo: fam.documento, estudiante: fam.nombre, curso: fam.curso, acudiente: Suite.nombreUsuario()
+      };
+      usuarioActual = { rol: 'acudiente', datos: encontrado };
+      mostrarVistaRol('vistaAcudiente');
+      refrescarVistas();
+    }
+
+    function iniciarSesionDocente(nombre) {
+      usuarioActual = { rol: 'docente', nombre };
+      document.getElementById('tituloDocenteActivo').textContent = nombre;
+      mostrarVistaRol('vistaDocente');
+      actualizarSelectEstudiantesDocente();
+      refrescarVistas();
+    }
+
+    function iniciarSesionAdmin() {
+      usuarioActual = { rol: 'admin' };
+      mostrarVistaRol('vistaAdmin');
+      refrescarVistas();
+    }
+
+    function mostrarVistaRol(idVista) {
+      ['vistaDocente', 'vistaAcudiente', 'vistaAdmin'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== idVista);
+      });
+    }
+
+    function cerrarSesion() {
+      Suite.irPortal();
+    }
+
+    function actualizarSelectEstudiantesDocente() {
+      const curso = document.getElementById('docCurso').value;
+      const select = document.getElementById('docDestino');
+      const filtrados = estudiantes.filter(e => String(e.curso) === String(curso));
+      select.innerHTML = `<option value="TODOS">📢 Todos los acudientes del curso ${curso} (${filtrados.length})</option>` +
+        filtrados.map(e => `<option value="${e.codigo}">👤 ${e.estudiante} (Acudiente: ${e.acudiente})</option>`).join('');
+    }
+
+    async function publicarComunicadoSupabase() {
+      const curso = document.getElementById('docCurso').value;
+      const tipo = document.getElementById('docTipo').value;
+      const destino_codigo = document.getElementById('docDestino').value;
+      const asunto = document.getElementById('docAsunto').value.trim();
+      const contenido = document.getElementById('docContenido').value.trim();
+
+      if (!asunto || !contenido) return alert('Completa el asunto y el contenido del comunicado.');
+
+      const nuevo = {
+        curso,
+        tipo,
+        destino_codigo,
+        docente: usuarioActual?.nombre || 'Docente I.E.D.',
+        asunto,
+        contenido,
+        fecha: new Date().toLocaleString('es-CO'),
+        lecturas: []
+      };
+
+      const { error } = await supabaseClient.from('comunicados').insert([nuevo]);
+      if (error) return alert('Error guardando comunicado: ' + error.message);
+      await cargarDatosDesdeSupabase();
+
+      document.getElementById('docAsunto').value = '';
+      document.getElementById('docContenido').value = '';
+      dispararNotificacionNativa(asunto, contenido);
+    }
+
+    async function confirmarLecturaAcudiente(idComunicado) {
+      if (!usuarioActual || usuarioActual.rol !== 'acudiente') return;
+      const est = usuarioActual.datos;
+      const com = comunicados.find(c => c.id === idComunicado);
+      if (!com) return;
+
+      const lecturasActuales = Array.isArray(com.lecturas) ? com.lecturas : [];
+      if (lecturasActuales.some(l => l.codigo === est.codigo)) return;
+
+      const nuevaLista = [...lecturasActuales, {
+        codigo: est.codigo,
+        estudiante: est.estudiante,
+        acudiente: est.acudiente,
+        hora: new Date().toLocaleString('es-CO')
+      }];
+
+      await supabaseClient.from('comunicados').update({ lecturas: nuevaLista }).eq('id', idComunicado);
+      await cargarDatosDesdeSupabase();
+    }
+
+    async function enviarMensajePadreSupabase() {
+      const texto = document.getElementById('txtMensajePadre').value.trim();
+      if (!texto) return alert('Escribe tu mensaje antes de enviarlo.');
+      const est = usuarioActual.datos;
+
+      const nuevoMsg = {
+        codigo_estudiante: est.codigo,
+        estudiante: est.estudiante,
+        curso: est.curso,
+        acudiente: est.acudiente,
+        docente_destino: 'Director de Grupo / Docente',
+        texto,
+        hora_envio: new Date().toLocaleString('es-CO'),
+        en_cola_desconexion: !horarioLaboralActivo,
+        estado_entrega: horarioLaboralActivo ? 'Entregado en horario laboral' : 'Retenido por Desconexión Laboral (Entrega 06:30 a.m.)'
+      };
+
+      await supabaseClient.from('mensajes_padres').insert([nuevoMsg]);
+      await cargarDatosDesdeSupabase();
+
+      document.getElementById('txtMensajePadre').value = '';
+      alert(horarioLaboralActivo
+        ? 'Mensaje enviado oficialmente al docente.'
+        : 'Mensaje registrado. Por derecho a la desconexión laboral, el docente recibirá la notificación a las 6:30 a. m. del siguiente día hábil.');
+    }
+
+    function descargarPlantillaExcel() {
+      const ws = XLSX.utils.json_to_sheet(estudiantes.map(e => ({
+        codigo: e.codigo,
+        estudiante: e.estudiante,
+        curso: e.curso,
+        acudiente: e.acudiente,
+        pin: e.pin
+      })));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Matricula_IED');
+      XLSX.writeFile(wb, 'Plantilla_ConectaEscolar_IED.xlsx');
+    }
+
+    function importarExcelASupabase(event) {
+      const archivo = event.target.files[0];
+      if (!archivo) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const hoja = workbook.Sheets[workbook.SheetNames[0]];
+        const filas = XLSX.utils.sheet_to_json(hoja);
+
+        const limpios = filas.map(f => ({
+          codigo: String(f.codigo || '').trim(),
+          estudiante: String(f.estudiante || '').trim(),
+          curso: String(f.curso || '').trim(),
+          acudiente: String(f.acudiente || '').trim(),
+          pin: String(f.pin || '1234').trim()
+        })).filter(f => f.codigo && f.estudiante);
+
+        const { error } = await supabaseClient.from('estudiantes').upsert(limpios);
+        if (error) return alert('Error subiendo Excel: ' + error.message);
+        await cargarDatosDesdeSupabase();
+        alert(`¡Éxito! Se sincronizaron ${limpios.length} estudiantes.`);
+      };
+      reader.readAsArrayBuffer(archivo);
+    }
+
+    function refrescarVistas() {
+      const tbody = document.getElementById('tablaEstudiantesAdmin');
+      if (tbody) {
+        tbody.innerHTML = estudiantes.map(e => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono font-bold text-blue-800">${e.codigo}</td>
+            <td class="p-3 font-semibold">${e.estudiante}</td>
+            <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold">${e.curso}</span></td>
+            <td class="p-3">${e.acudiente}</td>
+          </tr>
+        `).join('');
+      }
+
+      const contDoc = document.getElementById('listaComunicadosDocente');
+      if (contDoc) {
+        contDoc.innerHTML = comunicados.length === 0
+          ? `<p class="text-xs text-slate-400 text-center py-6">Aún no has enviado comunicados.</p>`
+          : comunicados.map(c => {
+              const lecturas = Array.isArray(c.lecturas) ? c.lecturas : [];
+              return `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                  <div class="flex justify-between items-start">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">Curso ${c.curso} • ${c.tipo}</span>
+                    <span class="text-[11px] text-slate-400">${c.fecha}</span>
+                  </div>
+                  <h4 class="font-bold text-sm text-slate-900">${Suite.esc(c.asunto)}</h4>
+                  <p class="text-xs text-slate-600">${Suite.esc(c.contenido)}</p>
+                  <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                    <span class="font-bold text-emerald-700">✔️ Confirmados: ${lecturas.length} acudiente(s)</span>
+                    <span class="text-[11px] text-slate-500">${Suite.esc(lecturas.map(l => l.acudiente).join(', ')) || 'Pendiente de lectura'}</span>
+                  </div>
+                </div>
+              `;
+            }).join('');
+      }
+
+      const contMsg = document.getElementById('listaMensajesPadresDocente');
+      if (contMsg) {
+        contMsg.innerHTML = mensajesPadres.length === 0
+          ? `<p class="text-xs text-slate-400 text-center py-4">No hay mensajes de acudientes.</p>`
+          : mensajesPadres.map(m => `
+              <div class="p-3 rounded-xl border ${m.en_cola_desconexion ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'} text-xs space-y-1">
+                <div class="flex justify-between font-bold">
+                  <span>${Suite.esc(m.acudiente)} (Acudiente de ${Suite.esc(m.estudiante)} - ${Suite.esc(m.curso)})</span>
+                  <span class="text-[10px] text-slate-500">${m.hora_envio}</span>
+                </div>
+                <p class="text-slate-700">${Suite.esc(m.texto)}</p>
+                <p class="text-[10px] font-semibold ${m.en_cola_desconexion ? 'text-amber-700' : 'text-emerald-700'}">${m.estado_entrega}</p>
+              </div>
+            `).join('');
+      }
+
+      if (usuarioActual && usuarioActual.rol === 'acudiente') {
+        const est = usuarioActual.datos;
+        document.getElementById('nombreEstudianteActivo').textContent = est.estudiante;
+        document.getElementById('detallesAcudienteActivo').textContent = `Acudiente: ${est.acudiente} • Curso ${est.curso} • Doc: ${est.codigo}`;
+
+        const misCom = comunicados.filter(c =>
+          String(c.curso) === String(est.curso) &&
+          (c.destino_codigo === 'TODOS' || String(c.destino_codigo) === String(est.codigo))
+        );
+
+        document.getElementById('listaComunicadosAcudiente').innerHTML = misCom.length === 0
+          ? `<p class="text-xs text-slate-400 text-center py-6">No tienes circulares ni citaciones pendientes.</p>`
+          : misCom.map(c => {
+              const lecturas = Array.isArray(c.lecturas) ? c.lecturas : [];
+              const yaLeido = lecturas.some(l => String(l.codigo) === String(est.codigo));
+              return `
+                <div class="p-4 rounded-xl border ${yaLeido ? 'border-slate-200 bg-slate-50' : 'border-blue-400 bg-blue-50/40'} space-y-2">
+                  <div class="flex justify-between text-[11px]">
+                    <span class="font-bold text-blue-800">${c.tipo}</span>
+                    <span class="text-slate-500">${c.fecha}</span>
+                  </div>
+                  <h4 class="font-bold text-sm text-slate-900">${Suite.esc(c.asunto)}</h4>
+                  <p class="text-xs text-slate-700">${Suite.esc(c.contenido)}</p>
+                  <div class="pt-2">
+                    ${yaLeido
+                      ? `<div class="w-full py-2 text-center rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs">✔️ Lectura Confirmada Oficialmente</div>`
+                      : `<button type="button" onclick="confirmarLecturaAcudiente(${c.id})" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow">✍️ Confirmar Enterado / Recibido</button>`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function actualizarHorarioLaboral() {
+      const ahora = new Date();
+      const min = ahora.getHours() * 60 + ahora.getMinutes();
+      const dia = ahora.getDay();
+      horarioLaboralActivo = dia >= 1 && dia <= 5 && min >= 390 && min <= 870;
+      const ind = document.getElementById('indicadorHorarioDocente');
+      const avisoPadre = document.getElementById('avisoDesconexionAcudiente');
+      if (horarioLaboralActivo) {
+        ind.textContent = '🟢 Horario Laboral Activo (06:30 - 14:30)';
+        ind.className = 'text-xs px-3 py-1.5 rounded-xl font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+        if (avisoPadre) avisoPadre.classList.add('hidden');
+      } else {
+        ind.textContent = '🌙 Modo Desconexión Laboral Activo (Silencio Docente)';
+        ind.className = 'text-xs px-3 py-1.5 rounded-xl font-bold bg-amber-100 text-amber-900 border border-amber-300';
+        if (avisoPadre) avisoPadre.classList.remove('hidden');
+      }
+    }
+
+    async function solicitarPermisoNotificaciones() {
+      if (!('Notification' in window)) return alert('Este navegador no soporta notificaciones nativas.');
+      const permiso = await Notification.requestPermission();
+      if (permiso === 'granted') {
+        dispararNotificacionNativa('Alertas Activadas', 'Recibirás notificaciones instantáneas del colegio en tu celular.');
+      }
+    }
+
+    function dispararNotificacionNativa(titulo, cuerpo) {
+      const toast = document.getElementById('toastNotificacion');
+      document.getElementById('toastTitulo').textContent = titulo;
+      document.getElementById('toastCuerpo').textContent = cuerpo;
+      toast.classList.remove('hidden');
+
+      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+        navigator.serviceWorker.ready.then(reg => {
+          reg.showNotification(titulo, {
+            body: cuerpo,
+            icon: 'https://cdn-icons-png.flaticon.com/512/2997/2997322.png',
+            vibrate: [200, 100, 200]
+          });
+        });
+      }
+    }
+
+    function capitalizar(str) { return str.charAt(0).toUpperCase() + str.slice(1); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      configurarModoExclusivoPadres();
+      lucide.createIcons();
+      inicializarSupabase();
+      actualizarHorarioLaboral();
+    });
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'admin', docente: 'docente', acudiente: 'acudiente' },
+      entrar: (rol, s) => {
+        datosIniciales.then(() => {
+          if (rol === 'acudiente') iniciarSesionAcudiente(s.estudiante || {});
+          else if (rol === 'docente') iniciarSesionDocente(s.nombre);
+          else iniciarSesionAdmin();
+        });
+      }
+    });
+  </script>
+</body>
+</html>

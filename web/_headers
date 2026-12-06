@@ -1,0 +1,13 @@
+# Cabeceras de seguridad (Netlify y Cloudflare Pages leen este archivo)
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  X-Robots-Tag: noindex, nofollow
+
+# La configuración nunca debe quedar en caché vieja
+/config.js
+  Cache-Control: no-cache
+/assets/suite.js
+  Cache-Control: no-cache

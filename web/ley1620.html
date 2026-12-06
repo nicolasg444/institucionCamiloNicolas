@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruta de Atención Integral y Comité de Convivencia | Ley 1620</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .print-clean { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-11 h-10 flex items-center justify-center text-xs shadow">
+          1620
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Ruta de Atención Integral y Comité de Convivencia</h1>
+          <p class="text-xs text-blue-200">Enlazado con el directorio de estudiantes, Firmas Digitales, SIUCE y Sello SHA-256</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3 flex-wrap">
+        <span id="roleBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dirBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full">0 estudiantes en directorio</span>
+        <span id="dbBadge" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- NAVEGACIÓN DE PESTAÑAS -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
+      <div class="flex flex-wrap gap-2">
+        <button id="tabCasos" onclick="switchTab('casos')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white">
+          1. Activación de Ruta & Firmas Debido Proceso
+        </button>
+        <button id="tabActas" onclick="switchTab('actas')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          2. Actas Oficiales del Comité & Firmas Miembros
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="cargarDatos()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300">
+          🔄 Sincronizar
+        </button>
+        <span id="badgeInstitucion" class="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200"></span>
+      </div>
+    </div>
+
+    <!-- VISTA 1: CASOS Y PROTOCOLO DE DEBIDO PROCESO -->
+    <div id="viewCasos" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Formulario Apertura de Ruta -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 space-y-3">
+          <h3 class="text-base font-bold text-blue-900 border-b border-slate-100 pb-2">
+            Registrar Situación en Ruta de Atención
+          </h3>
+
+          <!-- Selector rápido desde directorio de estudiantes -->
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-2.5 space-y-1.5 text-xs">
+            <label class="block font-bold text-blue-950">Agregar estudiante desde el directorio:</label>
+            <div class="flex gap-1.5">
+              <select id="selDirectorio1620" class="flex-1 border border-blue-300 rounded-lg px-2 py-1.5 bg-white font-semibold text-slate-800">
+                <option value="">-- Seleccionar estudiante matriculado --</option>
+              </select>
+              <button type="button" onclick="agregarInvolucradoDesdeDirectorio()" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-2.5 py-1.5 rounded-lg shrink-0">
+                + Agregar
+              </button>
+            </div>
+          </div>
+
+          <form id="formCaso" onsubmit="guardarCaso(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Código Caso *</label>
+                <input type="text" id="cCodigo" required value="CEC-2026-003" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Fecha de los Hechos *</label>
+                <input type="date" id="cFecha" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Clasificación Ley 1620 *</label>
+                <select id="cTipo" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold">
+                  <option value="Tipo II">Situación Tipo II (Acoso / Agresión)</option>
+                  <option value="Tipo III">Situación Tipo III (Presunto Delito)</option>
+                  <option value="Tipo I (Reincidente)">Tipo I Escalada por Reincidencia</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Tipología SIUCE *</label>
+                <select id="cCategoria" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="Acoso escolar (Bullying)">Acoso escolar (Bullying)</option>
+                  <option value="Ciberacoso (Ciberbullying)">Ciberacoso (Ciberbullying)</option>
+                  <option value="Agresión física con incapacidad">Agresión física con lesión</option>
+                  <option value="Presunto delito / Violencia sexual">Presunto delito / Violencia sexual</option>
+                  <option value="Consumo o porte de SPA">Consumo o porte de SPA</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Estudiantes Involucrados (Iniciales o Doc.) *</label>
+              <input type="text" id="cInvolucrados" required placeholder="Ej. Est. A.B.C. (701) - Doc. 1000000000" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Cursos *</label>
+                <input type="text" id="cCursos" required placeholder="Ej. 703" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Remisión Externa (Si aplica)</label>
+                <select id="cEntidad" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="No aplica">No aplica (Manejo interno CEC)</option>
+                  <option value="ICBF - Restablecimiento de Derechos">ICBF - Restablecimiento</option>
+                  <option value="Policía de Infancia y Adolescencia">Policía de Infancia y Adolescencia</option>
+                  <option value="Sector Salud / Urgencias / EPS">Sector Salud / Urgencias / EPS</option>
+                  <option value="Comisaría de Familia">Comisaría de Familia</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Descripción Objetiva de los Hechos *</label>
+              <textarea id="cRelato" rows="3" required placeholder="Relato cronológico y objetivo sin juicios de valor..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Radicado Reporte SIUCE (Opcional)</label>
+              <input type="text" id="cSiuce" placeholder="Ej. SIUCE-BOG-984512" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+            </div>
+
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
+              Abrir Caso en Ruta de Atención
+            </button>
+          </form>
+        </div>
+
+        <!-- Expedientes y Lista de Chequeo del Debido Proceso -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-7 space-y-4">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-base font-bold text-blue-900">Expedientes Activos, Firmas y Debido Proceso</h3>
+              <p class="text-xs text-slate-500">Recoja firmas de estudiante/acudiente y verifique etapas antes de sellar</p>
+            </div>
+            <span id="casosCountBadge" class="bg-blue-100 text-blue-900 text-xs font-bold px-3 py-1 rounded-full">0 casos</span>
+          </div>
+
+          <div id="casosContainer" class="space-y-4"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 2: ACTAS DEL COMITÉ ESCOLAR DE CONVIVENCIA (IMPRIMIBLE + FIRMAS + HASH) -->
+    <div id="viewActas" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Redactor de Acta del Comité -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5 space-y-3 no-print">
+          <h3 class="text-base font-bold text-blue-900 border-b border-slate-100 pb-2">
+            Redactar y Firmar Acta del Comité (CEC)
+          </h3>
+          <form id="formActa" onsubmit="guardarActaComite(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">N.º de Acta *</label>
+                <input type="text" id="aNumero" required value="ACTA-CEC-2026-04" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Fecha de Sesión *</label>
+                <input type="date" id="aFecha" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Integrantes Presentes (Quórum Legal Art. 12 Ley 1620) *</label>
+              <textarea id="aIntegrantes" rows="2" required placeholder="Rector(a), Orientador(a) Escolar, Coord. Convivencia, Personero Estudiantil, Rep. Padres, Rep. Docentes..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Casos Analizados en la Sesión *</label>
+              <textarea id="aCasos" rows="2" required placeholder="Revisión de expedientes CEC-2026-001 y CEC-2026-002..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Acciones Pedagógicas y Restaurativas Acordadas *</label>
+              <textarea id="aDecisiones" rows="2" required placeholder="Prácticas restaurativas, mediación escolar, talleres de reparación y seguimiento..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Compromisos de Seguimiento y Fechas *</label>
+              <textarea id="aCompromisos" rows="2" required placeholder="Verificación en 15 días hábiles por Orientación y Coordinación..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2"></textarea>
+            </div>
+
+            <!-- Paneles de Firma Digital Directivos con Nombre Completo -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
+              <p class="font-bold text-blue-900">Firmas Directivas y Secretaría Técnica:</p>
+
+              <!-- Rectoría -->
+              <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-slate-700">1. Rectoría (Presidente CEC):</span>
+                  <button type="button" onclick="pads.rectoria.clear()" class="text-red-600 hover:underline">Limpiar</button>
+                </div>
+                <input type="text" id="nomRectoria" placeholder="Nombre completo del Rector(a)" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
+                <canvas id="padRectoria" width="400" height="75" class="w-full bg-slate-50 border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
+              </div>
+
+              <!-- Orientación -->
+              <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-slate-700">2. Orientación Escolar (Secretaría Técnica):</span>
+                  <button type="button" onclick="pads.orientacion.clear()" class="text-red-600 hover:underline">Limpiar</button>
+                </div>
+                <input type="text" id="nomOrientacion" placeholder="Nombre completo del Orientador(a)" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
+                <canvas id="padOrientacion" width="400" height="75" class="w-full bg-slate-50 border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
+              </div>
+
+              <!-- Coordinación -->
+              <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-slate-700">3. Coordinación de Convivencia:</span>
+                  <button type="button" onclick="pads.coordinacion.clear()" class="text-red-600 hover:underline">Limpiar</button>
+                </div>
+                <input type="text" id="nomCoordinacion" placeholder="Nombre completo del Coordinador(a)" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
+                <canvas id="padCoordinacion" width="400" height="75" class="w-full bg-slate-50 border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
+              </div>
+            </div>
+
+            <!-- Panel Dinámico de Firmas Opcionales de Demás Miembros del Comité -->
+            <div class="bg-blue-50/60 border border-blue-200 rounded-xl p-3 space-y-2.5">
+              <div class="flex justify-between items-center">
+                <div>
+                  <p class="font-bold text-blue-950">Firmas Opcionales Miembros Presentes:</p>
+                  <p class="text-[11px] text-slate-500">Personero, Rep. Padres, Rep. Docentes, Consejo Estudiantil</p>
+                </div>
+                <button type="button" onclick="agregarMiembroFirmante()" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px] transition">
+                  + Agregar Firmante
+                </button>
+              </div>
+              <div id="miembrosFirmantesContainer" class="space-y-2.5"></div>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
+              Firmar y Sellar Acta con Hash SHA-256
+            </button>
+          </form>
+        </div>
+
+        <!-- Vista Previa Oficial del Acta Seleccionada -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex justify-between items-center no-print">
+            <select id="selectActaVer" onchange="renderActaDetalle()" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-blue-900 bg-white"></select>
+            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-lg shadow">
+              Imprimir / Guardar PDF Oficial
+            </button>
+          </div>
+
+          <div id="actaDocumentoCard" class="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm print-clean space-y-4 text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- MODAL DE FIRMAS DIGITALES PARA EXPEDIENTE (ESTUDIANTE Y ACUDIENTE) -->
+  <div id="modalFirmasCaso" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="text-base font-bold text-blue-900">Registro de Firmas del Debido Proceso</h3>
+        <button onclick="cerrarModalFirmas()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+      </div>
+      <p id="modalCasoTitulo" class="font-semibold text-slate-700 bg-blue-50 p-2.5 rounded-lg"></p>
+
+      <div class="space-y-3">
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="font-bold text-slate-700">Firma Estudiante (Versión Libre / Compromiso):</label>
+            <button type="button" onclick="pads.casoEst.clear()" class="text-red-600 hover:underline font-semibold">Limpiar</button>
+          </div>
+          <canvas id="padCasoEst" width="460" height="105" class="w-full bg-slate-50 border-2 border-dashed border-slate-300 rounded-lg touch-none cursor-crosshair"></canvas>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="font-bold text-slate-700">Firma Acudiente / Padre de Familia (Notificación Ruta):</label>
+            <button type="button" onclick="pads.casoAcud.clear()" class="text-red-600 hover:underline font-semibold">Limpiar</button>
+          </div>
+          <canvas id="padCasoAcud" width="460" height="105" class="w-full bg-slate-50 border-2 border-dashed border-slate-300 rounded-lg touch-none cursor-crosshair"></canvas>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button onclick="cerrarModalFirmas()" class="px-4 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button onclick="guardarFirmasCaso()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg font-bold shadow">
+          Guardar Firmas en Expediente
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE DESDE config.js
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+    let COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+    let directorioEstudiantes = [];
+    let casos = [];
+    let actas = [];
+    let activeCasoFirmaId = null;
+    let miembrosFirmantesList = [];
+
+    // =========================================================================
+    // CONTROLADOR DE LIENZOS DE FIRMA DIGITAL (MOUSE + TÁCTIL)
+    // =========================================================================
+    function createSignaturePad(canvasOrId) {
+      const canvas = typeof canvasOrId === 'string' ? document.getElementById(canvasOrId) : canvasOrId;
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      let signed = false;
+
+      function getCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) * (canvas.width / rect.width),
+          y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+
+      canvas.addEventListener('mousedown', e => { drawing = true; signed = true; const p = getCoords(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = getCoords(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      window.addEventListener('mouseup', () => { drawing = false; });
+
+      canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; signed = true; const p = getCoords(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+      canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; const p = getCoords(e); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+      canvas.addEventListener('touchend', () => { drawing = false; });
+
+      return {
+        clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); signed = false; },
+        isSigned: () => signed,
+        toDataURL: () => signed ? canvas.toDataURL('image/png') : null
+      };
+    }
+
+    const pads = {
+      casoEst: createSignaturePad('padCasoEst'),
+      casoAcud: createSignaturePad('padCasoAcud'),
+      rectoria: createSignaturePad('padRectoria'),
+      orientacion: createSignaturePad('padOrientacion'),
+      coordinacion: createSignaturePad('padCoordinacion')
+    };
+
+    // =========================================================================
+    // GESTIÓN DINÁMICA DE FIRMANTES OPCIONALES DEL COMITÉ
+    // =========================================================================
+    function agregarMiembroFirmante() {
+      const uid = 'm-' + Date.now() + '-' + Math.floor(Math.random() * 100);
+      const container = document.getElementById('miembrosFirmantesContainer');
+
+      const card = document.createElement('div');
+      card.id = 'card-' + uid;
+      card.className = 'bg-white p-2.5 rounded-lg border border-blue-200 space-y-1.5';
+      card.innerHTML = `
+        <div class="flex justify-between items-center gap-2">
+          <select id="rol-${uid}" class="border border-slate-300 rounded px-2 py-1 text-xs font-semibold bg-slate-50 flex-1">
+            <option value="Personero(a) Estudiantil">Personero(a) Estudiantil</option>
+            <option value="Representante de Padres de Familia">Representante de Padres de Familia</option>
+            <option value="Representante de Docentes">Representante de Docentes</option>
+            <option value="Presidente Consejo Estudiantil">Presidente Consejo Estudiantil</option>
+            <option value="Invitado / Otro Miembro CEC">Invitado / Otro Miembro CEC</option>
+          </select>
+          <button type="button" onclick="eliminarMiembroFirmante('${uid}')" class="text-red-600 hover:underline font-bold text-[11px]">Quitar</button>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="nom-${uid}" placeholder="Nombre completo del miembro firmante *" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" />
+          <button type="button" id="clr-${uid}" class="text-[11px] text-slate-500 hover:text-red-600 shrink-0">Limpiar</button>
+        </div>
+        <canvas id="pad-${uid}" width="400" height="75" class="w-full bg-slate-50 border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
+      `;
+
+      container.appendChild(card);
+      const padObj = createSignaturePad('pad-' + uid);
+      document.getElementById('clr-' + uid).onclick = () => padObj.clear();
+      miembrosFirmantesList.push({ uid, pad: padObj });
+    }
+
+    function eliminarMiembroFirmante(uid) {
+      const el = document.getElementById('card-' + uid);
+      if (el) el.remove();
+      miembrosFirmantesList = miembrosFirmantesList.filter(m => m.uid !== uid);
+    }
+
+    async function calcularHashSHA256(texto) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(texto);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const DEMO_CASOS = [
+      {
+        id: 'caso-1',
+        colegio_id: 'tomas-carrasquilla-ied',
+        codigo_caso: 'CEC-2026-001',
+        fecha_hechos: '2026-03-14',
+        tipo_situacion: 'Tipo II',
+        categoria_siuce: 'Ciberacoso (Ciberbullying)',
+        involucrados_resumen: 'Est. D.F.G. (802) y Est. S.M.L. (802)',
+        cursos_involucrados: '802',
+        relato_hechos: 'Difusión reiterada de imágenes editadas sin consentimiento en grupo de mensajería estudiantil generando afectación emocional.',
+        pasos_protocolo: {
+          atencion_inmediata: true,
+          notificacion_acudientes: true,
+          version_libre_descargos: true,
+          medidas_proteccion: true,
+          remision_externa: false
+        },
+        entidad_remision: 'No aplica',
+        radicado_siuce: 'SIUCE-BOG-2026-4419',
+        estado_caso: 'En Comité de Convivencia',
+        firma_estudiante_b64: null,
+        firma_acudiente_b64: null,
+        hash_integridad: null
+      }
+    ];
+
+    const DEMO_ACTAS = [
+      {
+        id: 'acta-1',
+        colegio_id: 'tomas-carrasquilla-ied',
+        numero_acta: 'ACTA-CEC-2026-03',
+        fecha_sesion: '2026-03-18',
+        integrantes_presentes: 'Rectoría, Coordinación de Convivencia, Orientación Escolar, Personero Estudiantil, Representante de Padres de Familia, Representante Docentes.',
+        casos_analizados: 'Análisis integral del expediente CEC-2026-001 (Situación Tipo II - Ciberacoso curso 802).',
+        decisiones_restaurativas: '1. Retiro inmediato del material digital. 2. Jornada pedagógica de ciudadanía digital en grado 8°. 3. Acuerdo restaurativo firmado con ambas familias.',
+        compromisos_seguimiento: 'Orientación realizará dos sesiones individuales y seguimiento en 15 días hábiles.',
+        nombre_rectoria: 'Lic. Jorge Enrique Méndez',
+        nombre_orientacion: 'Psic. Andrea Carolina Beltrán',
+        nombre_coordinacion: 'Esp. Carlos Alberto Rojas',
+        firma_rectoria_b64: null,
+        firma_orientacion_b64: null,
+        firma_coordinacion_b64: null,
+        firmas_miembros_json: [
+          { rol: 'Personero(a) Estudiantil', nombre: 'Juan Sebastián Pardo (Grado 1101)', firma_b64: null },
+          { rol: 'Representante de Padres de Familia', nombre: 'María Fernanda Gutiérrez', firma_b64: null }
+        ],
+        hash_acta: '8f94e2c1a7b3d905e412c88a71b0492f6c3d1e8a5b7c9d0e2f4a6b8c1d3e5f70'
+      }
+    ];
+
+    function login(role) {
+      COLEGIO_ID = window.getColegioId();
+
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      document.getElementById('roleBadge').textContent = role === 'directivo' ? 'Directivo / Orientación' : 'Docente Comité';
+      document.getElementById('badgeInstitucion').textContent = window.SUITE_CONFIG.NOMBRE_INSTITUCION;
+
+      const dbBadge = document.getElementById('dbBadge');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+
+      document.getElementById('cFecha').valueAsDate = new Date();
+      document.getElementById('aFecha').valueAsDate = new Date();
+      cargarDatos();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    function switchTab(tab) {
+      document.getElementById('viewCasos').classList.toggle('hidden', tab !== 'casos');
+      document.getElementById('viewActas').classList.toggle('hidden', tab !== 'actas');
+      document.getElementById('tabCasos').className = tab === 'casos'
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
+        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      document.getElementById('tabActas').className = tab === 'actas'
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
+        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      if (tab === 'actas') renderActaDetalle();
+    }
+
+    async function cargarDatos() {
+      if (useCloud) {
+        const [cRes, aRes, dirRes] = await Promise.all([
+          supabaseClient.from('ley1620_casos').select('*').eq('colegio_id', COLEGIO_ID).order('created_at', { ascending: false }),
+          supabaseClient.from('ley1620_actas_comite').select('*').eq('colegio_id', COLEGIO_ID).order('created_at', { ascending: false }),
+          supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true })
+        ]);
+
+        casos = cRes.data || [];
+        actas = aRes.data || [];
+        directorioEstudiantes = (dirRes.data || []).map(e => ({
+          documento: String(e.documento || '').trim(),
+          nombre_completo: (e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`).trim().toUpperCase(),
+          curso: String(e.curso || '').trim()
+        }));
+
+        document.getElementById('dirBadge').textContent = `${directorioEstudiantes.length} estudiantes en directorio`;
+
+        const selDir = document.getElementById('selDirectorio1620');
+        if (selDir) {
+          selDir.innerHTML = '<option value="">-- Seleccionar estudiante matriculado --</option>' +
+            directorioEstudiantes.map(d => `<option value="${d.documento}">[${d.curso}] ${d.nombre_completo} (Doc: ${d.documento})</option>`).join('');
+        }
+      } else {
+        casos = [...DEMO_CASOS];
+        actas = [...DEMO_ACTAS];
+      }
+      renderCasos();
+      actualizarSelectActas();
+    }
+
+    function agregarInvolucradoDesdeDirectorio() {
+      const doc = document.getElementById('selDirectorio1620').value;
+      if (!doc) return;
+      const est = directorioEstudiantes.find(d => d.documento === doc);
+      if (!est) return;
+
+      const iniciales = est.nombre_completo.split(/\s+/).map(p => p[0] + '.').join('');
+      const etiqueta = `Est. ${iniciales} (${est.curso} • Doc: ${est.documento})`;
+
+      const inpInv = document.getElementById('cInvolucrados');
+      inpInv.value = inpInv.value.trim() ? `${inpInv.value.trim()}, ${etiqueta}` : etiqueta;
+
+      const inpCursos = document.getElementById('cCursos');
+      const cursosActuales = inpCursos.value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!cursosActuales.includes(est.curso)) {
+        cursosActuales.push(est.curso);
+        inpCursos.value = cursosActuales.join(', ');
+      }
+    }
+
+    // =========================================================================
+    // GESTIÓN DE CASOS, FIRMAS Y PROTOCOLO LEY 1620
+    // =========================================================================
+    async function guardarCaso(e) {
+      e.preventDefault();
+      const nuevo = {
+        colegio_id: COLEGIO_ID,
+        codigo_caso: document.getElementById('cCodigo').value.trim(),
+        fecha_hechos: document.getElementById('cFecha').value,
+        tipo_situacion: document.getElementById('cTipo').value,
+        categoria_siuce: document.getElementById('cCategoria').value,
+        involucrados_resumen: document.getElementById('cInvolucrados').value.trim(),
+        cursos_involucrados: document.getElementById('cCursos').value.trim(),
+        entidad_remision: document.getElementById('cEntidad').value,
+        relato_hechos: document.getElementById('cRelato').value.trim(),
+        radicado_siuce: document.getElementById('cSiuce').value.trim(),
+        pasos_protocolo: {
+          atencion_inmediata: true,
+          notificacion_acudientes: false,
+          version_libre_descargos: false,
+          medidas_proteccion: false,
+          remision_externa: false
+        },
+        estado_caso: 'Abierto - En Protocolo',
+        firma_estudiante_b64: null,
+        firma_acudiente_b64: null,
+        hash_integridad: null
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient.from('ley1620_casos').upsert([nuevo], { onConflict: 'colegio_id,codigo_caso' });
+        if (error) { alert('Error guardando caso: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        nuevo.id = 'caso-' + Date.now();
+        casos.unshift(nuevo);
+        renderCasos();
+      }
+      document.getElementById('formCaso').reset();
+      document.getElementById('cFecha').valueAsDate = new Date();
+    }
+
+    function abrirModalFirmas(id) {
+      const caso = casos.find(c => c.id === id);
+      if (!caso || caso.estado_caso === 'Cerrado y Sellado') return;
+      activeCasoFirmaId = id;
+      document.getElementById('modalCasoTitulo').textContent = `Expediente ${caso.codigo_caso} • ${caso.involucrados_resumen}`;
+      pads.casoEst.clear();
+      pads.casoAcud.clear();
+      document.getElementById('modalFirmasCaso').classList.remove('hidden');
+    }
+
+    function cerrarModalFirmas() {
+      document.getElementById('modalFirmasCaso').classList.add('hidden');
+      activeCasoFirmaId = null;
+    }
+
+    async function guardarFirmasCaso() {
+      if (!activeCasoFirmaId) return;
+      const caso = casos.find(c => c.id === activeCasoFirmaId);
+      const fEst = pads.casoEst.toDataURL() || caso.firma_estudiante_b64;
+      const fAcud = pads.casoAcud.toDataURL() || caso.firma_acudiente_b64;
+
+      if (!fEst && !fAcud) {
+        alert('Por favor realice al menos una firma (Estudiante o Acudiente) antes de guardar.');
+        return;
+      }
+
+      const updates = {
+        firma_estudiante_b64: fEst,
+        firma_acudiente_b64: fAcud,
+        fecha_firmas_caso: new Date().toISOString(),
+        pasos_protocolo: {
+          ...caso.pasos_protocolo,
+          version_libre_descargos: Boolean(fEst) || caso.pasos_protocolo.version_libre_descargos,
+          notificacion_acudientes: Boolean(fAcud) || caso.pasos_protocolo.notificacion_acudientes
+        }
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient.from('ley1620_casos').update(updates).eq('id', activeCasoFirmaId);
+        if (error) { alert('Error guardando firmas: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        Object.assign(caso, updates);
+        renderCasos();
+      }
+      cerrarModalFirmas();
+    }
+
+    async function togglePaso(id, pasoKey) {
+      const caso = casos.find(c => c.id === id);
+      if (!caso || caso.estado_caso === 'Cerrado y Sellado') return;
+
+      const updatedPasos = { ...caso.pasos_protocolo, [pasoKey]: !caso.pasos_protocolo[pasoKey] };
+
+      if (useCloud) {
+        await supabaseClient.from('ley1620_casos').update({ pasos_protocolo: updatedPasos }).eq('id', id);
+        await cargarDatos();
+      } else {
+        caso.pasos_protocolo = updatedPasos;
+        renderCasos();
+      }
+    }
+
+    async function sellarCaso(id) {
+      const caso = casos.find(c => c.id === id);
+      if (!caso) return;
+
+      const confirmacion = confirm('Al sellar el caso con Hash SHA-256 se bloquean ediciones y firmas futuras para garantizar integridad jurídica. ¿Desea continuar?');
+      if (!confirmacion) return;
+
+      const cadenaCanonical = JSON.stringify({
+        colegio: caso.colegio_id,
+        codigo: caso.codigo_caso,
+        fecha: caso.fecha_hechos,
+        tipo: caso.tipo_situacion,
+        relato: caso.relato_hechos,
+        pasos: caso.pasos_protocolo,
+        firmaEst: Boolean(caso.firma_estudiante_b64),
+        firmaAcud: Boolean(caso.firma_acudiente_b64)
+      });
+      const hash = await calcularHashSHA256(cadenaCanonical);
+
+      if (useCloud) {
+        await supabaseClient.from('ley1620_casos').update({ estado_caso: 'Cerrado y Sellado', hash_integridad: hash }).eq('id', id);
+        await cargarDatos();
+      } else {
+        caso.estado_caso = 'Cerrado y Sellado';
+        caso.hash_integridad = hash;
+        renderCasos();
+      }
+    }
+
+    function renderCasos() {
+      document.getElementById('casosCountBadge').textContent = `${casos.length} casos`;
+      const container = document.getElementById('casosContainer');
+
+      if (!casos.length) {
+        container.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">No hay situaciones Tipo II o Tipo III registradas.</p>';
+        return;
+      }
+
+      const etiquetasPasos = [
+        { key: 'atencion_inmediata', label: '1. Atención inmediata y garantía de salud' },
+        { key: 'notificacion_acudientes', label: '2. Notificación formal a padres/acudientes' },
+        { key: 'version_libre_descargos', label: '3. Versión libre y debido proceso' },
+        { key: 'medidas_proteccion', label: '4. Medidas de protección y no repetición' },
+        { key: 'remision_externa', label: '5. Remisión externa / Reporte SIUCE' }
+      ];
+
+      container.innerHTML = casos.map(c => {
+        const sellado = c.estado_caso === 'Cerrado y Sellado';
+        const badgeTipo = c.tipo_situacion === 'Tipo III'
+          ? 'bg-red-100 text-red-800 border-red-300'
+          : 'bg-amber-100 text-amber-800 border-amber-300';
+
+        return `
+          <div class="border ${sellado ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200'} rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-extrabold text-blue-950 text-sm">${c.codigo_caso}</span>
+                  <span class="border px-2 py-0.5 rounded text-[11px] font-bold ${badgeTipo}">${c.tipo_situacion}</span>
+                  <span class="text-xs font-semibold text-slate-600">${c.categoria_siuce}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Fecha: <strong>${c.fecha_hechos}</strong> • Cursos: <strong>${c.cursos_involucrados}</strong> • Involucrados: ${c.involucrados_resumen}</p>
+              </div>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full ${sellado ? 'bg-emerald-700 text-white' : 'bg-blue-100 text-blue-900'}">
+                ${c.estado_caso}
+              </span>
+            </div>
+
+            <p class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100">${c.relato_hechos}</p>
+
+            ${(c.firma_estudiante_b64 || c.firma_acudiente_b64) ? `
+              <div class="grid grid-cols-2 gap-3 bg-white p-2.5 rounded-lg border border-slate-200 text-center text-[11px]">
+                <div>
+                  ${c.firma_estudiante_b64 ? `<img src="${c.firma_estudiante_b64}" class="h-12 mx-auto border-b border-slate-300" />` : '<div class="h-12 flex items-center justify-center text-slate-300">Pendiente</div>'}
+                  <p class="font-semibold text-slate-600 mt-1">Firma Estudiante</p>
+                </div>
+                <div>
+                  ${c.firma_acudiente_b64 ? `<img src="${c.firma_acudiente_b64}" class="h-12 mx-auto border-b border-slate-300" />` : '<div class="h-12 flex items-center justify-center text-slate-300">Pendiente</div>'}
+                  <p class="font-semibold text-slate-600 mt-1">Firma Acudiente</p>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+              ${etiquetasPasos.map(p => `
+                <label class="flex items-center gap-2 p-1.5 rounded border ${c.pasos_protocolo[p.key] ? 'bg-blue-50 border-blue-200 text-blue-950 font-semibold' : 'bg-white border-slate-200 text-slate-600'} ${sellado ? 'opacity-80' : 'cursor-pointer'}">
+                  <input type="checkbox" ${c.pasos_protocolo[p.key] ? 'checked' : ''} ${sellado ? 'disabled' : ''} onchange="togglePaso('${c.id}', '${p.key}')" />
+                  <span>${p.label}</span>
+                </label>
+              `).join('')}
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+              <div class="text-slate-500">
+                <span>Entidad: <strong>${c.entidad_remision}</strong></span>
+                ${c.radicado_siuce ? ` • SIUCE: <strong class="text-blue-900">${c.radicado_siuce}</strong>` : ''}
+              </div>
+              ${!sellado ? `
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="abrirModalFirmas('${c.id}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3 py-1.5 rounded-lg transition">
+                    Firmar (Est. / Acudiente)
+                  </button>
+                  <button onclick="sellarCaso('${c.id}')" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-3 py-1.5 rounded-lg transition">
+                    Sellar SHA-256
+                  </button>
+                </div>
+              ` : `
+                <span class="text-[10px] font-mono bg-slate-100 text-slate-700 px-2 py-1 rounded border">
+                  SHA-256: ${c.hash_integridad.substring(0, 24)}...
+                </span>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // ACTAS DEL COMITÉ DE CONVIVENCIA CON FIRMAS DIGITALES Y NOMBRES
+    // =========================================================================
+    async function guardarActaComite(e) {
+      e.preventDefault();
+
+      const miembrosExtra = [];
+      for (const item of miembrosFirmantesList) {
+        const rolEl = document.getElementById('rol-' + item.uid);
+        const nomEl = document.getElementById('nom-' + item.uid);
+        if (nomEl && nomEl.value.trim()) {
+          miembrosExtra.push({
+            rol: rolEl ? rolEl.value : 'Miembro Comité',
+            nombre: nomEl.value.trim(),
+            firma_b64: item.pad.toDataURL()
+          });
+        }
+      }
+
+      const payload = {
+        colegio_id: COLEGIO_ID,
+        numero_acta: document.getElementById('aNumero').value.trim(),
+        fecha_sesion: document.getElementById('aFecha').value,
+        integrantes_presentes: document.getElementById('aIntegrantes').value.trim(),
+        casos_analizados: document.getElementById('aCasos').value.trim(),
+        decisiones_restaurativas: document.getElementById('aDecisiones').value.trim(),
+        compromisos_seguimiento: document.getElementById('aCompromisos').value.trim(),
+        nombre_rectoria: document.getElementById('nomRectoria').value.trim(),
+        nombre_orientacion: document.getElementById('nomOrientacion').value.trim(),
+        nombre_coordinacion: document.getElementById('nomCoordinacion').value.trim(),
+        firma_rectoria_b64: pads.rectoria.toDataURL(),
+        firma_orientacion_b64: pads.orientacion.toDataURL(),
+        firma_coordinacion_b64: pads.coordinacion.toDataURL(),
+        firmas_miembros_json: miembrosExtra
+      };
+
+      payload.hash_acta = await calcularHashSHA256(JSON.stringify(payload));
+
+      if (useCloud) {
+        const { error } = await supabaseClient.from('ley1620_actas_comite').upsert([payload], { onConflict: 'colegio_id,numero_acta' });
+        if (error) { alert('Error guardando acta: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        payload.id = 'acta-' + Date.now();
+        actas.unshift(payload);
+        actualizarSelectActas();
+      }
+
+      document.getElementById('formActa').reset();
+      pads.rectoria.clear();
+      pads.orientacion.clear();
+      pads.coordinacion.clear();
+      document.getElementById('miembrosFirmantesContainer').innerHTML = '';
+      miembrosFirmantesList = [];
+      document.getElementById('aFecha').valueAsDate = new Date();
+    }
+
+    function actualizarSelectActas() {
+      const sel = document.getElementById('selectActaVer');
+      sel.innerHTML = actas.map(a => `<option value="${a.id}">${a.numero_acta} (${a.fecha_sesion})</option>`).join('');
+      renderActaDetalle();
+    }
+
+    function renderActaDetalle() {
+      const selId = document.getElementById('selectActaVer').value;
+      const acta = actas.find(a => a.id === selId) || actas[0];
+      const card = document.getElementById('actaDocumentoCard');
+
+      if (!acta) {
+        card.innerHTML = '<p class="text-slate-400 text-center py-8">No hay actas registradas aún.</p>';
+        return;
+      }
+
+      const miembrosOpcionales = Array.isArray(acta.firmas_miembros_json) ? acta.firmas_miembros_json : [];
+
+      card.innerHTML = `
+        <div class="border-b-2 border-blue-900 pb-3 flex justify-between items-center">
+          <div>
+            <p class="font-bold text-blue-800 uppercase">Ley 1620 de 2013 • Comité Escolar de Convivencia</p>
+            <h3 class="text-lg font-extrabold text-slate-900">${acta.numero_acta}</h3>
+          </div>
+          <div class="text-right">
+            <p class="font-bold text-slate-700">Fecha: ${acta.fecha_sesion}</p>
+            <p class="text-slate-500">Institución: ${acta.colegio_id}</p>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <p class="font-bold text-blue-900 uppercase mb-1">1. Verificación de Quórum e Integrantes Presentes</p>
+            <p class="text-slate-700 leading-relaxed">${acta.integrantes_presentes}</p>
+          </div>
+
+          <div>
+            <p class="font-bold text-blue-900 uppercase mb-1">2. Casos de la Ruta de Atención Analizados</p>
+            <p class="text-slate-700 leading-relaxed">${acta.casos_analizados}</p>
+          </div>
+
+          <div>
+            <p class="font-bold text-blue-900 uppercase mb-1">3. Decisiones Pedagógicas y Medidas Restaurativas</p>
+            <p class="text-slate-700 leading-relaxed">${acta.decisiones_restaurativas}</p>
+          </div>
+
+          <div>
+            <p class="font-bold text-blue-900 uppercase mb-1">4. Compromisos y Cronograma de Seguimiento</p>
+            <p class="text-slate-700 leading-relaxed">${acta.compromisos_seguimiento}</p>
+          </div>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 mt-4">
+          <p class="font-bold text-emerald-900 text-[11px]">SELLO DE INTEGRIDAD CRIPTOGRÁFICA (SHA-256)</p>
+          <p class="font-mono text-[10px] text-emerald-800 break-all mt-0.5">${acta.hash_acta}</p>
+        </div>
+
+        <!-- Bloque Principal de Firmas Directivas con Nombre Completo -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 text-center">
+          <div>
+            ${acta.firma_rectoria_b64 ? `<img src="${acta.firma_rectoria_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+            <div class="border-t border-slate-400 pt-1">
+              <p class="font-bold text-slate-900">${acta.nombre_rectoria || '___________________________'}</p>
+              <p class="font-semibold text-blue-900">Rectoría</p>
+              <p class="text-slate-500 text-[11px]">Presidente CEC</p>
+            </div>
+          </div>
+          <div>
+            ${acta.firma_orientacion_b64 ? `<img src="${acta.firma_orientacion_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+            <div class="border-t border-slate-400 pt-1">
+              <p class="font-bold text-slate-900">${acta.nombre_orientacion || '___________________________'}</p>
+              <p class="font-semibold text-blue-900">Orientación Escolar</p>
+              <p class="text-slate-500 text-[11px]">Secretaría Técnica</p>
+            </div>
+          </div>
+          <div>
+            ${acta.firma_coordinacion_b64 ? `<img src="${acta.firma_coordinacion_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+            <div class="border-t border-slate-400 pt-1">
+              <p class="font-bold text-slate-900">${acta.nombre_coordinacion || '___________________________'}</p>
+              <p class="font-semibold text-blue-900">Coord. Convivencia</p>
+              <p class="text-slate-500 text-[11px]">Seguimiento Ruta</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloque de Firmas Opcionales de Demás Miembros Presentes -->
+        ${miembrosOpcionales.length > 0 ? `
+          <div class="pt-4 border-t border-slate-100">
+            <p class="text-[11px] font-bold uppercase text-slate-500 mb-3 text-center">Otros Miembros del Comité de Convivencia Presentes</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
+              ${miembrosOpcionales.map(m => `
+                <div>
+                  ${m.firma_b64 ? `<img src="${m.firma_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+                  <div class="border-t border-slate-400 pt-1">
+                    <p class="font-bold text-slate-900">${m.nombre}</p>
+                    <p class="font-semibold text-blue-900">${m.rol}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'directivo', orientacion: 'directivo', docente: 'docente' },
+      entrar: (rol) => login(rol)
+    });
+  </script>
+</body>
+</html>

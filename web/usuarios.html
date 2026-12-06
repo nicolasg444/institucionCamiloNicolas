@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Usuarios y accesos | Suite Escolar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+  <style>
+    .campo { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; font-size: 14px; background: #fff; }
+    .campo:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 4px rgba(37, 99, 235, .12); }
+    .pestana[aria-selected="true"] { background: #10224a; color: #fff; }
+    .codigo { font-family: ui-monospace, Consolas, monospace; letter-spacing: .18em; font-weight: 800; }
+    #zonaImpresion { display: none; }
+    @media print {
+      body > *:not(#zonaImpresion) { display: none !important; }
+      #zonaImpresion { display: block; }
+      .tirilla { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Usuarios y accesos</h1>
+        <p class="text-sm text-slate-500">Cree las cuentas del personal, entregue los códigos a las familias y restablezca contraseñas olvidadas.</p>
+      </div>
+      <div id="pestanas" role="tablist" class="hidden inline-flex bg-white border border-slate-200 rounded-xl p-1 gap-1 text-sm font-semibold">
+        <button role="tab" data-tab="personal" aria-selected="true" class="pestana px-4 py-2 rounded-lg">Personal del colegio</button>
+        <button role="tab" data-tab="familias" aria-selected="false" class="pestana px-4 py-2 rounded-lg">Familias</button>
+      </div>
+    </div>
+
+    <!-- Aviso: cuentas aún no instaladas -->
+    <section id="sinCuentas" class="hidden bg-white border border-amber-300 rounded-2xl p-6 space-y-3">
+      <h2 class="text-lg font-bold text-amber-900">Las cuentas individuales aún no están activadas</h2>
+      <p class="text-sm text-slate-600">Hoy la plataforma funciona con una contraseña por perfil. Para que cada persona tenga su propia cuenta:</p>
+      <ol class="list-decimal pl-5 text-sm text-slate-700 space-y-1">
+        <li>En Supabase → <strong>SQL Editor</strong>, ejecute <code>supabase/01_tablas_y_sincronizacion.sql</code> y luego <code>supabase/02_cuentas_y_seguridad.sql</code>.</li>
+        <li>En el mismo editor, ejecute la última línea de ese archivo con el documento y el nombre del rector(a). Le mostrará un código.</li>
+        <li>En el inicio de la plataforma, el rector(a) elige <strong>Personal del colegio → "Use su código"</strong> y crea su contraseña.</li>
+      </ol>
+      <p class="text-sm text-slate-600">La plataforma detecta la instalación sola. El paso a paso completo está en <code>docs/DESPLIEGUE.md</code>.</p>
+    </section>
+
+    <!-- ================= PERSONAL ================= -->
+    <section id="vistaPersonal" class="hidden space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="resumenPersonal"></div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl">
+        <div class="p-4 flex flex-col lg:flex-row gap-3 lg:items-center justify-between border-b border-slate-100">
+          <div class="flex flex-wrap gap-2">
+            <input id="buscarPersonal" type="search" placeholder="Buscar por nombre o documento…" class="campo !w-64" />
+            <select id="filtroRol" class="campo !w-48">
+              <option value="">Todos los perfiles</option>
+              <option value="directivo">Directivos</option>
+              <option value="docente">Docentes</option>
+              <option value="orientacion">Orientación</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnPlantilla" class="text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3 py-2">Descargar plantilla</button>
+            <label class="text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3 py-2 cursor-pointer">
+              Importar desde Excel <input id="inExcel" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+            <button id="btnPendientes" class="text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3 py-2">Imprimir códigos pendientes</button>
+            <button id="btnNuevaPersona" class="text-sm font-semibold bg-[#10224a] hover:bg-[#17306a] text-white rounded-lg px-4 py-2">+ Agregar persona</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+              <tr>
+                <th class="text-left p-3">Nombre</th>
+                <th class="text-left p-3">Documento</th>
+                <th class="text-left p-3">Perfil</th>
+                <th class="text-left p-3">Estado</th>
+                <th class="text-left p-3">Último ingreso</th>
+                <th class="text-right p-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaPersonal" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= FAMILIAS ================= -->
+    <section id="vistaFamilias" class="hidden space-y-4">
+      <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-sm text-blue-950 leading-relaxed">
+        <strong>¿Cómo entran las familias?</strong> Cada estudiante tiene un <strong>código</strong>. Entréguelo impreso (en la matrícula o con el boletín)
+        o por WhatsApp. El acudiente entra a la plataforma, elige <strong>Familias → "Soy familia nueva"</strong>, escribe el documento del
+        estudiante y el código, y crea su propia contraseña. Un mismo código sirve para hasta 4 acudientes del estudiante.
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="resumenFamilias"></div>
+      <div class="bg-white border border-slate-200 rounded-2xl">
+        <div class="p-4 flex flex-col lg:flex-row gap-3 lg:items-center justify-between border-b border-slate-100">
+          <div class="flex flex-wrap gap-2">
+            <input id="buscarFamilia" type="search" placeholder="Buscar estudiante, documento o acudiente…" class="campo !w-72" />
+            <select id="filtroCurso" class="campo !w-40"><option value="">Todos los cursos</option></select>
+            <select id="filtroRegistro" class="campo !w-52">
+              <option value="">Todos</option>
+              <option value="sin">Sin acudiente registrado</option>
+              <option value="con">Con acudiente registrado</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnExcelCodigos" class="text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3 py-2">Descargar en Excel</button>
+            <button id="btnImprimirCodigos" class="text-sm font-semibold bg-[#10224a] hover:bg-[#17306a] text-white rounded-lg px-4 py-2">Imprimir códigos</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+              <tr>
+                <th class="text-left p-3">Estudiante</th>
+                <th class="text-left p-3">Curso</th>
+                <th class="text-left p-3">Código</th>
+                <th class="text-left p-3">Acudientes con cuenta</th>
+                <th class="text-right p-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaFamilias" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Ventana: crear / editar persona -->
+  <div id="modalPersona" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="formPersona" class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4" novalidate>
+      <div class="flex justify-between items-start">
+        <h3 id="tituloPersona" class="text-lg font-bold text-slate-900">Agregar persona</h3>
+        <button type="button" data-cerrar class="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
+      </div>
+      <input type="hidden" id="pId" />
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pNombre">Nombre completo</label>
+          <input id="pNombre" class="campo" placeholder="Como aparecerá en notas y actas" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pDocumento">Número de documento</label>
+          <input id="pDocumento" inputmode="numeric" class="campo" placeholder="Con él ingresará" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pRol">Perfil</label>
+          <select id="pRol" class="campo">
+            <option value="docente">Docente</option>
+            <option value="directivo">Directivo (rectoría, coordinación, secretaría)</option>
+            <option value="orientacion">Orientación</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pCorreo">Correo <span class="font-normal text-slate-400">(opcional)</span></label>
+          <input id="pCorreo" type="email" class="campo" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pTelefono">Celular <span class="font-normal text-slate-400">(para WhatsApp)</span></label>
+          <input id="pTelefono" inputmode="tel" class="campo" />
+        </div>
+      </div>
+      <p id="errorPersona" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-cerrar class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button id="btnGuardarPersona" type="submit" class="px-4 py-2 text-sm font-semibold bg-[#10224a] hover:bg-[#17306a] text-white rounded-lg">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Ventana: entregar código -->
+  <div id="modalCodigo" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">✓</div>
+      <h3 id="cdTitulo" class="text-lg font-bold text-slate-900"></h3>
+      <p id="cdSub" class="text-sm text-slate-500"></p>
+      <p id="cdCodigo" class="codigo text-4xl text-[#10224a] bg-slate-100 rounded-xl py-4"></p>
+      <p id="cdInstrucciones" class="text-sm text-slate-600 text-left bg-slate-50 rounded-xl p-3 leading-relaxed"></p>
+      <div class="grid grid-cols-3 gap-2 text-sm font-semibold">
+        <button id="cdCopiar" class="border border-slate-300 hover:bg-slate-50 rounded-lg py-2">Copiar mensaje</button>
+        <a id="cdWhatsapp" target="_blank" rel="noopener" class="border border-emerald-300 text-emerald-800 hover:bg-emerald-50 rounded-lg py-2">WhatsApp</a>
+        <button id="cdImprimir" class="border border-slate-300 hover:bg-slate-50 rounded-lg py-2">Imprimir</button>
+      </div>
+      <button data-cerrar class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-2.5 rounded-xl">Listo</button>
+    </div>
+  </div>
+
+  <div id="zonaImpresion"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const esc = Suite.esc;
+      const CFG = window.SUITE_CONFIG;
+      const ETIQUETA_ROL = { directivo: 'Directivo', docente: 'Docente', orientacion: 'Orientación', acudiente: 'Familia' };
+      const COLOR_ROL = { directivo: 'bg-indigo-100 text-indigo-800', docente: 'bg-blue-100 text-blue-800', orientacion: 'bg-rose-100 text-rose-800' };
+      const COLEGIO = CFG.NOMBRE_INSTITUCION.replace(/\.$/, '');
+      const urlPlataforma = () => location.href.replace(/usuarios\.html.*$/, 'index.html');
+      let usuarios = [];
+      let familias = [];
+      let tab = 'personal';
+
+      // ------------------------------------------------------------------
+      // Utilidades
+      // ------------------------------------------------------------------
+      const $ = id => document.getElementById(id);
+      const tarjeta = (titulo, valor, detalle, color) => `
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">${titulo}</p>
+          <p class="text-2xl font-extrabold mt-1 ${color || 'text-slate-900'}">${valor}</p>
+          <p class="text-xs text-slate-400">${detalle}</p>
+        </div>`;
+      const fecha = f => f ? new Date(f).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+      const telefonoWa = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 ? '57' + d : d; };
+      function abrir(id) { $(id).classList.remove('hidden'); }
+      function cerrar(id) { $(id).classList.add('hidden'); }
+      document.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', e => e.target.closest('.fixed').classList.add('hidden')));
+
+      function imprimir(html) {
+        $('zonaImpresion').innerHTML = html;
+        window.print();
+      }
+
+      function mensajePersonal(u, codigo) {
+        return `Hola ${u.nombre}. Ya tiene cuenta en la plataforma del ${COLEGIO}.\n` +
+          `1) Entre a ${urlPlataforma()}\n2) Elija "Personal del colegio" y pulse "¿Primera vez u olvidó su contraseña? Use su código".\n` +
+          `3) Documento: ${u.documento} · Código: ${codigo}\n4) Cree su contraseña. El código vence en 30 días.`;
+      }
+      function mensajeFamilia(f) {
+        return `Familia de ${f.nombre} (curso ${f.curso}): para consultar notas, observador y comunicados del ${COLEGIO}:\n` +
+          `1) Entre a ${urlPlataforma()}?familia=nueva\n2) Documento del estudiante: ${f.documento}\n3) Código: ${f.codigo}\n` +
+          `4) Escriba sus datos y cree su contraseña. Después entrará con su cédula.`;
+      }
+
+      function mostrarCodigo(titulo, sub, codigo, mensaje, telefono, htmlImpresion) {
+        $('cdTitulo').textContent = titulo;
+        $('cdSub').textContent = sub;
+        $('cdCodigo').textContent = codigo;
+        $('cdInstrucciones').innerHTML = esc(mensaje).replace(/\n/g, '<br>');
+        $('cdCopiar').onclick = () => navigator.clipboard.writeText(mensaje).then(() => Suite.aviso('Mensaje copiado.', 'ok'));
+        $('cdWhatsapp').href = 'https://wa.me/' + telefonoWa(telefono) + '?text=' + encodeURIComponent(mensaje);
+        $('cdImprimir').onclick = () => imprimir(htmlImpresion);
+        abrir('modalCodigo');
+      }
+
+      // ------------------------------------------------------------------
+      // PERSONAL
+      // ------------------------------------------------------------------
+      async function cargarPersonal() {
+        usuarios = await Suite.llamar('suite_admin_usuarios') || [];
+        pintarPersonal();
+      }
+
+      function estadoCuenta(u) {
+        if (!u.activo) return '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">Desactivada</span>';
+        if (u.codigo) return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">${u.activada ? 'Código nuevo' : 'Pendiente'}: <span class="codigo">${esc(u.codigo)}</span></span>`;
+        return '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Activa</span>';
+      }
+
+      function pintarPersonal() {
+        const personal = usuarios.filter(u => u.tipo === 'personal');
+        const yo = Suite.sesion();
+        $('resumenPersonal').innerHTML =
+          tarjeta('Cuentas del personal', personal.length, 'Directivos, docentes y orientación') +
+          tarjeta('Activas', personal.filter(u => u.activo && u.activada).length, 'Ya crearon su contraseña', 'text-emerald-700') +
+          tarjeta('Pendientes', personal.filter(u => u.activo && !u.activada).length, 'Aún no usan su código', 'text-amber-600') +
+          tarjeta('Familias con cuenta', usuarios.filter(u => u.tipo === 'familia').length, 'Acudientes registrados', 'text-blue-700');
+
+        const q = $('buscarPersonal').value.toLowerCase().trim();
+        const rol = $('filtroRol').value;
+        const lista = personal.filter(u => (!rol || u.rol === rol) && (!q || (u.nombre + ' ' + u.documento).toLowerCase().includes(q)));
+        if (!lista.length) {
+          $('tablaPersonal').innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">${personal.length ? 'No hay resultados con ese filtro.' : 'Aún no hay cuentas. Use "+ Agregar persona" o "Importar desde Excel".'}</td></tr>`;
+          return;
+        }
+        $('tablaPersonal').innerHTML = lista.map(u => `
+          <tr class="hover:bg-slate-50 ${u.activo ? '' : 'opacity-60'}">
+            <td class="p-3 font-semibold text-slate-900">${esc(u.nombre)}${u.id === yo.usuario_id ? ' <span class="text-xs text-slate-400">(usted)</span>' : ''}
+              <span class="block text-xs font-normal text-slate-400">${esc(u.correo || '')}</span></td>
+            <td class="p-3 font-mono text-slate-600">${esc(u.documento)}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${COLOR_ROL[u.rol] || ''}">${ETIQUETA_ROL[u.rol]}</span></td>
+            <td class="p-3">${estadoCuenta(u)}</td>
+            <td class="p-3 text-slate-500">${fecha(u.ultimo_ingreso)}</td>
+            <td class="p-3 text-right whitespace-nowrap space-x-2 text-sm font-semibold">
+              <button class="text-blue-700 hover:underline" data-editar="${u.id}">Editar</button>
+              <button class="text-amber-700 hover:underline" data-codigo="${u.id}">${u.codigo ? 'Ver código' : 'Nuevo código'}</button>
+              ${u.id === yo.usuario_id ? '' : `<button class="${u.activo ? 'text-red-600' : 'text-emerald-700'} hover:underline" data-estado="${u.id}">${u.activo ? 'Desactivar' : 'Reactivar'}</button>`}
+            </td>
+          </tr>`).join('');
+      }
+
+      $('tablaPersonal').addEventListener('click', async e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        const u = usuarios.find(x => x.id === (b.dataset.editar || b.dataset.codigo || b.dataset.estado));
+        if (!u) return;
+        try {
+          if (b.dataset.editar) return abrirPersona(u);
+          if (b.dataset.codigo) {
+            let codigo = u.codigo;
+            if (!codigo) {
+              if (!confirm(`¿Generar un código nuevo para ${u.nombre}?\nÚselo si olvidó su contraseña. Su contraseña actual seguirá funcionando hasta que use el código.`)) return;
+              codigo = (await Suite.llamar('suite_admin_nuevo_codigo', { p_id: u.id })).codigo;
+              await cargarPersonal();
+            }
+            return entregarCodigoPersonal(u, codigo);
+          }
+          if (b.dataset.estado) {
+            const activar = !u.activo;
+            if (!activar && !confirm(`¿Desactivar la cuenta de ${u.nombre}?\nNo podrá entrar a la plataforma. Sus registros se conservan.`)) return;
+            await Suite.llamar('suite_admin_estado_usuario', { p_id: u.id, p_activo: activar });
+            Suite.aviso(activar ? 'Cuenta reactivada.' : 'Cuenta desactivada.', 'ok');
+            await cargarPersonal();
+          }
+        } catch (err) { Suite.aviso(err.message, 'error'); }
+      });
+
+      function entregarCodigoPersonal(u, codigo) {
+        const msg = mensajePersonal(u, codigo);
+        mostrarCodigo('Código de ' + u.nombre, 'Entréguelo personalmente o envíelo por WhatsApp.', codigo, msg, u.telefono,
+          tirillasPersonal([{ ...u, codigo }]));
+      }
+
+      function abrirPersona(u) {
+        $('tituloPersona').textContent = u ? 'Editar cuenta' : 'Agregar persona';
+        $('pId').value = u ? u.id : '';
+        $('pNombre').value = u ? u.nombre : '';
+        $('pDocumento').value = u ? u.documento : '';
+        $('pRol').value = u ? u.rol : 'docente';
+        $('pCorreo').value = u ? (u.correo || '') : '';
+        $('pTelefono').value = u ? (u.telefono || '') : '';
+        $('errorPersona').classList.add('hidden');
+        abrir('modalPersona');
+        setTimeout(() => $('pNombre').focus(), 50);
+      }
+      $('btnNuevaPersona').addEventListener('click', () => abrirPersona(null));
+
+      $('formPersona').addEventListener('submit', async e => {
+        e.preventDefault();
+        const btn = $('btnGuardarPersona');
+        btn.disabled = true;
+        try {
+          const datos = { p_id: $('pId').value || null, p_nombre: $('pNombre').value, p_documento: $('pDocumento').value,
+            p_rol: $('pRol').value, p_correo: $('pCorreo').value, p_telefono: $('pTelefono').value };
+          const r = await Suite.llamar('suite_admin_guardar_usuario', datos);
+          cerrar('modalPersona');
+          await cargarPersonal();
+          if (r.codigo) {
+            entregarCodigoPersonal({ nombre: datos.p_nombre.trim(), documento: datos.p_documento.trim(), telefono: datos.p_telefono, rol: datos.p_rol }, r.codigo);
+          } else {
+            Suite.aviso('Cambios guardados.', 'ok');
+          }
+        } catch (err) {
+          $('errorPersona').textContent = err.message;
+          $('errorPersona').classList.remove('hidden');
+        } finally { btn.disabled = false; }
+      });
+
+      // Importación masiva
+      $('btnPlantilla').addEventListener('click', () => {
+        const ws = XLSX.utils.json_to_sheet([
+          { nombre: 'Nombre Apellido Docente', documento: '52123456', rol: 'Docente', correo: '', telefono: '3001234567' },
+          { nombre: 'Nombre Apellido Coordinador', documento: '79123456', rol: 'Directivo', correo: '', telefono: '' },
+          { nombre: 'Nombre Apellido Orientadora', documento: '1012345678', rol: 'Orientación', correo: '', telefono: '' }
+        ]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Personal');
+        XLSX.writeFile(wb, 'Plantilla_Personal.xlsx');
+      });
+      $('inExcel').addEventListener('change', e => {
+        const archivo = e.target.files[0];
+        e.target.value = '';
+        if (!archivo) return;
+        const lector = new FileReader();
+        lector.onload = async ev => {
+          try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }).map(f => {
+              const n = {};
+              Object.keys(f).forEach(k => n[k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()] = String(f[k]).trim());
+              return { nombre: n.nombre || n['nombre completo'] || '', documento: n.documento || n.cedula || '', rol: n.rol || n.perfil || 'docente',
+                correo: n.correo || n.email || '', telefono: n.telefono || n.celular || '' };
+            }).filter(f => f.nombre || f.documento);
+            if (!filas.length) throw new Error('El archivo no tiene filas. Use la plantilla.');
+            if (!confirm(`Se crearán ${filas.length} cuentas. ¿Continuar?`)) return;
+            const r = await Suite.llamar('suite_admin_importar_personal', { p_filas: filas });
+            await cargarPersonal();
+            const creadas = r.filter(x => x.resultado === 'Creada');
+            const conError = r.filter(x => x.resultado !== 'Creada');
+            alert(`Cuentas creadas: ${creadas.length}` + (conError.length ? `\n\nNo creadas (${conError.length}):\n` + conError.map(x => `• ${x.nombre || x.documento}: ${x.resultado}`).join('\n') : '') +
+              (creadas.length ? '\n\nA continuación puede imprimir los códigos para entregarlos.' : ''));
+            if (creadas.length) imprimir(tirillasPersonal(creadas));
+          } catch (err) { Suite.aviso(err.message, 'error'); }
+        };
+        lector.readAsArrayBuffer(archivo);
+      });
+
+      $('btnPendientes').addEventListener('click', () => {
+        const pendientes = usuarios.filter(u => u.tipo === 'personal' && u.activo && u.codigo);
+        if (!pendientes.length) return Suite.aviso('No hay códigos pendientes por entregar.', 'info');
+        imprimir(tirillasPersonal(pendientes));
+      });
+
+      function tirillasPersonal(lista) {
+        return encabezadoImpresion('Códigos de activación del personal') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + lista.map(u => `
+          <div class="tirilla" style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px">
+            <strong style="font-size:14px">${esc(u.nombre)}</strong> · ${esc(ETIQUETA_ROL[u.rol] || '')}<br>
+            Documento: <strong>${esc(u.documento)}</strong><br>
+            Código: <span style="font:800 20px monospace;letter-spacing:4px">${esc(u.codigo)}</span><br>
+            <span style="color:#475569">Entre a ${esc(urlPlataforma())} → Personal del colegio → "Use su código" y cree su contraseña. Vence en 30 días.</span>
+          </div>`).join('') + '</div>';
+      }
+
+      // ------------------------------------------------------------------
+      // FAMILIAS
+      // ------------------------------------------------------------------
+      async function cargarFamilias(regenerar) {
+        familias = await Suite.llamar('suite_admin_codigos_familias', { p_regenerar: regenerar || null }) || [];
+        const cursos = [...new Set(familias.map(f => f.curso).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+        const sel = $('filtroCurso');
+        const actual = sel.value;
+        sel.innerHTML = '<option value="">Todos los cursos</option>' + cursos.map(c => `<option>${esc(c)}</option>`).join('');
+        sel.value = actual;
+        pintarFamilias();
+      }
+
+      function familiasFiltradas() {
+        const q = $('buscarFamilia').value.toLowerCase().trim();
+        const curso = $('filtroCurso').value;
+        const reg = $('filtroRegistro').value;
+        return familias.filter(f => (!curso || f.curso === curso)
+          && (!reg || (reg === 'sin' ? !f.acudientes.length : f.acudientes.length))
+          && (!q || (f.nombre + ' ' + f.documento + ' ' + f.acudientes.map(a => a.nombre + ' ' + a.documento).join(' ')).toLowerCase().includes(q)));
+      }
+
+      function pintarFamilias() {
+        const con = familias.filter(f => f.acudientes.length).length;
+        $('resumenFamilias').innerHTML =
+          tarjeta('Estudiantes activos', familias.length, 'Cada uno con su código') +
+          tarjeta('Con acudiente registrado', con, 'Ya usan la plataforma', 'text-emerald-700') +
+          tarjeta('Sin acudiente', familias.length - con, 'Entregue el código a estas familias', 'text-amber-600') +
+          tarjeta('Cobertura', familias.length ? Math.round(con * 100 / familias.length) + '%' : '—', 'Familias conectadas', 'text-blue-700');
+        const lista = familiasFiltradas();
+        if (!lista.length) {
+          $('tablaFamilias').innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-400">${familias.length ? 'No hay resultados con ese filtro.' : 'No hay estudiantes activos en el Directorio. Primero importe el SIMAT en "Directorio de estudiantes".'}</td></tr>`;
+          return;
+        }
+        $('tablaFamilias').innerHTML = lista.map(f => `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="p-3"><span class="font-semibold text-slate-900">${esc(f.nombre)}</span><span class="block text-xs font-mono text-slate-400">${esc(f.documento)}</span></td>
+            <td class="p-3"><span class="bg-blue-100 text-blue-900 font-bold px-2 py-0.5 rounded text-xs">${esc(f.curso)}</span></td>
+            <td class="p-3"><span class="codigo text-[#10224a]">${esc(f.codigo)}</span></td>
+            <td class="p-3">${f.acudientes.length ? f.acudientes.map(a => `
+              <div class="flex items-center gap-2 text-xs ${a.activo ? '' : 'line-through text-slate-400'}">
+                <span class="font-semibold">${esc(a.nombre)}</span><span class="text-slate-400">CC ${esc(a.documento)}</span>
+                <button class="text-red-600 hover:underline" data-quitar="${a.id}" data-doc="${esc(f.documento)}" title="Desvincular de este estudiante">Quitar</button>
+              </div>`).join('') : '<span class="text-xs text-amber-700">Ninguno aún</span>'}</td>
+            <td class="p-3 text-right whitespace-nowrap space-x-2 font-semibold">
+              <button class="text-blue-700 hover:underline" data-entregar="${esc(f.documento)}">Entregar</button>
+              <button class="text-amber-700 hover:underline" data-regenerar="${esc(f.documento)}">Nuevo código</button>
+            </td>
+          </tr>`).join('');
+      }
+
+      $('tablaFamilias').addEventListener('click', async e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        try {
+          if (b.dataset.entregar) {
+            const f = familias.find(x => x.documento === b.dataset.entregar);
+            return mostrarCodigo('Código de ' + f.nombre, 'Curso ' + f.curso + ' · para el acudiente', f.codigo, mensajeFamilia(f), '', tirillasFamilias([f]));
+          }
+          if (b.dataset.regenerar) {
+            if (!confirm('¿Generar un código nuevo para este estudiante?\nEl código anterior dejará de servir. Los acudientes ya registrados no se afectan.')) return;
+            await cargarFamilias(b.dataset.regenerar);
+            Suite.aviso('Código nuevo generado.', 'ok');
+          }
+          if (b.dataset.quitar) {
+            if (!confirm('¿Desvincular a este acudiente del estudiante?\nYa no podrá ver su información. Úselo, por ejemplo, ante cambios de custodia.')) return;
+            await Suite.llamar('suite_admin_desvincular', { p_usuario: b.dataset.quitar, p_documento_estudiante: b.dataset.doc });
+            await cargarFamilias();
+            Suite.aviso('Acudiente desvinculado.', 'ok');
+          }
+        } catch (err) { Suite.aviso(err.message, 'error'); }
+      });
+
+      function tirillasFamilias(lista) {
+        const url = urlPlataforma() + '?familia=nueva';
+        return encabezadoImpresion('Acceso de familias a la plataforma') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + lista.map(f => `
+          <div class="tirilla" style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px">
+            <strong style="font-size:13px">${esc(f.nombre)}</strong> · Curso ${esc(f.curso)}<br>
+            Documento del estudiante: <strong>${esc(f.documento)}</strong><br>
+            Código: <span style="font:800 20px monospace;letter-spacing:4px">${esc(f.codigo)}</span><br>
+            <span style="color:#475569">1) Entre a ${esc(url)} 2) "Soy familia nueva" 3) Escriba el documento y el código 4) Cree su contraseña.</span>
+          </div>`).join('') + '</div>';
+      }
+      function encabezadoImpresion(titulo) {
+        return `<div style="font-family:Inter,Arial,sans-serif;margin-bottom:12px"><strong style="font-size:16px">${esc(CFG.NOMBRE_INSTITUCION)}</strong><br>
+          <span style="color:#475569">${esc(titulo)} · ${new Date().toLocaleDateString('es-CO')}</span></div>`;
+      }
+
+      $('btnImprimirCodigos').addEventListener('click', () => {
+        const lista = familiasFiltradas();
+        if (!lista.length) return Suite.aviso('No hay estudiantes con ese filtro.', 'info');
+        imprimir(tirillasFamilias(lista));
+      });
+      $('btnExcelCodigos').addEventListener('click', () => {
+        const filas = familiasFiltradas().map(f => ({ Curso: f.curso, Estudiante: f.nombre, Documento: f.documento, Codigo: f.codigo,
+          'Acudientes registrados': f.acudientes.map(a => a.nombre).join(', ') }));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), 'Codigos');
+        XLSX.writeFile(wb, 'Codigos_familias.xlsx');
+      });
+
+      ['buscarPersonal', 'filtroRol'].forEach(id => $(id).addEventListener('input', pintarPersonal));
+      ['buscarFamilia', 'filtroCurso', 'filtroRegistro'].forEach(id => $(id).addEventListener('input', pintarFamilias));
+
+      // ------------------------------------------------------------------
+      // Pestañas y arranque
+      // ------------------------------------------------------------------
+      function cambiarTab(nuevo) {
+        tab = nuevo;
+        document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+        $('vistaPersonal').classList.toggle('hidden', tab !== 'personal');
+        $('vistaFamilias').classList.toggle('hidden', tab !== 'familias');
+        if (tab === 'familias' && !familias.length) cargarFamilias().catch(err => Suite.aviso(err.message, 'error'));
+      }
+      document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
+
+      Suite.integrar({
+        entrar: async (rol, s) => {
+          if (s.modo !== 'cuentas') { $('sinCuentas').classList.remove('hidden'); return; }
+          $('pestanas').classList.remove('hidden');
+          cambiarTab(new URLSearchParams(location.search).get('tab') === 'familias' ? 'familias' : 'personal');
+          try { await cargarPersonal(); } catch (err) { Suite.aviso(err.message, 'error'); }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

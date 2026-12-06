@@ -1,0 +1,3518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plataforma de Evaluaciones — Colegio Tomás Carrasquilla I.E.D.</title>
+  <style>
+    :root {
+      --blue-950: #0f2557;
+      --blue-900: #1e3a8a;
+      --blue-700: #1d4ed8;
+      --blue-600: #2563eb;
+      --blue-100: #dbeafe;
+      --blue-50: #eff6ff;
+      --slate-900: #0f172a;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --green-700: #15803d;
+      --green-100: #dcfce7;
+      --amber-700: #b45309;
+      --amber-100: #fef3c7;
+      --amber-50: #fffbeb;
+      --red-700: #b91c1c;
+      --red-100: #fee2e2;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--slate-100);
+      color: var(--slate-900);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ENCABEZADO INSTITUCIONAL */
+    .topbar {
+      background: linear-gradient(135deg, var(--blue-950), var(--blue-900));
+      color: #ffffff;
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-md);
+    }
+
+    .topbar-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .brand-shield {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--blue-100);
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+    }
+
+    /* TARJETAS Y UTILIDADES */
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--slate-200);
+    }
+
+    .card-header h2, .card-header h3 {
+      margin: 0;
+      color: var(--blue-950);
+    }
+
+    .hidden { display: none !important; }
+    .muted { color: var(--slate-600); font-size: 0.88rem; margin: 4px 0 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .mt-2 { margin-top: 10px; }
+    .mt-3 { margin-top: 16px; }
+    .mb-2 { margin-bottom: 10px; }
+    .flex-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    /* BOTONES */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      font-family: inherit;
+      text-decoration: none;
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 7px 12px; font-size: 0.8rem; }
+    .btn-primary { background: var(--blue-900); color: #ffffff; }
+    .btn-primary:hover:not(:disabled) { background: var(--blue-950); }
+    .btn-accent { background: var(--blue-600); color: #ffffff; }
+    .btn-accent:hover:not(:disabled) { background: var(--blue-700); }
+    .btn-success { background: var(--green-700); color: #ffffff; }
+    .btn-success:hover:not(:disabled) { background: #166534; }
+    .btn-amber { background: #d97706; color: #ffffff; }
+    .btn-amber:hover:not(:disabled) { background: var(--amber-700); }
+    .btn-danger { background: var(--red-700); color: #ffffff; }
+    .btn-danger:hover:not(:disabled) { background: #991b1b; }
+    .btn-outline { background: #ffffff; color: var(--slate-700); border-color: var(--slate-300); }
+    .btn-outline:hover:not(:disabled) { background: var(--slate-50); border-color: var(--slate-500); }
+    .btn-top { background: rgba(255, 255, 255, 0.14); color: #ffffff; border-color: rgba(255, 255, 255, 0.3); }
+    .btn-top:hover { background: rgba(255, 255, 255, 0.24); }
+
+    /* BADGES Y CALLOUTS */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .badge-blue { background: var(--blue-100); color: var(--blue-900); }
+    .badge-slate { background: var(--slate-200); color: var(--slate-700); }
+    .badge-green { background: var(--green-100); color: var(--green-700); }
+    .badge-amber { background: var(--amber-100); color: var(--amber-700); }
+    .badge-red { background: var(--red-100); color: var(--red-700); }
+
+    .callout {
+      padding: 12px 15px;
+      border-radius: var(--radius-md);
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      color: var(--blue-950);
+      font-size: 0.86rem;
+    }
+
+    .callout.success { background: var(--green-100); border-color: #86efac; color: #14532d; }
+    .callout.warn { background: var(--amber-50); border-color: #fcd34d; color: #78350f; }
+    .callout.error { background: var(--red-100); border-color: #fca5a5; color: #7f1d1d; }
+
+    /* FORMULARIOS */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .span-2 { grid-column: span 2; }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--slate-700);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--slate-300);
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: var(--slate-900);
+      background: #ffffff;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .code-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      background: var(--slate-50);
+      line-height: 1.45;
+    }
+
+    /* PORTADA */
+    .hero-card {
+      max-width: 580px;
+      margin: 28px auto;
+      text-align: center;
+      padding: 34px 26px;
+    }
+
+    .hero-icon {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      border-radius: 16px;
+      background: var(--blue-50);
+      color: var(--blue-900);
+      border: 1px solid var(--blue-100);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+    }
+
+    /* INSTRUCCIONES OBLIGATORIAS */
+    .instructions-box {
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      border-left: 5px solid var(--blue-900);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+
+    .instructions-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--blue-950);
+    }
+
+    .instructions-list {
+      margin: 10px 0 0;
+      padding-left: 20px;
+      font-size: 0.87rem;
+      color: var(--slate-700);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .instructions-custom {
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--amber-50);
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      font-size: 0.85rem;
+    }
+
+    .confirm-read-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--slate-50);
+      border: 1px solid var(--slate-300);
+      font-size: 0.87rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      cursor: pointer;
+    }
+
+    .confirm-read-box input {
+      margin-top: 2px;
+      width: 18px;
+      height: 18px;
+      accent-color: var(--blue-700);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* EXAMEN Y TEMPORIZADOR */
+    .exam-sticky {
+      position: sticky;
+      top: 72px;
+      z-index: 30;
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--slate-200);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--blue-600);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .timer-pill {
+      font-size: 1.05rem;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--blue-50);
+      color: var(--blue-900);
+      border: 1px solid var(--blue-100);
+    }
+
+    .timer-pill.warning {
+      background: var(--red-100);
+      color: var(--red-700);
+      border-color: #fca5a5;
+      animation: pulseWarn 1s infinite;
+    }
+
+    @keyframes pulseWarn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .question-card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .question-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .question-text {
+      margin: 0 0 12px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--slate-900);
+      white-space: pre-line;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border: 1px solid var(--slate-300);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      font-size: 0.9rem;
+    }
+
+    .option-label:hover { background: var(--blue-50); border-color: var(--blue-600); }
+    .option-label.selected { background: var(--blue-50); border-color: var(--blue-700); box-shadow: inset 0 0 0 1px var(--blue-700); }
+    .option-label input { margin-top: 3px; accent-color: var(--blue-700); }
+
+    .option-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      font-size: 0.87rem;
+    }
+
+    .option-preview.correct {
+      background: var(--green-100);
+      border-color: #86efac;
+      color: #14532d;
+      font-weight: 600;
+    }
+
+    /* TAXONOMÍA Y CHIPS */
+    .taxonomy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .taxonomy-group {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .taxonomy-group-title {
+      margin: 0 0 4px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--blue-900);
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--slate-700);
+      cursor: pointer;
+    }
+
+    .check-item input { accent-color: var(--blue-700); cursor: pointer; }
+
+    .fn-chips-box {
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--slate-300);
+    }
+
+    .fn-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .fn-chip {
+      border: 1px solid var(--slate-300);
+      background: #ffffff;
+      color: var(--slate-700);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+      font-family: inherit;
+    }
+
+    .fn-chip:hover { border-color: var(--blue-600); color: var(--blue-900); }
+    .fn-chip.selected { background: var(--blue-900); color: #ffffff; border-color: var(--blue-900); }
+
+    /* RECURSOS VISUALES HTML/SVG */
+    .visual-box {
+      margin: 12px 0;
+      padding: 14px;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+      overflow-x: auto;
+    }
+
+    .visual-title {
+      margin: 0 0 10px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--blue-900);
+      text-align: center;
+    }
+
+    .visual-svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    .data-table th, .data-table td {
+      border: 1px solid var(--slate-200);
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .data-table th {
+      background: var(--blue-50);
+      color: var(--blue-950);
+      font-weight: 700;
+    }
+
+    .reading-card {
+      background: var(--slate-50);
+      border-left: 4px solid var(--blue-700);
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+    }
+
+    .reading-title { margin: 0 0 6px; font-size: 0.94rem; font-weight: 800; color: var(--blue-950); }
+    .reading-text { margin: 0; font-size: 0.88rem; color: var(--slate-800); white-space: pre-line; }
+    .reading-source { margin: 8px 0 0; font-size: 0.76rem; color: var(--slate-500); font-style: italic; }
+
+    /* PANEL DOCENTE: BARRA, TABS Y KPIS */
+    .panel-header-bar {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--slate-300);
+      background: #ffffff;
+      color: var(--slate-700);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .tab-btn.active {
+      background: var(--blue-900);
+      color: #ffffff;
+      border-color: var(--blue-900);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .kpi-label { font-size: 0.76rem; font-weight: 700; color: var(--slate-600); text-transform: uppercase; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; color: var(--blue-950); margin-top: 4px; }
+
+    .eval-item {
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 10px;
+      background: var(--slate-50);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .dist-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      margin-bottom: 14px;
+      font-size: 0.84rem;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: var(--slate-200);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--blue-600);
+      border-radius: 999px;
+    }
+
+    /* MODALES Y TOAST */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-box.modal-lg {
+      max-width: 820px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 140;
+      max-width: 390px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      color: #ffffff;
+      background: var(--slate-900);
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+    }
+
+    .toast.ok { background: var(--green-700); }
+    .toast.error { background: var(--red-700); }
+    .toast.info { background: var(--blue-900); }
+
+    @media (max-width: 820px) {
+      .taxonomy-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .span-2 { grid-column: span 1; }
+      .card { padding: 16px; }
+    }
+
+    @media print {
+      .topbar, .no-print, .modal-backdrop, .toast { display: none !important; }
+      body { background: #ffffff; }
+      .container { margin: 0; padding: 0; max-width: 100%; }
+      .card { border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body>
+  <!-- ENCABEZADO INSTITUCIONAL -->
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand" id="brand-home">
+        <div class="brand-shield">CTC</div>
+        <div>
+          <h1>Colegio Tomás Carrasquilla I.E.D.</h1>
+          <p>Plataforma Dinámica de Evaluaciones Académicas · Bogotá D.C.</p>
+        </div>
+      </div>
+      <div class="flex-row">
+        <button type="button" id="btn-nav-inicio" class="btn btn-top btn-sm hidden">Inicio</button>
+        <button type="button" id="btn-nav-docente" class="btn btn-top btn-sm">Panel Docente</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== 1. VISTA INICIO ESTUDIANTE ==================== -->
+    <section id="vista-inicio">
+      <div class="card hero-card">
+        <div class="hero-icon">📝</div>
+        <h2 style="margin:0; color:var(--blue-950);">Ingreso a Evaluación en Línea</h2>
+        <p class="muted" style="margin-top:8px;">
+          Escribe el código entregado por tu docente o ingresa mediante el enlace directo.
+        </p>
+        <form id="form-buscar-eval" style="margin-top:20px; display:flex; flex-direction:column; gap:12px;">
+          <input type="text" id="inp-codigo-inicio" placeholder="Ej: MAT7-2026A" required style="text-align:center; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;">
+          <button type="submit" id="btn-buscar-eval" class="btn btn-primary">Ingresar a la Evaluación</button>
+        </form>
+        <div id="inicio-error" class="callout error mt-3 hidden"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. VISTA REGISTRO E INSTRUCCIONES ==================== -->
+    <section id="vista-registro" class="hidden">
+      <div class="card" style="max-width:780px; margin:0 auto;">
+        <div class="card-header" style="display:block;">
+          <div class="flex-row mb-2">
+            <span id="reg-asignatura" class="badge badge-blue">Asignatura</span>
+            <span id="reg-grado" class="badge badge-slate">Grado</span>
+            <span id="reg-codigo" class="badge badge-slate mono">COD</span>
+          </div>
+          <h2 id="reg-titulo">Título de la Evaluación</h2>
+          <p class="muted">
+            <span id="reg-num-preg">0 preguntas</span> · Tiempo límite: <strong id="reg-tiempo">10 minutos</strong>
+          </p>
+        </div>
+
+        <div class="instructions-box">
+          <h3 class="instructions-title">📋 Instrucciones para desarrollar la evaluación</h3>
+          <div class="flex-row">
+            <span class="badge badge-blue">Preguntas: <strong id="inst-num-preg" style="margin-left:4px;">0</strong></span>
+            <span class="badge badge-blue">Tiempo límite: <strong id="inst-tiempo" style="margin-left:4px;">10 min</strong></span>
+            <span class="badge badge-blue">Escala: <strong id="inst-escala" style="margin-left:4px;">1.0 a 5.0 (Aprueba ≥ 3.0)</strong></span>
+          </div>
+          <ol class="instructions-list">
+            <li>Lee detenidamente cada enunciado, tabla, gráfica, mapa o lectura antes de responder.</li>
+            <li>Cada pregunta tiene una única respuesta correcta y las opciones se presentan en orden aleatorio.</li>
+            <li>El temporizador inicia al pulsar <strong>Iniciar Evaluación</strong>; al llegar a <strong>00:00</strong> la prueba se enviará automáticamente.</li>
+            <li>No recargues ni cierres la ventana mientras desarrollas la evaluación para evitar perder tus respuestas.</li>
+            <li>Al concluir, presiona <strong>Finalizar y Enviar Evaluación</strong> para registrar tu calificación.</li>
+          </ol>
+          <div id="inst-custom-box" class="instructions-custom hidden">
+            <strong>Indicaciones adicionales del docente:</strong>
+            <div id="inst-custom-text" style="margin-top:4px; white-space:pre-line;"></div>
+          </div>
+        </div>
+
+        <form id="form-est-registro" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="field-label" for="est-documento">Número de Documento *</label>
+              <input type="text" id="est-documento" required minlength="4" placeholder="Digita tu documento (autocompleta datos)">
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="est-curso">Curso *</label>
+              <div id="wrap-est-curso">
+                <select id="est-curso" required></select>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="est-nombre">Nombres y Apellidos Completos *</label>
+            <input type="text" id="est-nombre" required minlength="4" placeholder="Ej: Mariana Gómez Castro">
+          </div>
+
+          <label class="confirm-read-box" for="chk-acepto-instrucciones">
+            <input type="checkbox" id="chk-acepto-instrucciones" required>
+            <span>He leído y comprendido las instrucciones para desarrollar esta evaluación</span>
+          </label>
+
+          <div class="flex-row" style="justify-content:space-between;">
+            <button type="button" id="btn-reg-cancelar" class="btn btn-outline">Cancelar</button>
+            <button type="submit" id="btn-iniciar-eval" class="btn btn-primary" style="flex:1;" disabled>Iniciar Evaluación</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== 3. VISTA EXAMEN EN CURSO ==================== -->
+    <section id="vista-examen" class="hidden">
+      <div class="exam-sticky">
+        <div class="flex-between">
+          <div>
+            <strong id="ex-titulo" style="color:var(--blue-950);">Evaluación</strong>
+            <div class="muted" id="ex-est-info" style="font-size:0.8rem;">Estudiante</div>
+          </div>
+          <div class="flex-row">
+            <span id="ex-progreso" class="badge badge-slate">0 / 0 respondidas</span>
+            <div id="ex-timer" class="timer-pill mono">10:00</div>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="ex-progress-bar" class="progress-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="ex-preguntas-wrap"></div>
+
+      <div class="card flex-between">
+        <span class="muted">Verifica tus respuestas antes de enviar.</span>
+        <button type="button" id="btn-enviar-examen" class="btn btn-success">Finalizar y Enviar Evaluación</button>
+      </div>
+    </section>
+
+    <!-- ==================== 4. VISTA COMPROBANTE ESTUDIANTE ==================== -->
+    <section id="vista-resultado" class="hidden">
+      <div class="card" style="max-width:820px; margin:0 auto;">
+        <div class="card-header">
+          <div>
+            <span class="badge badge-blue">Comprobante de Evaluación</span>
+            <h2 id="res-titulo" class="mt-2">Evaluación Finalizada</h2>
+            <p id="res-subtitulo" class="muted">Colegio Tomás Carrasquilla I.E.D.</p>
+          </div>
+          <button type="button" id="btn-imprimir-res" class="btn btn-outline btn-sm no-print">🖨️ Imprimir</button>
+        </div>
+
+        <div id="res-sync-banner" class="callout success mb-2"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Calificación</div>
+            <div id="res-nota" class="kpi-value">5.0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Desempeño</div>
+            <div id="res-desempeno" class="kpi-value" style="font-size:1.25rem;">Superior</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Aciertos</div>
+            <div id="res-aciertos" class="kpi-value">0 / 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Tiempo Usado</div>
+            <div id="res-tiempo" class="kpi-value" style="font-size:1.25rem;">00:00</div>
+          </div>
+        </div>
+
+        <div id="res-datos-est" class="callout mb-2"></div>
+        <h3 style="margin:18px 0 10px; color:var(--blue-950);">Retroalimentación por Pregunta</h3>
+        <div id="res-detalle-preguntas"></div>
+
+        <div class="mt-3 no-print">
+          <button type="button" id="btn-res-inicio" class="btn btn-primary">Volver al Inicio</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. VISTA PANEL DOCENTE ==================== -->
+    <section id="vista-docente" class="hidden">
+      <div class="panel-header-bar">
+        <div>
+          <div class="flex-row" style="gap:8px;">
+            <h2 style="margin:0; color:var(--blue-950);">Panel Docente</h2>
+            <span id="docente-rol-badge" class="badge badge-blue">Rol</span>
+          </div>
+          <p id="docente-welcome" class="muted">Sesión activa</p>
+        </div>
+        <div class="flex-row">
+          <button type="button" id="btn-config-supabase" class="btn btn-outline btn-sm hidden">Configuración</button>
+          <button type="button" id="btn-cerrar-sesion" class="btn btn-outline btn-sm">Ver como estudiante</button>
+        </div>
+      </div>
+
+      <div id="alerta-sin-clave" class="callout warn mb-2 hidden">
+        Sin conexión con la base de datos institucional.
+      </div>
+
+      <div class="tabs">
+        <button type="button" id="tbtn-crear" class="tab-btn active" data-tab="crear">1. Crear Evaluación (IA)</button>
+        <button type="button" id="tbtn-lista" class="tab-btn" data-tab="lista">2. Mis Evaluaciones</button>
+        <button type="button" id="tbtn-resultados" class="tab-btn" data-tab="resultados">3. Resultados en Vivo</button>
+        <button type="button" id="tbtn-docentes" class="tab-btn hidden" data-tab="docentes">4. Docentes</button>
+      </div>
+
+      <!-- PESTAÑA 1: CREAR EVALUACIÓN (IA) -->
+      <div id="tab-crear">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge badge-blue">Paso 1</span>
+              <h3 class="mt-2">Configuración Pedagógica y Taxonomía de Recursos Gráficos</h3>
+            </div>
+            <button type="button" id="btn-limpiar-form" class="btn btn-outline btn-sm">🧹 Limpiar Formulario</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group span-2">
+              <label class="field-label" for="cr-titulo">Título de la Evaluación *</label>
+              <input type="text" id="cr-titulo" value="" placeholder="Ej: Evaluación de Funciones, Estadística y Geometría">
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="cr-asignatura">Asignatura *</label>
+              <select id="cr-asignatura">
+                <option value="">-- Seleccionar --</option>
+                <option value="Matemáticas">Matemáticas</option>
+                <option value="Estadística">Estadística</option>
+                <option value="Geometría">Geometría</option>
+                <option value="Física">Física</option>
+                <option value="Ciencias Naturales">Ciencias Naturales</option>
+                <option value="Lenguaje">Lenguaje</option>
+                <option value="Ciencias Sociales">Ciencias Sociales</option>
+                <option value="Otra">Otra</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="cr-grado">Grado *</label>
+              <select id="cr-grado">
+                <option value="">-- Seleccionar --</option>
+                <option value="6°">6°</option>
+                <option value="7°">7°</option>
+                <option value="8°">8°</option>
+                <option value="9°">9°</option>
+                <option value="10°">10°</option>
+                <option value="11°">11°</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="cr-cursos">Cursos habilitados (separados por coma)</label>
+              <input type="text" id="cr-cursos" value="" placeholder="Ej: 701, 702, 703, 704">
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="cr-cantidad">Número de preguntas</label>
+              <input type="number" id="cr-cantidad" value="" min="1" max="30" placeholder="Ej: 5">
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="cr-tiempo">Tiempo (min)</label>
+              <input type="number" id="cr-tiempo" value="" min="1" max="180" placeholder="Ej: 15">
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="cr-nivel">Nivel de dificultad</label>
+              <select id="cr-nivel">
+                <option value="">-- Seleccionar --</option>
+                <option value="Básico">Básico</option>
+                <option value="Medio">Medio</option>
+                <option value="Alto">Alto</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group mt-3">
+            <label class="field-label" for="cr-temas">Temas y competencias</label>
+            <textarea id="cr-temas" rows="3" placeholder="Describe los temas, DBA, habilidades y competencias a evaluar..."></textarea>
+          </div>
+
+          <div class="form-group mt-2">
+            <label class="field-label" for="cr-instrucciones">Instrucciones adicionales del docente (opcional)</label>
+            <textarea id="cr-instrucciones" rows="2" placeholder="Ej: Puedes usar hoja de operaciones. Verifica las unidades antes de responder."></textarea>
+          </div>
+
+          <div class="mt-3">
+            <label class="field-label">Selector de Taxonomía de Recursos Gráficos (4 Categorías):</label>
+            <div class="taxonomy-grid">
+              <div class="taxonomy-group">
+                <p class="taxonomy-group-title">1. Estadística y Probabilidad</p>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="tabla"> Tablas de frecuencia (<code>tabla</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="barras"> Diagrama de barras (<code>barras</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="lineas"> Diagrama de líneas (<code>lineas</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="circular"> Diagrama circular (<code>circular</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="boxplot"> Caja y bigotes (<code>boxplot</code>)</label>
+              </div>
+
+              <div class="taxonomy-group">
+                <p class="taxonomy-group-title">2. Geometría y Números</p>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="recta_numerica"> Recta numérica (<code>recta_numerica</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="plano_cartesiano"> Plano cartesiano (<code>plano_cartesiano</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="figura_geometrica"> Figuras geométricas (<code>figura_geometrica</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="fraccion_area"> Modelo de área / fracciones (<code>fraccion_area</code>)</label>
+              </div>
+
+              <div class="taxonomy-group">
+                <p class="taxonomy-group-title">4. Lecturas, Ilustraciones, Mapas y Diagramas</p>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="lectura"> Lectura contextual (<code>lectura</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="ilustracion"> Ilustración didáctica (<code>ilustracion</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="mapa"> Mapa de rutas (<code>mapa</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="diagrama_venn"> Diagrama de Venn (<code>diagrama_venn</code>)</label>
+                <label class="check-item"><input type="checkbox" class="tax-chk" value="diagrama_arbol"> Diagrama de árbol (<code>diagrama_arbol</code>)</label>
+              </div>
+
+              <div class="taxonomy-group" style="grid-column: 1 / -1;">
+                <div class="flex-between">
+                  <p class="taxonomy-group-title" style="margin:0;">3. Funciones Matemáticas (22 Familias)</p>
+                  <div class="flex-row" style="gap:6px;">
+                    <button type="button" id="btn-fn-todas" class="btn btn-outline btn-sm">Todas</button>
+                    <button type="button" id="btn-fn-ninguna" class="btn btn-outline btn-sm">Ninguna</button>
+                  </div>
+                </div>
+                <label class="check-item mt-2">
+                  <input type="checkbox" class="tax-chk" id="chk-tax-funcion" value="grafica_funcion">
+                  <strong>Incluir Graficador Universal de Funciones (<code>grafica_funcion</code>)</strong>
+                </label>
+                <div id="box-chips-funciones" class="fn-chips-box">
+                  <span class="muted" style="font-size:0.78rem;">Haz clic en las familias de funciones que deseas solicitar a la IA:</span>
+                  <div id="chips-funciones-wrap" class="fn-chips-wrap"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-row mt-3">
+            <button type="button" id="btn-generar-prompt" class="btn btn-primary">Generar Prompt Maestro</button>
+            <button type="button" id="btn-copiar-prompt" class="btn btn-accent hidden">Copiar Prompt</button>
+          </div>
+
+          <div id="box-prompt" class="hidden mt-3">
+            <div class="callout mb-2">
+              <strong>Instrucción:</strong> copia este prompt y pégalo en Gemini o ChatGPT. Luego copia únicamente el JSON resultante (empieza con <code>{</code> y termina con <code>}</code>) y pégalo en el Paso 2.
+            </div>
+            <textarea id="txt-prompt-maestro" class="code-area" rows="9" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge badge-blue">Paso 2</span>
+              <h3 class="mt-2">Editor JSON, Validación y Vista Previa</h3>
+            </div>
+            <button type="button" id="btn-cargar-ejemplo" class="btn btn-amber btn-sm">Cargar Ejemplo Completo</button>
+          </div>
+
+          <textarea id="txt-json-input" class="code-area" rows="9" placeholder="Pega aquí el JSON devuelto por la IA (debe comenzar con { y terminar con })"></textarea>
+
+          <label class="check-item mt-2">
+            <input type="checkbox" id="chk-autorotar" checked>
+            <span>Rotar automáticamente al validar (distribuye respuestas correctas entre A, B, C y D)</span>
+          </label>
+
+          <div class="flex-row mt-2">
+            <button type="button" id="btn-validar-json" class="btn btn-accent">Validar y Previsualizar</button>
+            <button type="button" id="btn-rotar-json" class="btn btn-outline">🔀 Rotar Opciones (A, B, C, D)</button>
+            <button type="button" id="btn-borrar-json" class="btn btn-danger">🧹 Borrar JSON</button>
+          </div>
+
+          <div id="json-feedback" class="hidden mt-2"></div>
+
+          <div id="box-preview" class="hidden mt-3">
+            <div class="card-header">
+              <div>
+                <h3 id="prev-titulo">Vista Previa</h3>
+                <p id="prev-meta" class="muted">---</p>
+              </div>
+              <div class="flex-row">
+                <input type="text" id="inp-codigo-corto" class="mono" style="width:165px; text-transform:uppercase; font-weight:700;" placeholder="COD-2026">
+                <button type="button" id="btn-publicar" class="btn btn-success">Publicar evaluación</button>
+              </div>
+            </div>
+
+            <div id="prev-distribucion" class="hidden"></div>
+            <div id="box-enlace-publicado" class="callout success hidden mb-2"></div>
+            <div id="prev-preguntas"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 2: MIS EVALUACIONES -->
+      <div id="tab-lista" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Evaluaciones Publicadas</h3>
+              <p class="muted">Administra enlaces para estudiantes, vista previa y estado de cada evaluación.</p>
+            </div>
+            <div class="flex-row">
+              <select id="fil-lista-docente" class="hidden" style="width:auto; min-width:200px;">
+                <option value="">Todos los docentes</option>
+              </select>
+              <button type="button" id="btn-refrescar-evals" class="btn btn-outline btn-sm">Actualizar</button>
+            </div>
+          </div>
+          <div id="lista-evaluaciones-wrap"><p class="muted">Cargando evaluaciones...</p></div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 3: RESULTADOS EN VIVO -->
+      <div id="tab-resultados" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Resultados en Vivo</h3>
+              <p class="muted">Consulta entregas por evaluación, curso y análisis de aciertos por tema/competencia.</p>
+            </div>
+            <div class="flex-row">
+              <button type="button" id="btn-refrescar-res" class="btn btn-outline btn-sm">Actualizar</button>
+              <button type="button" id="btn-probar-supa" class="btn btn-outline btn-sm">Probar conexión</button>
+              <button type="button" id="btn-exportar-csv" class="btn btn-success btn-sm">Exportar Excel (.csv)</button>
+            </div>
+          </div>
+
+          <div id="diag-supabase" class="hidden mb-2"></div>
+
+          <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom:14px;">
+            <div class="form-group">
+              <label class="field-label" for="fil-eval">Evaluación</label>
+              <select id="fil-eval">
+                <option value="">Todas las evaluaciones</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="fil-curso">Curso</label>
+              <select id="fil-curso">
+                <option value="">Todos los cursos</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="fil-buscar">Buscar estudiante</label>
+              <input type="text" id="fil-buscar" placeholder="Nombre o documento...">
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Participantes</div>
+              <div id="kpi-total" class="kpi-value">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Promedio</div>
+              <div id="kpi-prom" class="kpi-value">0.0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Aprobados (≥3.0)</div>
+              <div id="kpi-aprob" class="kpi-value">0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Nota Máxima</div>
+              <div id="kpi-max" class="kpi-value">0.0</div>
+            </div>
+          </div>
+
+          <div id="box-rendimiento-temas" class="card hidden" style="background:var(--slate-50); padding:14px;">
+            <h4 style="margin:0 0 10px; color:var(--blue-950);">Resumen de Aciertos por Tema / Competencia</h4>
+            <div id="rendimiento-temas-list"></div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Estudiante</th>
+                  <th>Documento</th>
+                  <th>Curso</th>
+                  <th>Aciertos</th>
+                  <th>Nota</th>
+                  <th>Desempeño</th>
+                  <th>Tiempo</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-resultados">
+                <tr><td colspan="8" style="text-align:center;" class="muted">Sin resultados registrados.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 4: DOCENTES (SOLO ADMINISTRADOR MAESTRO) -->
+      <div id="tab-docentes" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Registrar Nuevo Docente</h3>
+              <p class="muted">Crea cuentas en la tabla <code>docentes</code> de Supabase para que cada profesor gestione sus pruebas.</p>
+            </div>
+          </div>
+          <form id="form-nuevo-docente">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="field-label" for="doc-nombre">Nombre completo *</label>
+                <input type="text" id="doc-nombre" required placeholder="Ej: Carlos Andrés Ramírez">
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="doc-area">Área / Asignatura *</label>
+                <input type="text" id="doc-area" required placeholder="Ej: Matemáticas y Estadística">
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="doc-usuario">Usuario *</label>
+                <input type="text" id="doc-usuario" required placeholder="Ej: cramirez" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="doc-clave">Clave *</label>
+                <input type="text" id="doc-clave" required placeholder="Clave del docente" autocomplete="off">
+              </div>
+            </div>
+            <div class="mt-3">
+              <button type="submit" id="btn-guardar-docente" class="btn btn-primary">Registrar Docente</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Docentes Registrados</h3>
+              <p id="doc-status-msg" class="muted">Listado de cuentas en Supabase.</p>
+            </div>
+            <button type="button" id="btn-refrescar-docentes" class="btn btn-outline btn-sm">Actualizar</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Área / Asignatura</th>
+                  <th>Usuario</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-docentes">
+                <tr><td colspan="5" style="text-align:center;" class="muted">Cargando docentes...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+
+  <!-- ==================== MODAL CONFIGURAR SUPABASE ==================== -->
+  <div id="modal-supabase" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 style="margin:0 0 6px; color:var(--blue-950);">⚙️ Configurar Supabase</h3>
+      <p class="muted">Guarda tu URL de proyecto y clave Publishable/Anon en este navegador sin editar código.</p>
+
+      <form id="form-config-supabase" class="mt-3" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-group">
+          <label class="field-label" for="cfg-supa-url">URL del Proyecto Supabase *</label>
+          <input type="url" id="cfg-supa-url" required placeholder="https://tu-proyecto.supabase.co">
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="cfg-supa-key">Clave Publishable / Anon Key *</label>
+          <textarea id="cfg-supa-key" rows="3" class="code-area" required placeholder="Pega aquí tu clave sb_publishable_... o eyJhbGci..."></textarea>
+        </div>
+        <div id="cfg-supa-msg" class="callout hidden"></div>
+        <div class="flex-row" style="justify-content:flex-end;">
+          <button type="button" id="btn-cfg-cancel" class="btn btn-outline">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Configuración</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONFIRMACIÓN GENÉRICO ==================== -->
+  <div id="modal-confirm" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 id="confirm-titulo" style="margin:0; color:var(--blue-950);">Confirmar acción</h3>
+      <p id="confirm-msg" class="muted" style="margin-top:8px; color:var(--slate-700);">---</p>
+      <div class="flex-row mt-3" style="justify-content:flex-end;">
+        <button type="button" id="btn-confirm-cancel" class="btn btn-outline">Cancelar</button>
+        <button type="button" id="btn-confirm-ok" class="btn btn-primary">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PREVISUALIZAR EVALUACIÓN ==================== -->
+  <div id="modal-preview-eval" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="flex-between mb-2" style="border-bottom:1px solid var(--slate-200); padding-bottom:10px;">
+        <div>
+          <h3 id="mprev-titulo" style="margin:0; color:var(--blue-950);">Vista Previa</h3>
+          <p id="mprev-meta" class="muted">---</p>
+        </div>
+        <button type="button" id="btn-mprev-cerrar" class="btn btn-outline btn-sm">Cerrar</button>
+      </div>
+      <div id="mprev-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE SUPABASE DESDE config.js Y CONSTANTES GLOBALES
+    // =========================================================================
+    const COLEGIO_ID = (typeof window.getColegioId === "function") ? window.getColegioId() : "tomas-carrasquilla-ied";
+    const LS_SUPA_URL = "ctc_supabase_url";
+    const LS_SUPA_KEY = "ctc_supabase_key";
+    const LETRAS = ["A", "B", "C", "D", "E", "F"];
+
+    const FAMILIAS_FUNCIONES = [
+      "Función constante",
+      "Función lineal",
+      "Función afín",
+      "Función cuadrática",
+      "Función cúbica",
+      "Función polinómica",
+      "Función racional",
+      "Función radical o irracional",
+      "Función de valor absoluto",
+      "Función parte entera",
+      "Función signo",
+      "Función escalonada",
+      "Función definida por tramos",
+      "Función exponencial",
+      "Función logarítmica",
+      "Función seno",
+      "Función coseno",
+      "Función tangente",
+      "Función cotangente",
+      "Función secante",
+      "Función cosecante",
+      "Funciones trigonométricas inversas"
+    ];
+
+    // Estado de la aplicación
+    let docenteActual = null;
+    let evalActiva = null;
+    let preguntasExamen = [];
+    let respuestasEst = {};
+    let datosEstudiante = null;
+    let timerId = null;
+    let segundosRestantes = 0;
+    let segundosTotales = 0;
+    let enviandoExamen = false;
+
+    let jsonValidado = null;
+    let promptActual = "";
+    let cacheEvaluaciones = [];
+    let cacheResultados = [];
+    let cacheDocentes = [];
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    // =========================================================================
+    // 2. UTILIDADES GENERALES Y REST SUPABASE
+    // =========================================================================
+    function getSupabaseSettings() {
+      const suiteCfg = window.SUITE_CONFIG || {};
+      const savedUrl = (localStorage.getItem(LS_SUPA_URL) || "").trim();
+      const savedKey = (localStorage.getItem(LS_SUPA_KEY) || "").trim();
+      return {
+        url: (suiteCfg.SUPABASE_URL || savedUrl || "").replace(/\/+$/, ""),
+        key: suiteCfg.SUPABASE_ANON_KEY || savedKey || ""
+      };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function mostrarToast(msg, tipo = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = `toast ${tipo}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 3800);
+    }
+
+    function copiarTextoPortapapeles(texto) {
+      const ta = document.createElement("textarea");
+      ta.value = texto;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function abrirModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("hidden");
+    }
+
+    function cerrarModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    }
+
+    function abrirConfirmacion(titulo, msg, onOk) {
+      document.getElementById("confirm-titulo").textContent = titulo;
+      document.getElementById("confirm-msg").textContent = msg;
+      confirmCallback = onOk;
+      abrirModal("modal-confirm");
+    }
+
+    function mostrarVista(id) {
+      ["vista-inicio", "vista-registro", "vista-examen", "vista-resultado", "vista-docente"].forEach(v => {
+        document.getElementById(v).classList.toggle("hidden", v !== id);
+      });
+      document.getElementById("btn-nav-inicio").classList.toggle("hidden", id === "vista-inicio" || id === "vista-examen");
+      document.getElementById("btn-nav-docente").classList.toggle("hidden", id === "vista-examen" || id === "vista-docente");
+    }
+
+    function irAlInicio() {
+      clearInterval(timerId);
+      window.removeEventListener("beforeunload", bloquearSalidaExamen);
+      document.getElementById("inicio-error").classList.add("hidden");
+      mostrarVista("vista-inicio");
+    }
+
+    async function supabaseFetch(path, options = {}) {
+      const cfg = getSupabaseSettings();
+      if (!cfg.url) {
+        throw new Error("Sin conexión con la base de datos institucional.");
+      }
+      if (!cfg.key) {
+        throw new Error("Sin conexión con la base de datos institucional.");
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        "apikey": cfg.key,
+        "Authorization": `Bearer ${cfg.key}`,
+        ...(window.Suite && Suite.tokenSuite() ? { "x-suite-token": Suite.tokenSuite() } : {}),
+        ...(options.headers || {})
+      };
+
+      const fetchOpts = {
+        method: options.method || "GET",
+        headers
+      };
+      if (options.body !== undefined) {
+        fetchOpts.body = JSON.stringify(options.body);
+      }
+
+      const resp = await fetch(`${cfg.url}/rest/v1/${path}`, fetchOpts);
+      const text = await resp.text();
+      let data = null;
+      if (text) {
+        try { data = JSON.parse(text); } catch (e) { data = text; }
+      }
+      if (!resp.ok) {
+        const detail = (data && typeof data === "object" && (data.message || data.hint || data.details))
+          ? `${data.message || ""} ${data.details || ""}`.trim()
+          : (typeof data === "string" ? data : `HTTP ${resp.status}`);
+        throw new Error(`Error ${resp.status}: ${detail}`);
+      }
+      return data;
+    }
+
+    function formatMMSS(seg) {
+      const s = Math.max(0, Math.floor(seg));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function calcularDesempeno(nota) {
+      if (nota >= 4.6) return "Superior";
+      if (nota >= 4.0) return "Alto";
+      if (nota >= 3.0) return "Básico";
+      return "Bajo";
+    }
+
+    // =========================================================================
+    // 3. EVALUADOR MATEMÁTICO SEGURO Y MOTOR VISUAL UNIVERSAL (15 TIPOS)
+    // =========================================================================
+    function compileSafeMathExpr(expr) {
+      if (typeof expr !== "string" || !expr.trim()) return () => NaN;
+      let s = expr.trim()
+        .replace(/^[a-zA-Z]\s*\(\s*x\s*\)\s*=/i, "")
+        .replace(/^y\s*=/i, "")
+        .replace(/−/g, "-")
+        .replace(/π/gi, "pi")
+        .replace(/\bln\b/gi, "Math.log")
+        .replace(/\blog10\b/gi, "Math.log10")
+        .replace(/\blog\b/gi, "Math.log10")
+        .replace(/\bpi\b/gi, "Math.PI")
+        .replace(/\be\b/gi, "Math.E")
+        .replace(/\barcsin\b|\basin\b/gi, "Math.asin")
+        .replace(/\barccos\b|\bacos\b/gi, "Math.acos")
+        .replace(/\barctan\b|\batan\b/gi, "Math.atan")
+        .replace(/\bsin\b|\bsen\b/gi, "Math.sin")
+        .replace(/\bcos\b/gi, "Math.cos")
+        .replace(/\btan\b|\btg\b/gi, "Math.tan")
+        .replace(/\bcot\b|\bctg\b/gi, "__cot")
+        .replace(/\bsec\b/gi, "__sec")
+        .replace(/\bcsc\b|\bcosec\b/gi, "__csc")
+        .replace(/\bsqrt\b|\braiz\b/gi, "Math.sqrt")
+        .replace(/\bcbrt\b/gi, "Math.cbrt")
+        .replace(/\babs\b/gi, "Math.abs")
+        .replace(/\bfloor\b|\bparte_entera\b/gi, "Math.floor")
+        .replace(/\bceil\b/gi, "Math.ceil")
+        .replace(/\bsign\b|\bsigno\b|\bsgn\b/gi, "Math.sign")
+        .replace(/\bexp\b/gi, "Math.exp")
+        .replace(/\^/g, "**");
+
+      s = s
+        .replace(/(\d)(x|\(|Math\.|__)/g, "$1*$2")
+        .replace(/(x|\))(\d|\(|Math\.|__)/g, "$1*$2")
+        .replace(/\)(x)/g, ")*$1");
+
+      const stripped = s
+        .replace(/Math\.(PI|E|sin|cos|tan|asin|acos|atan|sqrt|cbrt|abs|floor|ceil|sign|exp|log10|log)/g, "")
+        .replace(/__(cot|sec|csc)/g, "")
+        .replace(/[0-9x+\-*/().,\s]/g, "");
+
+      if (stripped.length > 0) {
+        return () => NaN;
+      }
+
+      try {
+        const fn = new Function(
+          "x",
+          "const __cot=v=>{const t=Math.tan(v);return Math.abs(t)<1e-6?NaN:1/t;};" +
+          "const __sec=v=>{const c=Math.cos(v);return Math.abs(c)<1e-6?NaN:1/c;};" +
+          "const __csc=v=>{const s=Math.sin(v);return Math.abs(s)<1e-6?NaN:1/s;};" +
+          `return (${s});`
+        );
+        return (x) => {
+          try {
+            const y = fn(x);
+            return Number.isFinite(y) ? y : NaN;
+          } catch (e) {
+            return NaN;
+          }
+        };
+      } catch (e) {
+        return () => NaN;
+      }
+    }
+
+    function renderVisualResource(rec) {
+      if (!rec) return "";
+      if (Array.isArray(rec)) {
+        return rec.map(item => renderVisualResource(item)).join("");
+      }
+      if (typeof rec !== "object" || !rec.tipo) return "";
+
+      const tipo = String(rec.tipo).toLowerCase().trim();
+      const titulo = rec.titulo ? `<p class="visual-title">${escapeHtml(rec.titulo)}</p>` : "";
+
+      switch (tipo) {
+        case "tabla": return `<div class="visual-box">${titulo}${renderTabla(rec)}</div>`;
+        case "barras": return `<div class="visual-box">${titulo}${renderBarrasSVG(rec)}</div>`;
+        case "lineas": return `<div class="visual-box">${titulo}${renderLineasSVG(rec)}</div>`;
+        case "circular": return `<div class="visual-box">${titulo}${renderCircularSVG(rec)}</div>`;
+        case "boxplot": return `<div class="visual-box">${titulo}${renderBoxplotSVG(rec)}</div>`;
+        case "recta_numerica": return `<div class="visual-box">${titulo}${renderRectaSVG(rec)}</div>`;
+        case "plano_cartesiano": return `<div class="visual-box">${titulo}${renderPlanoSVG(rec)}</div>`;
+        case "figura_geometrica": return `<div class="visual-box">${titulo}${renderFiguraSVG(rec)}</div>`;
+        case "fraccion_area": return `<div class="visual-box">${titulo}${renderFraccionAreaSVG(rec)}</div>`;
+        case "grafica_funcion": return `<div class="visual-box">${titulo}${renderGraficaFuncionSVG(rec)}</div>`;
+        case "lectura": return `<div class="visual-box">${renderLecturaHTML(rec)}</div>`;
+        case "ilustracion": return `<div class="visual-box">${titulo}${renderIlustracionSVG(rec)}</div>`;
+        case "mapa": return `<div class="visual-box">${titulo}${renderMapaSVG(rec)}</div>`;
+        case "diagrama_venn": return `<div class="visual-box">${titulo}${renderVennSVG(rec)}</div>`;
+        case "diagrama_arbol": return `<div class="visual-box">${titulo}${renderArbolSVG(rec)}</div>`;
+        default: return "";
+      }
+    }
+
+    function renderTabla(rec) {
+      const headers = Array.isArray(rec.encabezados) ? rec.encabezados : [];
+      const rows = Array.isArray(rec.filas) ? rec.filas : [];
+      return `
+        <table class="data-table">
+          ${headers.length ? `<thead><tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>` : ""}
+          <tbody>
+            ${rows.map(r => `<tr>${(Array.isArray(r) ? r : []).map(c => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderBarrasSVG(rec) {
+      const datos = Array.isArray(rec.datos) ? rec.datos : [];
+      if (!datos.length) return "";
+      const W = 520, H = 260, padL = 52, padR = 20, padT = 22, padB = 46;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const maxVal = Math.max(...datos.map(d => Number(d.valor) || 0), 1) * 1.15;
+      const step = plotW / datos.length;
+      const barW = Math.min(54, step * 0.62);
+      const colors = ["#1e3a8a", "#2563eb", "#0ea5e9", "#0d9488", "#d97706", "#7c3aed"];
+
+      let grid = "";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + plotH - (plotH * i) / 4;
+        const val = Math.round((maxVal * i) / 4);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#475569">${val}</text>`;
+      }
+
+      let bars = "";
+      datos.forEach((d, i) => {
+        const v = Number(d.valor) || 0;
+        const h = (v / maxVal) * plotH;
+        const x = padL + i * step + (step - barW) / 2;
+        const y = padT + plotH - h;
+        const color = colors[i % colors.length];
+        bars += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="4" fill="${color}"/>`;
+        bars += `<text x="${x + barW / 2}" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${v}</text>`;
+        bars += `<text x="${x + barW / 2}" y="${H - padB + 16}" text-anchor="middle" font-size="11" fill="#334155">${escapeHtml(d.etiqueta)}</text>`;
+      });
+
+      return `
+        <svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">
+          ${grid}
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#334155" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#334155" stroke-width="1.5"/>
+          ${bars}
+          ${rec.eje_x ? `<text x="${padL + plotW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">${escapeHtml(rec.eje_x)}</text>` : ""}
+          ${rec.eje_y ? `<text x="14" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a" transform="rotate(-90 14 ${padT + plotH / 2})">${escapeHtml(rec.eje_y)}</text>` : ""}
+        </svg>
+      `;
+    }
+
+    function renderLineasSVG(rec) {
+      const datos = Array.isArray(rec.datos) ? rec.datos : [];
+      if (!datos.length) return "";
+      const W = 520, H = 260, padL = 52, padR = 24, padT = 22, padB = 46;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const vals = datos.map(d => Number(d.valor) || 0);
+      const minV = Math.min(0, ...vals);
+      const maxV = Math.max(...vals, 1) * 1.15;
+      const span = Math.max(maxV - minV, 1);
+
+      let grid = "";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + plotH - (plotH * i) / 4;
+        const v = (minV + (span * i) / 4).toFixed(0);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#475569">${v}</text>`;
+      }
+
+      const pts = datos.map((d, i) => {
+        const x = datos.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (datos.length - 1);
+        const y = padT + plotH - ((Number(d.valor) - minV) / span) * plotH;
+        return { x, y, etiqueta: d.etiqueta, valor: d.valor };
+      });
+
+      const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const dots = pts.map(p => `
+        <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#1e3a8a" stroke="#ffffff" stroke-width="1.5"/>
+        <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${escapeHtml(p.valor)}</text>
+        <text x="${p.x}" y="${H - padB + 16}" text-anchor="middle" font-size="11" fill="#334155">${escapeHtml(p.etiqueta)}</text>
+      `).join("");
+
+      return `
+        <svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">
+          ${grid}
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#334155" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#334155" stroke-width="1.5"/>
+          <polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${poly}"/>
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function renderCircularSVG(rec) {
+      const datos = Array.isArray(rec.datos) ? rec.datos : [];
+      const total = datos.reduce((acc, d) => acc + (Number(d.valor) || 0), 0);
+      if (!datos.length || total <= 0) return "";
+      const colors = ["#1e3a8a", "#2563eb", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
+      const cx = 130, cy = 120, r = 90;
+      let startAngle = -Math.PI / 2;
+      let slices = "";
+      let legend = "";
+
+      datos.forEach((d, i) => {
+        const val = Number(d.valor) || 0;
+        const frac = val / total;
+        const angle = frac * Math.PI * 2;
+        const endAngle = startAngle + angle;
+        const x1 = cx + r * Math.cos(startAngle);
+        const y1 = cy + r * Math.sin(startAngle);
+        const x2 = cx + r * Math.cos(endAngle);
+        const y2 = cy + r * Math.sin(endAngle);
+        const large = angle > Math.PI ? 1 : 0;
+        const color = colors[i % colors.length];
+        const pct = (frac * 100).toFixed(1).replace(/\.0$/, "");
+
+        slices += `<path d="M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${color}" stroke="#ffffff" stroke-width="1.5"/>`;
+        const ly = 36 + i * 24;
+        legend += `<rect x="255" y="${ly - 10}" width="12" height="12" rx="3" fill="${color}"/>`;
+        legend += `<text x="274" y="${ly}" font-size="12" fill="#1e293b">${escapeHtml(d.etiqueta)}: ${val} (${pct}%)</text>`;
+        startAngle = endAngle;
+      });
+
+      return `<svg class="visual-svg" viewBox="0 0 480 240" width="480">${slices}${legend}</svg>`;
+    }
+
+    function renderBoxplotSVG(rec) {
+      const min = Number(rec.min ?? 0);
+      const q1 = Number(rec.q1 ?? 25);
+      const med = Number(rec.mediana ?? 50);
+      const q3 = Number(rec.q3 ?? 75);
+      const max = Number(rec.max ?? 100);
+      const W = 500, H = 135, padL = 45, padR = 45;
+      const span = Math.max(max - min, 1);
+      const mapX = v => padL + ((v - min) / span) * (W - padL - padR);
+      const xMin = mapX(min), xQ1 = mapX(q1), xMed = mapX(med), xQ3 = mapX(q3), xMax = mapX(max);
+
+      return `
+        <svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">
+          <line x1="${xMin}" y1="58" x2="${xQ1}" y2="58" stroke="#1e3a8a" stroke-width="2"/>
+          <line x1="${xQ3}" y1="58" x2="${xMax}" y2="58" stroke="#1e3a8a" stroke-width="2"/>
+          <line x1="${xMin}" y1="42" x2="${xMin}" y2="74" stroke="#1e3a8a" stroke-width="2"/>
+          <line x1="${xMax}" y1="42" x2="${xMax}" y2="74" stroke="#1e3a8a" stroke-width="2"/>
+          <rect x="${xQ1}" y="34" width="${Math.max(xQ3 - xQ1, 2)}" height="48" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2" rx="4"/>
+          <line x1="${xMed}" y1="34" x2="${xMed}" y2="82" stroke="#dc2626" stroke-width="2.5"/>
+          <line x1="${padL}" y1="102" x2="${W - padR}" y2="102" stroke="#94a3b8"/>
+          <text x="${xMin}" y="118" text-anchor="middle" font-size="11" fill="#334155">${min}</text>
+          <text x="${xQ1}" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">Q1=${q1}</text>
+          <text x="${xMed}" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">Me=${med}</text>
+          <text x="${xQ3}" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">Q3=${q3}</text>
+          <text x="${xMax}" y="118" text-anchor="middle" font-size="11" fill="#334155">${max}</text>
+        </svg>
+      `;
+    }
+
+    function renderRectaSVG(rec) {
+      const min = Number(rec.min ?? -5);
+      const max = Number(rec.max ?? 5);
+      const paso = Math.max(Number(rec.paso ?? 1), 0.1);
+      const puntos = Array.isArray(rec.puntos) ? rec.puntos : [];
+      const W = 520, H = 110, padL = 38, padR = 38, cy = 62;
+      const span = Math.max(max - min, 1);
+      const mapX = v => padL + ((v - min) / span) * (W - padL - padR);
+
+      let ticks = "";
+      for (let v = min; v <= max + 1e-6; v += paso) {
+        const x = mapX(v);
+        ticks += `<line x1="${x}" y1="${cy - 6}" x2="${x}" y2="${cy + 6}" stroke="#334155" stroke-width="1.5"/>`;
+        ticks += `<text x="${x}" y="${cy + 22}" text-anchor="middle" font-size="11" fill="#475569">${Number(v.toFixed(2))}</text>`;
+      }
+
+      let pts = "";
+      puntos.forEach(p => {
+        const val = typeof p === "number" ? p : Number(p.valor);
+        const label = typeof p === "object" && p.etiqueta ? p.etiqueta : String(val);
+        const x = mapX(val);
+        pts += `<circle cx="${x}" cy="${cy}" r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"/>`;
+        pts += `<text x="${x}" y="${cy - 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">${escapeHtml(label)}</text>`;
+      });
+
+      return `
+        <svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">
+          <line x1="${padL - 16}" y1="${cy}" x2="${W - padR + 16}" y2="${cy}" stroke="#1e293b" stroke-width="2"/>
+          <polygon points="${padL - 20},${cy} ${padL - 11},${cy - 5} ${padL - 11},${cy + 5}" fill="#1e293b"/>
+          <polygon points="${W - padR + 20},${cy} ${W - padR + 11},${cy - 5} ${W - padR + 11},${cy + 5}" fill="#1e293b"/>
+          ${ticks}${pts}
+        </svg>
+      `;
+    }
+
+    function renderPlanoSVG(rec) {
+      const xMin = Number(rec.x_min ?? -5), xMax = Number(rec.x_max ?? 5);
+      const yMin = Number(rec.y_min ?? -5), yMax = Number(rec.y_max ?? 5);
+      const W = 400, H = 340, pad = 34;
+      const mapX = x => pad + ((x - xMin) / Math.max(xMax - xMin, 1)) * (W - 2 * pad);
+      const mapY = y => H - pad - ((y - yMin) / Math.max(yMax - yMin, 1)) * (H - 2 * pad);
+
+      let grid = "";
+      for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x++) {
+        const px = mapX(x);
+        grid += `<line x1="${px}" y1="${pad}" x2="${px}" y2="${H - pad}" stroke="#e2e8f0"/>`;
+        if (x !== 0) grid += `<text x="${px}" y="${Math.min(Math.max(mapY(0) + 14, pad + 14), H - pad + 14)}" text-anchor="middle" font-size="10" fill="#64748b">${x}</text>`;
+      }
+      for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y++) {
+        const py = mapY(y);
+        grid += `<line x1="${pad}" y1="${py}" x2="${W - pad}" y2="${py}" stroke="#e2e8f0"/>`;
+        if (y !== 0) grid += `<text x="${Math.min(Math.max(mapX(0) - 8, pad - 6), W - pad - 6)}" y="${py + 3}" text-anchor="end" font-size="10" fill="#64748b">${y}</text>`;
+      }
+
+      const x0 = mapX(0), y0 = mapY(0);
+      let segs = "";
+      (Array.isArray(rec.segmentos) ? rec.segmentos : []).forEach(sg => {
+        if (sg.desde && sg.hasta) {
+          segs += `<line x1="${mapX(sg.desde[0])}" y1="${mapY(sg.desde[1])}" x2="${mapX(sg.hasta[0])}" y2="${mapY(sg.hasta[1])}" stroke="#2563eb" stroke-width="2.2"/>`;
+        }
+      });
+
+      let pts = "";
+      (Array.isArray(rec.puntos) ? rec.puntos : []).forEach(p => {
+        const px = mapX(Number(p.x)), py = mapY(Number(p.y));
+        const lbl = p.etiqueta || `(${p.x},${p.y})`;
+        pts += `<circle cx="${px}" cy="${py}" r="4.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>`;
+        pts += `<text x="${px + 7}" y="${py - 7}" font-size="11" font-weight="700" fill="#0f172a">${escapeHtml(lbl)}</text>`;
+      });
+
+      return `
+        <svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">
+          ${grid}
+          <line x1="${pad}" y1="${y0}" x2="${W - pad}" y2="${y0}" stroke="#1e293b" stroke-width="1.8"/>
+          <line x1="${x0}" y1="${pad}" x2="${x0}" y2="${H - pad}" stroke="#1e293b" stroke-width="1.8"/>
+          <text x="${W - pad + 10}" y="${y0 + 4}" font-size="12" font-weight="700" fill="#1e3a8a">x</text>
+          <text x="${x0}" y="${pad - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">y</text>
+          ${segs}${pts}
+        </svg>
+      `;
+    }
+
+    function renderFiguraSVG(rec) {
+      const forma = String(rec.forma || "rectangulo").toLowerCase();
+      const m = rec.medidas || {};
+      const W = 380, H = 220;
+      let shape = "";
+
+      if (forma === "rectangulo" || forma === "cuadrado") {
+        shape = `
+          <rect x="90" y="45" width="200" height="115" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.5"/>
+          <text x="190" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Base: ${escapeHtml(m.base || m.lado || "")}</text>
+          <text x="304" y="106" font-size="13" font-weight="700" fill="#0f172a">Altura: ${escapeHtml(m.altura || m.lado || "")}</text>
+        `;
+      } else if (forma === "triangulo") {
+        shape = `
+          <polygon points="190,34 80,170 300,170" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.5"/>
+          <line x1="190" y1="34" x2="190" y2="170" stroke="#2563eb" stroke-dasharray="4,4" stroke-width="1.8"/>
+          <text x="190" y="194" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Base: ${escapeHtml(m.base || "")}</text>
+          <text x="198" y="114" font-size="12" font-weight="700" fill="#1d4ed8">h = ${escapeHtml(m.altura || "")}</text>
+        `;
+      } else if (forma === "circulo") {
+        shape = `
+          <circle cx="190" cy="110" r="76" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.5"/>
+          <line x1="190" y1="110" x2="266" y2="110" stroke="#dc2626" stroke-width="2.2"/>
+          <circle cx="190" cy="110" r="3.5" fill="#1e3a8a"/>
+          <text x="228" y="102" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626">r = ${escapeHtml(m.radio || m.diametro || "")}</text>
+        `;
+      } else if (forma === "trapecio") {
+        shape = `
+          <polygon points="125,46 255,46 310,165 70,165" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.5"/>
+          <line x1="125" y1="46" x2="125" y2="165" stroke="#2563eb" stroke-dasharray="4,4" stroke-width="1.8"/>
+          <text x="190" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">b = ${escapeHtml(m.base_menor || "")}</text>
+          <text x="190" y="188" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">B = ${escapeHtml(m.base_mayor || "")}</text>
+          <text x="133" y="112" font-size="12" font-weight="700" fill="#1d4ed8">h = ${escapeHtml(m.altura || "")}</text>
+        `;
+      } else {
+        const lados = Math.max(3, Math.min(12, Number(rec.lados || m.lados || 6)));
+        const pts = [];
+        for (let i = 0; i < lados; i++) {
+          const ang = -Math.PI / 2 + (2 * Math.PI * i) / lados;
+          pts.push(`${(190 + 72 * Math.cos(ang)).toFixed(1)},${(108 + 72 * Math.sin(ang)).toFixed(1)}`);
+        }
+        shape = `
+          <polygon points="${pts.join(" ")}" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.5"/>
+          <text x="190" y="202" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Polígono (${lados} lados) · L = ${escapeHtml(m.lado || "")}</text>
+        `;
+      }
+      return `<svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">${shape}</svg>`;
+    }
+
+    function renderFraccionAreaSVG(rec) {
+      const filas = Math.max(1, Number(rec.filas || 2));
+      const cols = Math.max(1, Number(rec.columnas || 4));
+      const somb = Math.max(0, Number(rec.sombreadas || 0));
+      const cell = 38;
+      const W = cols * cell + 24, H = filas * cell + 24;
+      let cells = "";
+      let idx = 0;
+      for (let r = 0; r < filas; r++) {
+        for (let c = 0; c < cols; c++) {
+          const filled = idx < somb;
+          cells += `<rect x="${12 + c * cell}" y="${12 + r * cell}" width="${cell}" height="${cell}" fill="${filled ? "#2563eb" : "#f8fafc"}" stroke="#1e3a8a" stroke-width="1.5"/>`;
+          idx++;
+        }
+      }
+      return `<svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${Math.min(W, 440)}">${cells}</svg>`;
+    }
+
+    function renderGraficaFuncionSVG(rec) {
+      const xMin = Number(rec.x_min ?? -6);
+      const xMax = Number(rec.x_max ?? 6);
+      const yMin = Number(rec.y_min ?? -6);
+      const yMax = Number(rec.y_max ?? 6);
+      const W = 480, H = 340, pad = 38;
+      const plotW = W - 2 * pad, plotH = H - 2 * pad;
+      const mapX = x => pad + ((x - xMin) / Math.max(xMax - xMin, 1e-6)) * plotW;
+      const mapY = y => H - pad - ((y - yMin) / Math.max(yMax - yMin, 1e-6)) * plotH;
+
+      let grid = "";
+      const xStep = Math.max(1, Math.round((xMax - xMin) / 10));
+      const yStep = Math.max(1, Math.round((yMax - yMin) / 10));
+      for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x += xStep) {
+        const px = mapX(x);
+        grid += `<line x1="${px}" y1="${pad}" x2="${px}" y2="${H - pad}" stroke="#e2e8f0"/>`;
+        if (x !== 0) grid += `<text x="${px}" y="${Math.min(Math.max(mapY(0) + 14, pad + 14), H - pad + 14)}" text-anchor="middle" font-size="10" fill="#64748b">${x}</text>`;
+      }
+      for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y += yStep) {
+        const py = mapY(y);
+        grid += `<line x1="${pad}" y1="${py}" x2="${W - pad}" y2="${py}" stroke="#e2e8f0"/>`;
+        if (y !== 0) grid += `<text x="${Math.min(Math.max(mapX(0) - 8, pad - 6), W - pad - 6)}" y="${py + 3}" text-anchor="end" font-size="10" fill="#64748b">${y}</text>`;
+      }
+
+      let asym = "";
+      (Array.isArray(rec.asintotas_x) ? rec.asintotas_x : []).forEach(ax => {
+        const px = mapX(Number(ax));
+        if (px >= pad && px <= W - pad) {
+          asym += `<line x1="${px}" y1="${pad}" x2="${px}" y2="${H - pad}" stroke="#ef4444" stroke-dasharray="5,4" stroke-width="1.5"/>`;
+        }
+      });
+      (Array.isArray(rec.asintotas_y) ? rec.asintotas_y : []).forEach(ay => {
+        const py = mapY(Number(ay));
+        if (py >= pad && py <= H - pad) {
+          asym += `<line x1="${pad}" y1="${py}" x2="${W - pad}" y2="${py}" stroke="#ef4444" stroke-dasharray="5,4" stroke-width="1.5"/>`;
+        }
+      });
+
+      const colors = ["#1d4ed8", "#dc2626", "#059669", "#9333ea", "#d97706"];
+      let curves = "";
+      let legend = [];
+      let endpoints = "";
+
+      const plotExpr = (expr, domMin, domMax, color, incInicio, incFin) => {
+        const fn = compileSafeMathExpr(expr);
+        const samples = 420;
+        let pathD = "";
+        let prevY = null;
+        const ySpan = Math.max(yMax - yMin, 1);
+
+        for (let i = 0; i <= samples; i++) {
+          const x = domMin + ((domMax - domMin) * i) / samples;
+          const y = fn(x);
+          if (!Number.isFinite(y) || y < yMin - ySpan * 0.6 || y > yMax + ySpan * 0.6) {
+            prevY = null;
+            continue;
+          }
+          const px = mapX(x), py = mapY(y);
+          const jump = prevY !== null && Math.abs(y - prevY) > ySpan * 0.45;
+          if (prevY === null || jump) {
+            pathD += `M ${px.toFixed(1)} ${py.toFixed(1)} `;
+          } else {
+            pathD += `L ${px.toFixed(1)} ${py.toFixed(1)} `;
+          }
+          prevY = y;
+        }
+        curves += `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.4"/>`;
+
+        if (incInicio !== undefined) {
+          const y0 = fn(domMin + 1e-4);
+          if (Number.isFinite(y0) && y0 >= yMin && y0 <= yMax) {
+            endpoints += `<circle cx="${mapX(domMin)}" cy="${mapY(y0)}" r="4.2" fill="${incInicio ? color : "#ffffff"}" stroke="${color}" stroke-width="2"/>`;
+          }
+        }
+        if (incFin !== undefined) {
+          const y1 = fn(domMax - 1e-4);
+          if (Number.isFinite(y1) && y1 >= yMin && y1 <= yMax) {
+            endpoints += `<circle cx="${mapX(domMax)}" cy="${mapY(y1)}" r="4.2" fill="${incFin ? color : "#ffffff"}" stroke="${color}" stroke-width="2"/>`;
+          }
+        }
+      };
+
+      if (Array.isArray(rec.tramos) && rec.tramos.length) {
+        rec.tramos.forEach((tr, idx) => {
+          const c = tr.color || colors[idx % colors.length];
+          const a = Math.max(xMin, Number(tr.desde ?? xMin));
+          const b = Math.min(xMax, Number(tr.hasta ?? xMax));
+          plotExpr(tr.expresion, a, b, c, Boolean(tr.incluye_desde), Boolean(tr.incluye_hasta));
+          legend.push({ label: tr.etiqueta || tr.expresion, color: c });
+        });
+      } else if (Array.isArray(rec.funciones) && rec.funciones.length) {
+        rec.funciones.forEach((f, idx) => {
+          const c = f.color || colors[idx % colors.length];
+          plotExpr(f.expresion || f, xMin, xMax, c);
+          legend.push({ label: f.etiqueta || f.expresion || f, color: c });
+        });
+      } else if (rec.expresion) {
+        plotExpr(rec.expresion, xMin, xMax, colors[0]);
+        legend.push({ label: rec.etiqueta || `f(x) = ${rec.expresion}`, color: colors[0] });
+      }
+
+      const x0 = Math.min(Math.max(mapX(0), pad), W - pad);
+      const y0 = Math.min(Math.max(mapY(0), pad), H - pad);
+      const clipId = `clip-fn-${Math.random().toString(36).slice(2, 8)}`;
+
+      const legendHtml = legend.length
+        ? `<div class="flex-row" style="justify-content:center; margin-top:8px; font-size:0.8rem;">
+            ${legend.map(l => `<span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:12px; height:3px; background:${l.color}; display:inline-block;"></span><code>${escapeHtml(l.label)}</code></span>`).join("")}
+          </div>`
+        : "";
+
+      return `
+        <svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">
+          <defs><clipPath id="${clipId}"><rect x="${pad}" y="${pad}" width="${plotW}" height="${plotH}"/></clipPath></defs>
+          ${grid}
+          <line x1="${pad}" y1="${y0}" x2="${W - pad}" y2="${y0}" stroke="#0f172a" stroke-width="1.8"/>
+          <line x1="${x0}" y1="${pad}" x2="${x0}" y2="${H - pad}" stroke="#0f172a" stroke-width="1.8"/>
+          <text x="${W - pad + 10}" y="${y0 + 4}" font-size="12" font-weight="700" fill="#1e3a8a">x</text>
+          <text x="${x0}" y="${pad - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">y</text>
+          <g clip-path="url(#${clipId})">${asym}${curves}${endpoints}</g>
+        </svg>
+        ${legendHtml}
+      `;
+    }
+
+    function renderLecturaHTML(rec) {
+      return `
+        <div class="reading-card">
+          ${rec.titulo ? `<h4 class="reading-title">📖 ${escapeHtml(rec.titulo)}</h4>` : ""}
+          <p class="reading-text">${escapeHtml(rec.texto || "")}</p>
+          ${rec.fuente ? `<p class="reading-source">Fuente: ${escapeHtml(rec.fuente)}</p>` : ""}
+        </div>
+      `;
+    }
+
+    function renderIlustracionSVG(rec) {
+      const elementos = Array.isArray(rec.elementos) ? rec.elementos : [];
+      const W = 460, H = 210;
+      const items = elementos.length
+        ? elementos.map((el, i) => {
+            const x = Number(el.x ?? (70 + i * 110));
+            const y = Number(el.y ?? 105);
+            const lbl = escapeHtml(el.etiqueta || el.texto || "");
+            const color = el.color || "#dbeafe";
+            if (el.forma === "circulo") {
+              return `<circle cx="${x}" cy="${y}" r="36" fill="${color}" stroke="#1e3a8a" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${lbl}</text>`;
+            }
+            return `<rect x="${x - 48}" y="${y - 24}" width="96" height="48" rx="8" fill="${color}" stroke="#1e3a8a" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${lbl}</text>`;
+          }).join("")
+        : `<rect x="40" y="36" width="380" height="130" rx="12" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2"/><text x="230" y="106" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">${escapeHtml(rec.descripcion || "Ilustración didáctica")}</text>`;
+
+      return `<svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">${items}</svg>`;
+    }
+
+    function renderMapaSVG(rec) {
+      const nodos = Array.isArray(rec.nodos) ? rec.nodos : [];
+      const rutas = Array.isArray(rec.rutas) ? rec.rutas : [];
+      const W = 480, H = 250;
+      const mapaNodos = {};
+      nodos.forEach((n, idx) => {
+        mapaNodos[n.id || n.etiqueta] = {
+          x: Number(n.x ?? (80 + (idx % 3) * 150)),
+          y: Number(n.y ?? (70 + Math.floor(idx / 3) * 110)),
+          etiqueta: n.etiqueta || n.id
+        };
+      });
+
+      let lines = "";
+      rutas.forEach(r => {
+        const a = mapaNodos[r.desde];
+        const b = mapaNodos[r.hasta];
+        if (!a || !b) return;
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        lines += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#2563eb" stroke-width="2.5"/>`;
+        if (r.distancia || r.etiqueta) {
+          lines += `<rect x="${mx - 26}" y="${my - 11}" width="52" height="20" rx="6" fill="#ffffff" stroke="#cbd5e1"/>`;
+          lines += `<text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">${escapeHtml(r.distancia || r.etiqueta)}</text>`;
+        }
+      });
+
+      let nodesSvg = "";
+      Object.values(mapaNodos).forEach(n => {
+        nodesSvg += `<circle cx="${n.x}" cy="${n.y}" r="18" fill="#1e3a8a" stroke="#ffffff" stroke-width="2.5"/>`;
+        nodesSvg += `<text x="${n.x}" y="${n.y + 32}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${escapeHtml(n.etiqueta)}</text>`;
+      });
+
+      return `<svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}"><rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>${lines}${nodesSvg}</svg>`;
+    }
+
+    function renderVennSVG(rec) {
+      const c = Array.isArray(rec.conjuntos) ? rec.conjuntos : ["A", "B"];
+      const v = rec.valores || {};
+      if (c.length >= 3) {
+        return `
+          <svg class="visual-svg" viewBox="0 0 420 290" width="420">
+            <rect x="8" y="8" width="404" height="274" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+            <circle cx="170" cy="115" r="72" fill="rgba(37,99,235,0.22)" stroke="#1d4ed8" stroke-width="2"/>
+            <circle cx="250" cy="115" r="72" fill="rgba(16,185,129,0.22)" stroke="#059669" stroke-width="2"/>
+            <circle cx="210" cy="182" r="72" fill="rgba(245,158,11,0.22)" stroke="#d97706" stroke-width="2"/>
+            <text x="112" y="50" font-size="12" font-weight="800" fill="#1e3a8a">${escapeHtml(c[0])}</text>
+            <text x="285" y="50" font-size="12" font-weight="800" fill="#047857">${escapeHtml(c[1])}</text>
+            <text x="210" y="270" text-anchor="middle" font-size="12" font-weight="800" fill="#b45309">${escapeHtml(c[2])}</text>
+            <text x="142" y="108" text-anchor="middle" font-size="13" font-weight="700">${escapeHtml(v.solo_a ?? "")}</text>
+            <text x="278" y="108" text-anchor="middle" font-size="13" font-weight="700">${escapeHtml(v.solo_b ?? "")}</text>
+            <text x="210" y="220" text-anchor="middle" font-size="13" font-weight="700">${escapeHtml(v.solo_c ?? "")}</text>
+            <text x="210" y="100" text-anchor="middle" font-size="13" font-weight="700">${escapeHtml(v.a_b ?? "")}</text>
+            <text x="172" y="160" text-anchor="middle" font-size="13" font-weight="700">${escapeHtml(v.a_c ?? "")}</text>
+            <text x="248" y="160" text-anchor="middle" font-size="13" font-weight="700">${escapeHtml(v.b_c ?? "")}</text>
+            <text x="210" y="142" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">${escapeHtml(v.a_b_c ?? "")}</text>
+            ${v.ninguno !== undefined ? `<text x="385" y="268" text-anchor="end" font-size="11" fill="#475569">Fuera: ${escapeHtml(v.ninguno)}</text>` : ""}
+          </svg>
+        `;
+      }
+      return `
+        <svg class="visual-svg" viewBox="0 0 400 220" width="400">
+          <rect x="8" y="8" width="384" height="204" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+          <circle cx="155" cy="115" r="70" fill="rgba(37,99,235,0.22)" stroke="#1d4ed8" stroke-width="2"/>
+          <circle cx="245" cy="115" r="70" fill="rgba(16,185,129,0.22)" stroke="#059669" stroke-width="2"/>
+          <text x="120" y="38" text-anchor="middle" font-size="12" font-weight="800" fill="#1e3a8a">${escapeHtml(c[0] || "A")}</text>
+          <text x="280" y="38" text-anchor="middle" font-size="12" font-weight="800" fill="#047857">${escapeHtml(c[1] || "B")}</text>
+          <text x="128" y="120" text-anchor="middle" font-size="14" font-weight="700">${escapeHtml(v.solo_a ?? "")}</text>
+          <text x="200" y="120" text-anchor="middle" font-size="14" font-weight="800">${escapeHtml(v.interseccion ?? v.a_b ?? "")}</text>
+          <text x="272" y="120" text-anchor="middle" font-size="14" font-weight="700">${escapeHtml(v.solo_b ?? "")}</text>
+          ${v.ninguno !== undefined ? `<text x="372" y="198" text-anchor="end" font-size="11" fill="#475569">Fuera: ${escapeHtml(v.ninguno)}</text>` : ""}
+        </svg>
+      `;
+    }
+
+    function renderArbolSVG(rec) {
+      const raiz = rec.raiz || "Inicio";
+      const ramas = Array.isArray(rec.ramas) ? rec.ramas : [];
+      if (!ramas.length) return "";
+      const W = 500, H = Math.max(200, ramas.length * 95);
+      const rx = 56, ry = H / 2;
+      let svg = `<circle cx="${rx}" cy="${ry}" r="22" fill="#1e3a8a"/><text x="${rx}" y="${ry + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">${escapeHtml(raiz)}</text>`;
+
+      ramas.forEach((r, i) => {
+        const y1 = ((i + 0.5) / ramas.length) * H;
+        const x1 = 210;
+        svg += `<line x1="${rx + 22}" y1="${ry}" x2="${x1 - 22}" y2="${y1}" stroke="#2563eb" stroke-width="2"/>`;
+        if (r.probabilidad) {
+          svg += `<text x="${(rx + x1) / 2}" y="${(ry + y1) / 2 - 6}" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">${escapeHtml(r.probabilidad)}</text>`;
+        }
+        svg += `<rect x="${x1 - 36}" y="${y1 - 16}" width="72" height="32" rx="8" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.5"/>`;
+        svg += `<text x="${x1}" y="${y1 + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${escapeHtml(r.etiqueta)}</text>`;
+
+        const hijos = Array.isArray(r.hijos) ? r.hijos : [];
+        hijos.forEach((h, j) => {
+          const spanH = (H / ramas.length) * 0.8;
+          const y2 = y1 - spanH / 2 + ((j + 0.5) / hijos.length) * spanH;
+          const x2 = 410;
+          svg += `<line x1="${x1 + 36}" y1="${y1}" x2="${x2 - 42}" y2="${y2}" stroke="#64748b" stroke-width="1.6"/>`;
+          if (h.probabilidad) {
+            svg += `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">${escapeHtml(h.probabilidad)}</text>`;
+          }
+          svg += `<rect x="${x2 - 42}" y="${y2 - 14}" width="84" height="28" rx="6" fill="#f8fafc" stroke="#94a3b8"/>`;
+          svg += `<text x="${x2}" y="${y2 + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">${escapeHtml(h.etiqueta)}</text>`;
+        });
+      });
+
+      return `<svg class="visual-svg" viewBox="0 0 ${W} ${H}" width="${W}">${svg}</svg>`;
+    }
+
+    // =========================================================================
+    // 4. ROTACIÓN EQUILIBRADA DE OPCIONES (ANTI-SESGO A Y ANTI-COPIA)
+    // =========================================================================
+    function rotarPreguntaFisherYates(preg) {
+      const opciones = Array.isArray(preg.opciones) ? preg.opciones.slice() : [];
+      const idxCorrecto = Number(preg.indice_correcto ?? 0);
+      if (opciones.length < 2) return preg;
+
+      const items = opciones.map((txt, idx) => ({ txt, esCorrecta: idx === idxCorrecto }));
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = items[i];
+        items[i] = items[j];
+        items[j] = tmp;
+      }
+      return {
+        ...preg,
+        opciones: items.map(it => it.txt),
+        indice_correcto: items.findIndex(it => it.esCorrecta)
+      };
+    }
+
+    function rotarEvaluacionEquilibrada(evalObj) {
+      if (!evalObj || !Array.isArray(evalObj.preguntas)) return evalObj;
+      const clon = JSON.parse(JSON.stringify(evalObj));
+      const n = clon.preguntas.length;
+
+      const targets = [];
+      for (let i = 0; i < n; i++) targets.push(i % 4);
+      for (let i = targets.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [targets[i], targets[j]] = [targets[j], targets[i]];
+      }
+
+      clon.preguntas = clon.preguntas.map((p, idx) => {
+        const rot = rotarPreguntaFisherYates(p);
+        if (rot.opciones.length === 4) {
+          const targetIdx = targets[idx];
+          const curIdx = rot.indice_correcto;
+          if (curIdx !== targetIdx && curIdx >= 0) {
+            [rot.opciones[curIdx], rot.opciones[targetIdx]] = [rot.opciones[targetIdx], rot.opciones[curIdx]];
+            rot.indice_correcto = targetIdx;
+          }
+        }
+        return rot;
+      });
+      return clon;
+    }
+
+    // =========================================================================
+    // 5. FLUJO ESTUDIANTE: BÚSQUEDA, AUTOCOMPLETADO core_estudiantes Y ENVÍO
+    // =========================================================================
+    async function cargarEvaluacionParaEstudiante(codigo) {
+      const errBox = document.getElementById("inicio-error");
+      errBox.classList.add("hidden");
+      try {
+        const rows = await supabaseFetch(`evaluaciones?codigo_corto=eq.${encodeURIComponent(codigo)}&select=*&limit=1`);
+        if (!Array.isArray(rows) || !rows.length) {
+          errBox.textContent = `No se encontró ninguna evaluación con el código "${codigo}".`;
+          errBox.classList.remove("hidden");
+          mostrarVista("vista-inicio");
+          return;
+        }
+        const ev = rows[0];
+        if (ev.activa === false) {
+          errBox.textContent = "Esta evaluación se encuentra cerrada por el docente.";
+          errBox.classList.remove("hidden");
+          mostrarVista("vista-inicio");
+          return;
+        }
+        evalActiva = ev;
+        prepararVistaRegistro(ev);
+        mostrarVista("vista-registro");
+      } catch (err) {
+        errBox.textContent = `No se pudo cargar la evaluación: ${err.message}`;
+        errBox.classList.remove("hidden");
+        mostrarVista("vista-inicio");
+      }
+    }
+
+    function prepararVistaRegistro(ev) {
+      const json = ev.contenido_json || {};
+      const m = json.meta || {};
+      const pregs = Array.isArray(json.preguntas) ? json.preguntas : [];
+      const tiempo = Number(m.tiempo_minutos || 10);
+
+      document.getElementById("reg-asignatura").textContent = m.asignatura || ev.asignatura || "Evaluación";
+      document.getElementById("reg-grado").textContent = m.grado || ev.grado || "Grado";
+      document.getElementById("reg-codigo").textContent = ev.codigo_corto;
+      document.getElementById("reg-titulo").textContent = m.titulo || ev.titulo;
+      document.getElementById("reg-num-preg").textContent = `${pregs.length} preguntas`;
+      document.getElementById("reg-tiempo").textContent = `${tiempo} minutos`;
+
+      document.getElementById("inst-num-preg").textContent = String(pregs.length);
+      document.getElementById("inst-tiempo").textContent = `${tiempo} min`;
+      document.getElementById("inst-escala").textContent = "1.0 a 5.0 (Aprueba ≥ 3.0)";
+
+      const customBox = document.getElementById("inst-custom-box");
+      if (m.instrucciones && String(m.instrucciones).trim()) {
+        document.getElementById("inst-custom-text").textContent = String(m.instrucciones).trim();
+        customBox.classList.remove("hidden");
+      } else {
+        customBox.classList.add("hidden");
+      }
+
+      const wrapCurso = document.getElementById("wrap-est-curso");
+      const cursos = Array.isArray(m.cursos_habilitados) && m.cursos_habilitados.length
+        ? m.cursos_habilitados
+        : [];
+
+      if (cursos.length) {
+        wrapCurso.innerHTML = `<select id="est-curso" required><option value="">-- Seleccionar curso --</option>${cursos.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}</select>`;
+      } else {
+        wrapCurso.innerHTML = `<input type="text" id="est-curso" required placeholder="Ej: 703">`;
+      }
+
+      document.getElementById("est-nombre").value = "";
+      document.getElementById("est-documento").value = "";
+      document.getElementById("chk-acepto-instrucciones").checked = false;
+      document.getElementById("btn-iniciar-eval").disabled = true;
+    }
+
+    async function autocompletarEstudianteDesdeCore() {
+      const doc = document.getElementById("est-documento").value.trim();
+      if (doc.length < 4) return;
+      try {
+        const rows = await supabaseFetch(
+          `core_estudiantes?colegio_id=eq.${encodeURIComponent(COLEGIO_ID)}&documento=eq.${encodeURIComponent(doc)}&select=nombre_completo,apellidos,nombres,curso&limit=1`
+        );
+        if (Array.isArray(rows) && rows.length > 0) {
+          const est = rows[0];
+          const nombreFull = (est.nombre_completo || `${est.apellidos || ""} ${est.nombres || ""}`).trim().toUpperCase();
+          if (nombreFull) document.getElementById("est-nombre").value = nombreFull;
+          const cursoEl = document.getElementById("est-curso");
+          if (cursoEl && est.curso) {
+            cursoEl.value = String(est.curso).trim();
+          }
+          mostrarToast(`Estudiante verificado en Directorio: ${nombreFull}`, "ok");
+        }
+      } catch (e) {
+        // Silencioso si no hay coincidencia o red lenta
+      }
+    }
+
+    function iniciarExamenEstudiante(e) {
+      e.preventDefault();
+      if (!evalActiva) return;
+      const nombre = document.getElementById("est-nombre").value.trim();
+      const curso = document.getElementById("est-curso").value.trim();
+      const documento = document.getElementById("est-documento").value.trim();
+      if (!nombre || !curso || !documento) return;
+
+      datosEstudiante = { nombre, curso, documento };
+      const json = evalActiva.contenido_json || {};
+      const m = json.meta || {};
+      const origPregs = Array.isArray(json.preguntas) ? json.preguntas : [];
+
+      preguntasExamen = origPregs.map(p => rotarPreguntaFisherYates(p));
+      respuestasEst = {};
+      enviandoExamen = false;
+
+      segundosTotales = Math.max(1, Number(m.tiempo_minutos || 10)) * 60;
+      segundosRestantes = segundosTotales;
+
+      document.getElementById("ex-titulo").textContent = m.titulo || evalActiva.titulo;
+      document.getElementById("ex-est-info").textContent = `${nombre} · Curso ${curso} · Doc. ${documento}`;
+
+      renderizarPreguntasExamen();
+      actualizarProgresoExamen();
+      mostrarVista("vista-examen");
+      window.addEventListener("beforeunload", bloquearSalidaExamen);
+      iniciarTemporizadorExamen();
+    }
+
+    function bloquearSalidaExamen(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+
+    function renderizarPreguntasExamen() {
+      const wrap = document.getElementById("ex-preguntas-wrap");
+      wrap.innerHTML = preguntasExamen.map((p, idx) => `
+        <div class="question-card" data-qidx="${idx}">
+          <div class="question-meta">
+            <span class="badge badge-blue">Pregunta ${idx + 1} de ${preguntasExamen.length}</span>
+            <div class="flex-row" style="gap:6px;">
+              ${p.tema ? `<span class="badge badge-slate">${escapeHtml(p.tema)}</span>` : ""}
+              ${p.competencia ? `<span class="badge badge-amber">${escapeHtml(p.competencia)}</span>` : ""}
+            </div>
+          </div>
+          <p class="question-text">${escapeHtml(p.enunciado)}</p>
+          ${renderVisualResource(p.recurso_visual)}
+          <div class="options-list">
+            ${(p.opciones || []).map((op, opIdx) => `
+              <label class="option-label" data-q="${idx}" data-op="${opIdx}">
+                <input type="radio" name="preg_${idx}" value="${opIdx}" onchange="window.seleccionarRespuesta(${idx}, ${opIdx})">
+                <span><strong>${LETRAS[opIdx] || opIdx + 1}.</strong> ${escapeHtml(op)}</span>
+              </label>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.seleccionarRespuesta = function(qIdx, opIdx) {
+      respuestasEst[qIdx] = opIdx;
+      document.querySelectorAll(`.option-label[data-q="${qIdx}"]`).forEach(lbl => {
+        lbl.classList.toggle("selected", Number(lbl.dataset.op) === opIdx);
+      });
+      actualizarProgresoExamen();
+    };
+
+    function actualizarProgresoExamen() {
+      const respCount = Object.keys(respuestasEst).length;
+      const total = preguntasExamen.length || 1;
+      document.getElementById("ex-progreso").textContent = `${respCount} / ${preguntasExamen.length} respondidas`;
+      document.getElementById("ex-progress-bar").style.width = `${Math.round((respCount / total) * 100)}%`;
+    }
+
+    function iniciarTemporizadorExamen() {
+      clearInterval(timerId);
+      const pill = document.getElementById("ex-timer");
+      const updateUI = () => {
+        pill.textContent = formatMMSS(segundosRestantes);
+        pill.classList.toggle("warning", segundosRestantes <= 60);
+      };
+      updateUI();
+      timerId = setInterval(() => {
+        segundosRestantes--;
+        updateUI();
+        if (segundosRestantes <= 0) {
+          clearInterval(timerId);
+          finalizarYEnviarExamen(true);
+        }
+      }, 1000);
+    }
+
+    function solicitarEnvioExamen() {
+      const faltan = preguntasExamen.length - Object.keys(respuestasEst).length;
+      const msg = faltan > 0
+        ? `Te faltan ${faltan} pregunta(s) por responder. ¿Deseas finalizar y enviar la evaluación de todas formas?`
+        : "¿Confirmas que deseas finalizar y enviar tu evaluación?";
+      abrirConfirmacion("Finalizar Evaluación", msg, () => finalizarYEnviarExamen(false));
+    }
+
+    async function finalizarYEnviarExamen(porTiempo) {
+      if (enviandoExamen) return;
+      enviandoExamen = true;
+      clearInterval(timerId);
+      window.removeEventListener("beforeunload", bloquearSalidaExamen);
+
+      let aciertos = 0;
+      const detalle = preguntasExamen.map((p, idx) => {
+        const elegida = respuestasEst[idx];
+        const correcta = elegida === p.indice_correcto;
+        if (correcta) aciertos++;
+        return {
+          pregunta_id: p.id || idx + 1,
+          tema: p.tema || "General",
+          competencia: p.competencia || "General",
+          correcta,
+          elegida: elegida !== undefined ? elegida : null,
+          indice_correcto: p.indice_correcto
+        };
+      });
+
+      const total = Math.max(preguntasExamen.length, 1);
+      const nota = Number((1.0 + (aciertos / total) * 4.0).toFixed(1));
+      const desempeno = calcularDesempeno(nota);
+      const tiempoUsado = formatMMSS(segundosTotales - Math.max(segundosRestantes, 0));
+
+      const banner = document.getElementById("res-sync-banner");
+      try {
+        await supabaseFetch("resultados_evaluaciones", {
+          method: "POST",
+          headers: { "Prefer": "return=representation" },
+          body: {
+            evaluacion_id: evalActiva.id,
+            nombre: datosEstudiante.nombre,
+            curso: datosEstudiante.curso,
+            documento: datosEstudiante.documento,
+            aciertos,
+            total: preguntasExamen.length,
+            nota,
+            desempeno,
+            tiempo_usado: tiempoUsado,
+            respuestas_detalle: detalle
+          }
+        });
+        banner.className = "callout success mb-2";
+        banner.textContent = porTiempo
+          ? "⏱️ El tiempo finalizó y tus respuestas fueron enviadas y guardadas correctamente."
+          : "✅ Tus respuestas y calificación fueron registradas exitosamente en el sistema.";
+      } catch (err) {
+        banner.className = "callout warn mb-2";
+        banner.textContent = `⚠️ Evaluación calificada, pero no se pudo guardar en la plataforma (${err.message}). Imprime este comprobante.`;
+      }
+
+      document.getElementById("res-titulo").textContent = evalActiva.titulo || "Evaluación Finalizada";
+      document.getElementById("res-nota").textContent = nota.toFixed(1);
+      document.getElementById("res-desempeno").textContent = desempeno;
+      document.getElementById("res-aciertos").textContent = `${aciertos} / ${preguntasExamen.length}`;
+      document.getElementById("res-tiempo").textContent = tiempoUsado;
+      document.getElementById("res-datos-est").innerHTML =
+        `<strong>Estudiante:</strong> ${escapeHtml(datosEstudiante.nombre)} · <strong>Curso:</strong> ${escapeHtml(datosEstudiante.curso)} · <strong>Documento:</strong> ${escapeHtml(datosEstudiante.documento)}`;
+
+      document.getElementById("res-detalle-preguntas").innerHTML = preguntasExamen.map((p, idx) => {
+        const d = detalle[idx];
+        const opEst = d.elegida !== null ? `${LETRAS[d.elegida]}. ${p.opciones[d.elegida]}` : "Sin responder";
+        const opOk = `${LETRAS[p.indice_correcto]}. ${p.opciones[p.indice_correcto]}`;
+        return `
+          <div class="question-card" style="border-left:4px solid ${d.correcta ? "#15803d" : "#b91c1c"};">
+            <div class="flex-between mb-2">
+              <strong>Pregunta ${idx + 1} · ${escapeHtml(p.tema || "General")}</strong>
+              <span class="badge ${d.correcta ? "badge-green" : "badge-red"}">${d.correcta ? "Correcta" : "Incorrecta"}</span>
+            </div>
+            <p style="margin:0 0 6px; font-size:0.9rem;">${escapeHtml(p.enunciado)}</p>
+            <div style="font-size:0.84rem; color:var(--slate-700);">
+              <div><strong>Tu respuesta:</strong> ${escapeHtml(opEst)}</div>
+              ${!d.correcta ? `<div><strong>Respuesta correcta:</strong> ${escapeHtml(opOk)}</div>` : ""}
+              ${p.retroalimentacion ? `<div class="mt-2" style="color:var(--blue-900);"><strong>Retroalimentación:</strong> ${escapeHtml(p.retroalimentacion)}</div>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      mostrarVista("vista-resultado");
+    }
+
+    // =========================================================================
+    // 6. ACCESO DOCENTE (ADMIN LOCAL + DOCENTE SUPABASE) Y CONFIG SUPABASE
+    // =========================================================================
+    function docenteDesdeSesion() {
+      const s = window.Suite && Suite.sesion();
+      if (!s || s.rol === 'acudiente') return null;
+      return {
+        id: null,
+        nombre: s.nombre,
+        area: s.rol === 'directivo' ? 'Coordinación académica' : '',
+        usuario: s.nombre,
+        rol: s.rol === 'directivo' ? 'admin' : 'docente'
+      };
+    }
+
+    function abrirLoginDocente() {
+      if (docenteActual) {
+        mostrarVista("vista-docente");
+        return;
+      }
+      const doc = docenteDesdeSesion();
+      if (doc) return iniciarSesionDocente(doc);
+      location.href = 'index.html?volver=evaluaciones.html';
+    }
+
+    function iniciarSesionDocente(docente) {
+      docenteActual = docente;
+      const esAdmin = docente.rol === "admin";
+      clearInterval(timerId);
+      window.removeEventListener("beforeunload", bloquearSalidaExamen);
+
+      document.getElementById("docente-rol-badge").textContent = esAdmin ? "Administrador Maestro" : "Docente";
+      document.getElementById("docente-welcome").textContent =
+        `${docente.nombre}${docente.area ? ` · ${docente.area}` : ""}`;
+
+      document.getElementById("tbtn-docentes").classList.add("hidden");
+      document.getElementById("fil-lista-docente").classList.toggle("hidden", !esAdmin);
+
+      actualizarAlertaClaveSupabase();
+      mostrarVista("vista-docente");
+      limpiarFormularioCrear(true);
+      cambiarTabDocente("crear");
+      mostrarToast(`Bienvenido(a), ${docente.nombre}.`, "ok");
+    }
+
+    function cerrarSesionDocente() {
+      docenteActual = null;
+      irAlInicio();
+      mostrarToast("Sesión cerrada.", "info");
+    }
+
+    function actualizarAlertaClaveSupabase() {
+      const cfg = getSupabaseSettings();
+      document.getElementById("alerta-sin-clave").classList.toggle("hidden", Boolean(cfg.key));
+    }
+
+    function abrirModalConfigSupabase() {
+      const cfg = getSupabaseSettings();
+      document.getElementById("cfg-supa-url").value = cfg.url;
+      document.getElementById("cfg-supa-key").value = cfg.key;
+      document.getElementById("cfg-supa-msg").classList.add("hidden");
+      abrirModal("modal-supabase");
+    }
+
+    function guardarConfigSupabase(e) {
+      e.preventDefault();
+      const url = document.getElementById("cfg-supa-url").value.trim().replace(/\/+$/, "");
+      const key = document.getElementById("cfg-supa-key").value.trim();
+      localStorage.setItem(LS_SUPA_URL, url);
+      localStorage.setItem(LS_SUPA_KEY, key);
+      actualizarAlertaClaveSupabase();
+      cerrarModal("modal-supabase");
+      mostrarToast("Configuración de Supabase guardada en este navegador.", "ok");
+    }
+
+    function cambiarTabDocente(tab) {
+      if (tab === "docentes" && docenteActual?.rol !== "admin") return;
+      ["crear", "lista", "resultados", "docentes"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`tbtn-${t}`).classList.toggle("active", t === tab);
+      });
+      if (tab === "lista") cargarMisEvaluaciones();
+      if (tab === "resultados") cargarResultadosEnVivo();
+      if (tab === "docentes") cargarDocentes();
+    }
+
+    // =========================================================================
+    // 7. PESTAÑA 1: CREADOR DE EVALUACIONES
+    // =========================================================================
+    function inicializarChipsFunciones() {
+      const wrap = document.getElementById("chips-funciones-wrap");
+      wrap.innerHTML = FAMILIAS_FUNCIONES.map(fn =>
+        `<button type="button" class="fn-chip" data-fn="${escapeHtml(fn)}">${escapeHtml(fn)}</button>`
+      ).join("");
+
+      wrap.querySelectorAll(".fn-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          btn.classList.toggle("selected");
+          const haySel = wrap.querySelectorAll(".fn-chip.selected").length > 0;
+          if (haySel) document.getElementById("chk-tax-funcion").checked = true;
+        });
+      });
+    }
+
+    function seleccionarTodasFunciones(marcar) {
+      document.querySelectorAll("#chips-funciones-wrap .fn-chip").forEach(ch => {
+        ch.classList.toggle("selected", marcar);
+      });
+      document.getElementById("chk-tax-funcion").checked = marcar;
+    }
+
+    function limpiarFormularioCrear(silencioso = false) {
+      document.getElementById("cr-titulo").value = "";
+      document.getElementById("cr-asignatura").value = "";
+      document.getElementById("cr-grado").value = "";
+      document.getElementById("cr-cursos").value = "";
+      document.getElementById("cr-cantidad").value = "";
+      document.getElementById("cr-tiempo").value = "";
+      document.getElementById("cr-nivel").value = "";
+      document.getElementById("cr-temas").value = "";
+      document.getElementById("cr-instrucciones").value = "";
+
+      document.querySelectorAll(".tax-chk").forEach(chk => { chk.checked = false; });
+      document.querySelectorAll("#chips-funciones-wrap .fn-chip").forEach(ch => ch.classList.remove("selected"));
+
+      promptActual = "";
+      document.getElementById("txt-prompt-maestro").value = "";
+      document.getElementById("box-prompt").classList.add("hidden");
+      document.getElementById("btn-copiar-prompt").classList.add("hidden");
+
+      borrarEvaluacionJSON(true);
+      if (!silencioso) mostrarToast("Formulario limpiado.", "info");
+    }
+
+    function borrarEvaluacionJSON(silencioso = false) {
+      jsonValidado = null;
+      document.getElementById("txt-json-input").value = "";
+      document.getElementById("json-feedback").classList.add("hidden");
+      document.getElementById("box-preview").classList.add("hidden");
+      document.getElementById("prev-distribucion").classList.add("hidden");
+      document.getElementById("box-enlace-publicado").classList.add("hidden");
+      document.getElementById("prev-preguntas").innerHTML = "";
+      if (!silencioso) {
+        mostrarToast("JSON borrado.", "info");
+        document.getElementById("txt-json-input").focus();
+      }
+    }
+
+    function generarPromptMaestro() {
+      const titulo = document.getElementById("cr-titulo").value.trim() || "Evaluación Académica";
+      const asignatura = document.getElementById("cr-asignatura").value || "Matemáticas";
+      const grado = document.getElementById("cr-grado").value || "7°";
+      const cursos = document.getElementById("cr-cursos").value
+        .split(",").map(c => c.trim()).filter(Boolean);
+      const cantidad = Number(document.getElementById("cr-cantidad").value) || 5;
+      const tiempo = Number(document.getElementById("cr-tiempo").value) || 15;
+      const nivel = document.getElementById("cr-nivel").value || "Medio";
+      const temas = document.getElementById("cr-temas").value.trim() || "Temas del periodo";
+      const instrucciones = document.getElementById("cr-instrucciones").value.trim();
+
+      const tiposSel = [...document.querySelectorAll(".tax-chk:checked")].map(c => c.value);
+      const funcsSel = [...document.querySelectorAll("#chips-funciones-wrap .fn-chip.selected")].map(c => c.dataset.fn);
+
+      const esquemas = {
+        tabla: `{"tipo":"tabla","titulo":"...","encabezados":["Col1","Col2"],"filas":[["a","1"],["b","2"]]}`,
+        barras: `{"tipo":"barras","titulo":"...","eje_x":"...","eje_y":"...","datos":[{"etiqueta":"A","valor":10}]}`,
+        lineas: `{"tipo":"lineas","titulo":"...","datos":[{"etiqueta":"Ene","valor":12}]}`,
+        circular: `{"tipo":"circular","titulo":"...","datos":[{"etiqueta":"A","valor":30}]}`,
+        boxplot: `{"tipo":"boxplot","titulo":"...","min":10,"q1":20,"mediana":30,"q3":45,"max":60}`,
+        recta_numerica: `{"tipo":"recta_numerica","titulo":"...","min":-5,"max":5,"paso":1,"puntos":[{"valor":-2,"etiqueta":"A"}]}`,
+        plano_cartesiano: `{"tipo":"plano_cartesiano","titulo":"...","x_min":-5,"x_max":5,"y_min":-5,"y_max":5,"puntos":[{"x":2,"y":3,"etiqueta":"P"}],"segmentos":[{"desde":[0,0],"hasta":[2,3]}]}`,
+        figura_geometrica: `{"tipo":"figura_geometrica","titulo":"...","forma":"rectangulo|triangulo|circulo|trapecio|poligono","medidas":{"base":"8 cm","altura":"5 cm"}}`,
+        fraccion_area: `{"tipo":"fraccion_area","titulo":"...","filas":2,"columnas":4,"sombreadas":3}`,
+        grafica_funcion: `{"tipo":"grafica_funcion","titulo":"...","x_min":-6,"x_max":6,"y_min":-6,"y_max":6,"expresion":"x^2 - 2","asintotas_x":[],"asintotas_y":[],"tramos":[{"expresion":"x+1","desde":-6,"hasta":0,"incluye_hasta":false}]}`,
+        lectura: `{"tipo":"lectura","titulo":"...","texto":"...","fuente":"..."}`,
+        ilustracion: `{"tipo":"ilustracion","titulo":"...","elementos":[{"forma":"rectangulo","x":120,"y":100,"etiqueta":"Paso 1"}]}`,
+        mapa: `{"tipo":"mapa","titulo":"...","nodos":[{"id":"A","etiqueta":"Colegio","x":90,"y":120},{"id":"B","etiqueta":"Parque","x":360,"y":120}],"rutas":[{"desde":"A","hasta":"B","distancia":"450 m"}]}`,
+        diagrama_venn: `{"tipo":"diagrama_venn","titulo":"...","conjuntos":["A","B"],"valores":{"solo_a":10,"interseccion":5,"solo_b":8,"ninguno":2}}`,
+        diagrama_arbol: `{"tipo":"diagrama_arbol","titulo":"...","raiz":"Moneda","ramas":[{"etiqueta":"Cara","probabilidad":"1/2","hijos":[{"etiqueta":"Cara","probabilidad":"1/2"}]}]}`
+      };
+
+      const bloqueRecursos = tiposSel.length
+        ? tiposSel.map(t => `- ${t}: ${esquemas[t] || ""}`).join("\n")
+        : "- Usa recurso_visual: null o cualquiera de los tipos soportados si aporta valor pedagógico.";
+
+      promptActual = `Actúa como un experto evaluador docente del Colegio Tomás Carrasquilla I.E.D. (Bogotá, Colombia).
+Genera ÚNICAMENTE un objeto JSON válido (sin texto adicional, sin explicaciones fuera del JSON y sin bloques markdown) para una evaluación con estos parámetros:
+
+- Título: ${titulo}
+- Asignatura: ${asignatura}
+- Grado: ${grado}
+- Cursos habilitados: ${JSON.stringify(cursos.length ? cursos : ["701", "702", "703", "704"])}
+- Tiempo límite: ${tiempo} minutos
+- Nivel: ${nivel}
+- Cantidad de preguntas: ${cantidad}
+- Temas y competencias: ${temas}
+${instrucciones ? `- Instrucciones adicionales: ${instrucciones}` : ""}
+${funcsSel.length ? `- Familias de funciones obligatorias a incluir: ${funcsSel.join(", ")}` : ""}
+
+REGLA OBLIGATORIA DE DISTRIBUCIÓN DE RESPUESTAS:
+- Cada pregunta debe tener exactamente 4 opciones.
+- NUNCA concentres todas las respuestas correctas en indice_correcto: 0 (opción A).
+- Distribuye equilibradamente "indice_correcto" entre 0, 1, 2 y 3 a lo largo de toda la evaluación.
+
+ESQUEMA JSON ESTRICTO:
+{
+  "meta": {
+    "titulo": "${titulo}",
+    "institucion": "Colegio Tomás Carrasquilla I.E.D.",
+    "asignatura": "${asignatura}",
+    "grado": "${grado}",
+    "cursos_habilitados": ${JSON.stringify(cursos.length ? cursos : ["701", "702", "703", "704"])},
+    "tiempo_minutos": ${tiempo},
+    "nivel": "${nivel}",
+    "instrucciones": ${JSON.stringify(instrucciones)}
+  },
+  "preguntas": [
+    {
+      "id": 1,
+      "tema": "...",
+      "competencia": "...",
+      "enunciado": "...",
+      "recurso_visual": null,
+      "opciones": ["Opción 1", "Opción 2", "Opción 3", "Opción 4"],
+      "indice_correcto": 2,
+      "retroalimentacion": "Explicación clara de la respuesta correcta."
+    }
+  ]
+}
+
+ESQUEMAS PARA "recurso_visual" (puede ser null, un objeto o un arreglo de objetos):
+${bloqueRecursos}`;
+
+      document.getElementById("txt-prompt-maestro").value = promptActual;
+      document.getElementById("box-prompt").classList.remove("hidden");
+      document.getElementById("btn-copiar-prompt").classList.remove("hidden");
+      mostrarToast("Prompt Maestro generado.", "ok");
+    }
+
+    function validarYPrevisualizarJSON() {
+      const raw = document.getElementById("txt-json-input").value.trim();
+      const fb = document.getElementById("json-feedback");
+      fb.classList.add("hidden");
+
+      if (!raw) {
+        fb.className = "callout error mt-2";
+        fb.textContent = "El cuadro JSON está vacío. Pega la respuesta de la IA o carga el ejemplo completo.";
+        return;
+      }
+
+      if (/^act[uú]a como/i.test(raw)) {
+        fb.className = "callout error mt-2";
+        fb.textContent = "Pegaste el texto del PROMPT ('Actúa como...') en lugar de la respuesta JSON. Envía ese prompt a Gemini o ChatGPT y pega aquí el bloque que comienza con { y termina con }.";
+        return;
+      }
+
+      let limpio = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
+      try {
+        let obj = JSON.parse(limpio);
+        if (!obj || !Array.isArray(obj.preguntas) || obj.preguntas.length === 0) {
+          throw new Error("El JSON debe incluir un arreglo 'preguntas' con al menos 1 pregunta.");
+        }
+        if (document.getElementById("chk-autorotar").checked) {
+          obj = rotarEvaluacionEquilibrada(obj);
+        }
+        jsonValidado = obj;
+        document.getElementById("txt-json-input").value = JSON.stringify(jsonValidado, null, 2);
+
+        const pref = (obj.meta?.asignatura || "EV").slice(0, 3).toUpperCase().replace(/[^A-Z]/g, "E");
+        const gr = (obj.meta?.grado || "7").replace(/\D/g, "") || "7";
+        const rand = Math.random().toString(36).slice(2, 5).toUpperCase();
+        document.getElementById("inp-codigo-corto").value = `${pref}${gr}-${rand}`;
+
+        fb.className = "callout success mt-2";
+        fb.textContent = `✅ JSON válido (${obj.preguntas.length} preguntas). Revisa la vista previa antes de publicar.`;
+        renderizarVistaPreviaDocente();
+      } catch (err) {
+        fb.className = "callout error mt-2";
+        fb.textContent = `Error en JSON: ${err.message}`;
+      }
+    }
+
+    function rotarOpcionesManual() {
+      if (!jsonValidado) {
+        validarYPrevisualizarJSON();
+        return;
+      }
+      jsonValidado = rotarEvaluacionEquilibrada(jsonValidado);
+      document.getElementById("txt-json-input").value = JSON.stringify(jsonValidado, null, 2);
+      renderizarVistaPreviaDocente();
+      mostrarToast("Opciones rotadas equilibradamente (A, B, C, D).", "ok");
+    }
+
+    function renderizarVistaPreviaDocente() {
+      if (!jsonValidado) return;
+      const m = jsonValidado.meta || {};
+      const pregs = jsonValidado.preguntas || [];
+
+      document.getElementById("prev-titulo").textContent = m.titulo || "Evaluación sin título";
+      document.getElementById("prev-meta").textContent =
+        `${m.asignatura || "General"} · ${m.grado || ""} · ${pregs.length} preguntas · ${m.tiempo_minutos || 10} min`;
+
+      const counts = [0, 0, 0, 0];
+      pregs.forEach(p => {
+        const idx = Number(p.indice_correcto);
+        if (idx >= 0 && idx < 4) counts[idx]++;
+      });
+      const maxC = Math.max(...counts);
+      const sesgo = pregs.length >= 2 && (maxC / pregs.length) > 0.6;
+      const distEl = document.getElementById("prev-distribucion");
+      distEl.className = `dist-bar ${sesgo ? "callout warn" : ""}`;
+      distEl.innerHTML = `
+        <strong>Distribución de respuestas correctas:</strong>
+        <span class="badge badge-blue">A: ${counts[0]}</span>
+        <span class="badge badge-blue">B: ${counts[1]}</span>
+        <span class="badge badge-blue">C: ${counts[2]}</span>
+        <span class="badge badge-blue">D: ${counts[3]}</span>
+        ${sesgo ? `<span class="badge badge-red">⚠️ Más del 60% en una sola letra — pulsa Rotar Opciones</span>` : `<span class="badge badge-green">✓ Equilibrada</span>`}
+      `;
+
+      document.getElementById("prev-preguntas").innerHTML = pregs.map((p, idx) => `
+        <div class="question-card">
+          <div class="question-meta">
+            <div class="flex-row" style="gap:6px;">
+              <span class="badge badge-blue">Pregunta ${idx + 1}</span>
+              ${p.tema ? `<span class="badge badge-slate">${escapeHtml(p.tema)}</span>` : ""}
+              ${p.competencia ? `<span class="badge badge-amber">${escapeHtml(p.competencia)}</span>` : ""}
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.eliminarPreguntaPreview(${idx})">🗑️ Eliminar pregunta</button>
+          </div>
+          <p class="question-text">${escapeHtml(p.enunciado)}</p>
+          ${renderVisualResource(p.recurso_visual)}
+          <div class="options-list">
+            ${(p.opciones || []).map((op, opIdx) => `
+              <div class="option-preview ${opIdx === p.indice_correcto ? "correct" : ""}">
+                <span><strong>${LETRAS[opIdx] || opIdx + 1}.</strong> ${escapeHtml(op)}</span>
+                ${opIdx === p.indice_correcto ? `<span class="badge badge-green">Correcta</span>` : ""}
+              </div>
+            `).join("")}
+          </div>
+          ${p.retroalimentacion ? `<p class="muted mt-2"><strong>Retroalimentación:</strong> ${escapeHtml(p.retroalimentacion)}</p>` : ""}
+        </div>
+      `).join("");
+
+      document.getElementById("box-preview").classList.remove("hidden");
+    }
+
+    window.eliminarPreguntaPreview = function(idx) {
+      if (!jsonValidado || !Array.isArray(jsonValidado.preguntas)) return;
+      if (jsonValidado.preguntas.length <= 1) {
+        mostrarToast("La evaluación debe conservar al menos 1 pregunta.", "error");
+        return;
+      }
+      jsonValidado.preguntas.splice(idx, 1);
+      jsonValidado.preguntas.forEach((p, i) => { p.id = i + 1; });
+      document.getElementById("txt-json-input").value = JSON.stringify(jsonValidado, null, 2);
+      renderizarVistaPreviaDocente();
+      mostrarToast("Pregunta eliminada y numeración actualizada.", "info");
+    };
+
+    function cargarEjemploDemostrativo() {
+      const ejemplo = {
+        meta: {
+          titulo: "Evaluación Integral de Taxonomía Matemática",
+          institucion: "Colegio Tomás Carrasquilla I.E.D.",
+          asignatura: "Matemáticas",
+          grado: "9°",
+          cursos_habilitados: ["901", "902", "903"],
+          tiempo_minutos: 15,
+          nivel: "Medio",
+          instrucciones: "Observa con atención las gráficas, tablas y el mapa antes de seleccionar tu respuesta."
+        },
+        preguntas: [
+          {
+            id: 1,
+            tema: "Funciones racionales y cuadráticas",
+            competencia: "Interpretación y representación",
+            enunciado: "Observa la gráfica de f(x) = 1/(x - 1) y su asíntota vertical punteada. ¿En qué valor de x la función NO está definida?",
+            recurso_visual: {
+              tipo: "grafica_funcion",
+              titulo: "Gráfica de f(x) = 1 / (x - 1)",
+              x_min: -5,
+              x_max: 7,
+              y_min: -5,
+              y_max: 5,
+              expresion: "1/(x-1)",
+              asintotas_x: [1],
+              asintotas_y: [0]
+            },
+            opciones: ["En x = 1", "En x = 0", "En x = -1", "En x = 2"],
+            indice_correcto: 0,
+            retroalimentacion: "El denominador x - 1 se hace cero cuando x = 1, generando una asíntota vertical."
+          },
+          {
+            id: 2,
+            tema: "Conjuntos y Diagrama de Venn",
+            competencia: "Formulación y ejecución",
+            enunciado: "El diagrama muestra los estudiantes inscritos en clubes de Ajedrez y Robótica. ¿Cuántos estudiantes pertenecen exactamente a UN solo club?",
+            recurso_visual: {
+              tipo: "diagrama_venn",
+              titulo: "Clubes Escolares (Grado 9°)",
+              conjuntos: ["Ajedrez", "Robótica"],
+              valores: { solo_a: 14, interseccion: 6, solo_b: 11, ninguno: 4 }
+            },
+            opciones: ["25 estudiantes", "31 estudiantes", "6 estudiantes", "35 estudiantes"],
+            indice_correcto: 0,
+            retroalimentacion: "Solo Ajedrez (14) + Solo Robótica (11) = 25 estudiantes."
+          },
+          {
+            id: 3,
+            tema: "Lectura contextual y rutas",
+            competencia: "Razonamiento y argumentación",
+            enunciado: "Según la lectura y el mapa de recorridos escolares, ¿cuál es la distancia total de la ruta Colegio → Biblioteca → Parque?",
+            recurso_visual: [
+              {
+                tipo: "lectura",
+                titulo: "Salida Pedagógica Local",
+                texto: "El grupo de noveno saldrá desde el Colegio Tomás Carrasquilla haciendo una parada intermedia en la Biblioteca antes de llegar al Parque Principal.",
+                fuente: "Guía de Campo CTC 2026"
+              },
+              {
+                tipo: "mapa",
+                titulo: "Mapa de Rutas (metros)",
+                nodos: [
+                  { id: "C", etiqueta: "Colegio", x: 80, y: 125 },
+                  { id: "B", etiqueta: "Biblioteca", x: 240, y: 65 },
+                  { id: "P", etiqueta: "Parque", x: 400, y: 145 }
+                ],
+                rutas: [
+                  { desde: "C", hasta: "B", distancia: "350 m" },
+                  { desde: "B", hasta: "P", distancia: "480 m" },
+                  { desde: "C", hasta: "P", distancia: "720 m" }
+                ]
+              }
+            ],
+            opciones: ["830 metros", "720 metros", "1.070 metros", "480 metros"],
+            indice_correcto: 0,
+            retroalimentacion: "Sumando los tramos: 350 m + 480 m = 830 metros."
+          },
+          {
+            id: 4,
+            tema: "Tablas de frecuencia",
+            competencia: "Formulación y ejecución",
+            enunciado: "En la tabla de libros leídos por 30 estudiantes, ¿cuál es la frecuencia absoluta faltante (?) para quienes leyeron 2 libros?",
+            recurso_visual: {
+              tipo: "tabla",
+              titulo: "Libros leídos en el semestre (N = 30)",
+              encabezados: ["Libros", "Frecuencia (fi)", "Acumulada (Fi)"],
+              filas: [
+                ["1", "9", "9"],
+                ["2", "?", "21"],
+                ["3", "9", "30"]
+              ]
+            },
+            opciones: ["12 estudiantes", "9 estudiantes", "21 estudiantes", "15 estudiantes"],
+            indice_correcto: 0,
+            retroalimentacion: "f2 = F2 - F1 = 21 - 9 = 12 estudiantes."
+          },
+          {
+            id: 5,
+            tema: "Gráficos de barras",
+            competencia: "Interpretación y representación",
+            enunciado: "Según el gráfico de reciclaje por curso, ¿qué porcentaje del total (100 kg) aportó el curso 902?",
+            recurso_visual: {
+              tipo: "barras",
+              titulo: "Papel reciclado por curso (kg)",
+              eje_x: "Curso",
+              eje_y: "Kilogramos",
+              datos: [
+                { etiqueta: "901", valor: 24 },
+                { etiqueta: "902", valor: 36 },
+                { etiqueta: "903", valor: 40 }
+              ]
+            },
+            opciones: ["36%", "24%", "40%", "60%"],
+            indice_correcto: 0,
+            retroalimentacion: "El total es 24 + 36 + 40 = 100 kg; por tanto, 36 kg corresponden al 36%."
+          }
+        ]
+      };
+
+      document.getElementById("txt-json-input").value = JSON.stringify(ejemplo, null, 2);
+      validarYPrevisualizarJSON();
+    }
+
+    async function publicarEvaluacionSupabase() {
+      if (!jsonValidado) return;
+      const codigo = document.getElementById("inp-codigo-corto").value.trim().toUpperCase();
+      if (!codigo) {
+        mostrarToast("Escribe un código corto para la evaluación.", "error");
+        return;
+      }
+
+      const btn = document.getElementById("btn-publicar");
+      btn.disabled = true;
+      try {
+        const m = jsonValidado.meta || {};
+        await supabaseFetch("evaluaciones", {
+          method: "POST",
+          headers: { "Prefer": "return=representation" },
+          body: {
+            codigo_corto: codigo,
+            titulo: m.titulo || "Evaluación sin título",
+            asignatura: m.asignatura || "General",
+            grado: m.grado || "7°",
+            prompt_original: promptActual || null,
+            contenido_json: jsonValidado,
+            activa: true,
+            docente_id: docenteActual?.id || null,
+            docente_nombre: docenteActual?.nombre || "Administrador Maestro"
+          }
+        });
+
+        const link = `${window.location.origin}${window.location.pathname}?eval=${encodeURIComponent(codigo)}`;
+        const box = document.getElementById("box-enlace-publicado");
+        box.innerHTML = `✅ <strong>Evaluación publicada</strong> con código <code class="mono">${escapeHtml(codigo)}</code>.<br>Enlace para estudiantes: <a href="${escapeHtml(link)}" target="_blank">${escapeHtml(link)}</a>`;
+        box.classList.remove("hidden");
+        mostrarToast("Evaluación publicada.", "ok");
+      } catch (err) {
+        mostrarToast(`Error al publicar: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // 8. PESTAÑA 2: MIS EVALUACIONES
+    // =========================================================================
+    async function cargarMisEvaluaciones() {
+      const wrap = document.getElementById("lista-evaluaciones-wrap");
+      wrap.innerHTML = `<p class="muted">Cargando evaluaciones...</p>`;
+      try {
+        const esAdmin = docenteActual?.rol === "admin";
+        const q = (!esAdmin && docenteActual?.nombre)
+          ? `evaluaciones?docente_nombre=eq.${encodeURIComponent(docenteActual.nombre)}&select=*&order=created_at.desc`
+          : `evaluaciones?select=*&order=created_at.desc`;
+        const rows = await supabaseFetch(q);
+        cacheEvaluaciones = Array.isArray(rows) ? rows : [];
+
+        if (esAdmin) {
+          const sel = document.getElementById("fil-lista-docente");
+          const prev = sel.value;
+          const docentes = [...new Set(cacheEvaluaciones.map(e => e.docente_nombre || "Sin asignar"))].sort();
+          sel.innerHTML = `<option value="">Todos los docentes</option>` +
+            docentes.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+          sel.value = prev;
+        }
+        renderizarListaEvaluaciones();
+      } catch (err) {
+        wrap.innerHTML = `<div class="callout error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderizarListaEvaluaciones() {
+      const wrap = document.getElementById("lista-evaluaciones-wrap");
+      const filDoc = docenteActual?.rol === "admin" ? document.getElementById("fil-lista-docente").value : "";
+      const lista = cacheEvaluaciones.filter(ev => !filDoc || (ev.docente_nombre || "Sin asignar") === filDoc);
+
+      if (!lista.length) {
+        wrap.innerHTML = `<p class="muted">No hay evaluaciones registradas.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = lista.map(ev => {
+        const nP = Array.isArray(ev.contenido_json?.preguntas) ? ev.contenido_json.preguntas.length : 0;
+        return `
+          <div class="eval-item">
+            <div>
+              <div class="flex-row" style="gap:6px;">
+                <span class="badge badge-blue mono">${escapeHtml(ev.codigo_corto)}</span>
+                <span class="badge ${ev.activa ? "badge-green" : "badge-red"}">${ev.activa ? "Activa" : "Inactiva"}</span>
+                <span class="badge badge-slate">${escapeHtml(ev.asignatura || "")} · ${escapeHtml(ev.grado || "")}</span>
+                ${docenteActual?.rol === "admin" ? `<span class="badge badge-amber">👤 ${escapeHtml(ev.docente_nombre || "Sin asignar")}</span>` : ""}
+              </div>
+              <strong style="display:block; margin-top:6px; color:var(--blue-950);">${escapeHtml(ev.titulo)}</strong>
+              <span class="muted">${nP} preguntas · ${new Date(ev.created_at).toLocaleString("es-CO")}</span>
+            </div>
+            <div class="flex-row" style="gap:6px;">
+              <button type="button" class="btn btn-accent btn-sm" onclick="window.copiarEnlaceEval('${escapeHtml(ev.codigo_corto)}')">Copiar Enlace</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.previsualizarEvalGuardada('${escapeHtml(ev.id)}')">Previsualizar</button>
+              <button type="button" class="btn btn-amber btn-sm" onclick="window.alternarActivaEval('${escapeHtml(ev.id)}', ${!ev.activa})">${ev.activa ? "Desactivar" : "Activar"}</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="window.eliminarEvalGuardada('${escapeHtml(ev.id)}', '${escapeHtml(ev.titulo)}')">Eliminar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.copiarEnlaceEval = function(codigo) {
+      const link = `${window.location.origin}${window.location.pathname}?eval=${encodeURIComponent(codigo)}`;
+      if (copiarTextoPortapapeles(link)) {
+        mostrarToast(`Enlace copiado: ?eval=${codigo}`, "ok");
+      } else {
+        mostrarToast(`Enlace: ${link}`, "info");
+      }
+    };
+
+    window.previsualizarEvalGuardada = function(id) {
+      const ev = cacheEvaluaciones.find(x => String(x.id) === String(id));
+      if (!ev) return;
+      const pregs = Array.isArray(ev.contenido_json?.preguntas) ? ev.contenido_json.preguntas : [];
+      document.getElementById("mprev-titulo").textContent = ev.titulo;
+      document.getElementById("mprev-meta").textContent = `${ev.codigo_corto} · ${ev.asignatura || ""} · ${ev.grado || ""} · ${pregs.length} preguntas`;
+      document.getElementById("mprev-body").innerHTML = pregs.map((p, i) => `
+        <div class="question-card">
+          <div class="badge badge-blue mb-2">Pregunta ${i + 1}</div>
+          <p class="question-text">${escapeHtml(p.enunciado)}</p>
+          ${renderVisualResource(p.recurso_visual)}
+          <div class="options-list">
+            ${(p.opciones || []).map((op, oi) => `
+              <div class="option-preview ${oi === p.indice_correcto ? "correct" : ""}">
+                <span><strong>${LETRAS[oi]}.</strong> ${escapeHtml(op)}</span>
+                ${oi === p.indice_correcto ? `<span class="badge badge-green">Correcta</span>` : ""}
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+      abrirModal("modal-preview-eval");
+    };
+
+    window.alternarActivaEval = async function(id, nuevoEstado) {
+      try {
+        await supabaseFetch(`evaluaciones?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: { activa: nuevoEstado }
+        });
+        mostrarToast(nuevoEstado ? "Evaluación activada." : "Evaluación desactivada.", "ok");
+        cargarMisEvaluaciones();
+      } catch (err) {
+        mostrarToast(err.message, "error");
+      }
+    };
+
+    window.eliminarEvalGuardada = function(id, titulo) {
+      abrirConfirmacion("Eliminar evaluación", `¿Seguro que deseas eliminar "${titulo}" y sus resultados asociados?`, async () => {
+        try {
+          await supabaseFetch(`evaluaciones?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+          mostrarToast("Evaluación eliminada.", "ok");
+          cargarMisEvaluaciones();
+        } catch (err) {
+          mostrarToast(err.message, "error");
+        }
+      });
+    };
+
+    // =========================================================================
+    // 9. PESTAÑA 3: RESULTADOS EN VIVO
+    // =========================================================================
+    async function cargarResultadosEnVivo() {
+      try {
+        const esAdmin = docenteActual?.rol === "admin";
+        if (!cacheEvaluaciones.length) {
+          const qEv = (!esAdmin && docenteActual?.nombre)
+            ? `evaluaciones?docente_nombre=eq.${encodeURIComponent(docenteActual.nombre)}&select=id,codigo_corto,titulo&order=created_at.desc`
+            : `evaluaciones?select=id,codigo_corto,titulo&order=created_at.desc`;
+          const evs = await supabaseFetch(qEv);
+          cacheEvaluaciones = Array.isArray(evs) ? evs : [];
+        }
+
+        const selEval = document.getElementById("fil-eval");
+        const valActual = selEval.value;
+        selEval.innerHTML = `<option value="">Todas las evaluaciones</option>` +
+          cacheEvaluaciones.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.codigo_corto)} — ${escapeHtml(e.titulo)}</option>`).join("");
+        if (valActual) selEval.value = valActual;
+
+        const evalId = selEval.value;
+        let qRes = "";
+        if (evalId) {
+          qRes = `resultados_evaluaciones?evaluacion_id=eq.${encodeURIComponent(evalId)}&select=*&order=created_at.desc`;
+        } else if (!esAdmin) {
+          const ids = cacheEvaluaciones.map(e => e.id).filter(Boolean);
+          if (!ids.length) {
+            cacheResultados = [];
+            renderizarResultadosFiltrados();
+            return;
+          }
+          qRes = `resultados_evaluaciones?evaluacion_id=in.(${ids.map(encodeURIComponent).join(",")})&select=*&order=created_at.desc`;
+        } else {
+          qRes = `resultados_evaluaciones?select=*&order=created_at.desc`;
+        }
+
+        const rows = await supabaseFetch(qRes);
+        cacheResultados = Array.isArray(rows) ? rows : [];
+
+        const selCurso = document.getElementById("fil-curso");
+        const cPrev = selCurso.value;
+        const cursos = [...new Set(cacheResultados.map(r => r.curso).filter(Boolean))].sort();
+        selCurso.innerHTML = `<option value="">Todos los cursos</option>` +
+          cursos.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+        selCurso.value = cPrev;
+
+        renderizarResultadosFiltrados();
+      } catch (err) {
+        document.getElementById("tbody-resultados").innerHTML =
+          `<tr><td colspan="8" style="text-align:center;" class="muted">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderizarResultadosFiltrados() {
+      const curso = document.getElementById("fil-curso").value;
+      const buscar = document.getElementById("fil-buscar").value.trim().toLowerCase();
+
+      const lista = cacheResultados.filter(r => {
+        if (curso && r.curso !== curso) return false;
+        if (buscar && !(`${r.nombre} ${r.documento}`.toLowerCase().includes(buscar))) return false;
+        return true;
+      });
+
+      const n = lista.length;
+      const prom = n ? (lista.reduce((a, r) => a + Number(r.nota || 0), 0) / n).toFixed(1) : "0.0";
+      const aprob = n ? Math.round((lista.filter(r => Number(r.nota || 0) >= 3.0).length / n) * 100) : 0;
+      const max = n ? Math.max(...lista.map(r => Number(r.nota || 0))).toFixed(1) : "0.0";
+
+      document.getElementById("kpi-total").textContent = String(n);
+      document.getElementById("kpi-prom").textContent = prom;
+      document.getElementById("kpi-aprob").textContent = `${aprob}%`;
+      document.getElementById("kpi-max").textContent = max;
+
+      const statsTemas = {};
+      lista.forEach(r => {
+        if (Array.isArray(r.respuestas_detalle)) {
+          r.respuestas_detalle.forEach(d => {
+            const key = `${d.tema || "General"}${d.competencia ? ` (${d.competencia})` : ""}`;
+            if (!statsTemas[key]) statsTemas[key] = { ok: 0, tot: 0 };
+            statsTemas[key].tot++;
+            if (d.correcta) statsTemas[key].ok++;
+          });
+        }
+      });
+
+      const keys = Object.keys(statsTemas);
+      const boxTemas = document.getElementById("box-rendimiento-temas");
+      if (keys.length) {
+        boxTemas.classList.remove("hidden");
+        document.getElementById("rendimiento-temas-list").innerHTML = keys.map(k => {
+          const pct = Math.round((statsTemas[k].ok / statsTemas[k].tot) * 100);
+          return `
+            <div style="margin-bottom:8px;">
+              <div class="flex-between" style="font-size:0.82rem;">
+                <span>${escapeHtml(k)}</span>
+                <strong>${pct}% (${statsTemas[k].ok}/${statsTemas[k].tot})</strong>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+            </div>
+          `;
+        }).join("");
+      } else {
+        boxTemas.classList.add("hidden");
+      }
+
+      const tbody = document.getElementById("tbody-resultados");
+      if (!n) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;" class="muted">Sin resultados para mostrar.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = lista.map(r => `
+        <tr>
+          <td><strong>${escapeHtml(r.nombre)}</strong></td>
+          <td class="mono">${escapeHtml(r.documento)}</td>
+          <td>${escapeHtml(r.curso)}</td>
+          <td>${r.aciertos} / ${r.total}</td>
+          <td><strong>${Number(r.nota).toFixed(1)}</strong></td>
+          <td><span class="badge ${Number(r.nota) >= 3.0 ? "badge-green" : "badge-red"}">${escapeHtml(r.desempeno)}</span></td>
+          <td class="mono">${escapeHtml(r.tiempo_usado || "-")}</td>
+          <td>${new Date(r.created_at).toLocaleString("es-CO")}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function probarConexionSupabase() {
+      const box = document.getElementById("diag-supabase");
+      box.className = "callout mb-2";
+      box.textContent = "Verificando conexión...";
+      try {
+        await supabaseFetch("evaluaciones?select=id&limit=1");
+        await supabaseFetch("resultados_evaluaciones?select=id&limit=1");
+        await supabaseFetch("docentes?select=id&limit=1");
+        box.className = "callout success mb-2";
+        box.textContent = "✅ Conexión exitosa con la base de datos institucional.";
+      } catch (err) {
+        box.className = "callout error mb-2";
+        box.textContent = `❌ ${err.message}`;
+      }
+    }
+
+    function exportarResultadosCSV() {
+      if (!cacheResultados.length) {
+        mostrarToast("No hay resultados para exportar.", "error");
+        return;
+      }
+      const filas = [["Estudiante", "Documento", "Curso", "Aciertos", "Total", "Nota", "Desempeño", "Tiempo", "Fecha"]];
+      cacheResultados.forEach(r => {
+        filas.push([
+          r.nombre, r.documento, r.curso, r.aciertos, r.total,
+          Number(r.nota).toFixed(1), r.desempeno, r.tiempo_usado || "",
+          new Date(r.created_at).toLocaleString("es-CO")
+        ]);
+      });
+      const csv = "\uFEFF" + filas.map(f => f.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `resultados_ctc_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      mostrarToast("Archivo CSV descargado.", "ok");
+    }
+
+    // =========================================================================
+    // 10. PESTAÑA 4: GESTIÓN DE DOCENTES
+    // =========================================================================
+    async function cargarDocentes() {
+      const tbody = document.getElementById("tbody-docentes");
+      const st = document.getElementById("doc-status-msg");
+      try {
+        const rows = await supabaseFetch("docentes?select=*&order=created_at.desc");
+        cacheDocentes = Array.isArray(rows) ? rows : [];
+        st.textContent = `✅ ${cacheDocentes.length} docente(s) registrado(s).`;
+
+        if (!cacheDocentes.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;" class="muted">No hay docentes registrados aún.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = cacheDocentes.map(d => `
+          <tr>
+            <td><strong>${escapeHtml(d.nombre)}</strong></td>
+            <td>${escapeHtml(d.area || "-")}</td>
+            <td class="mono">${escapeHtml(d.usuario)}</td>
+            <td><span class="badge ${d.activo ? "badge-green" : "badge-red"}">${d.activo ? "Activo" : "Inactivo"}</span></td>
+            <td>
+              <div class="flex-row" style="gap:6px;">
+                <button type="button" class="btn btn-amber btn-sm" onclick="window.alternarDocente('${escapeHtml(d.id)}', ${!d.activo})">${d.activo ? "Desactivar" : "Activar"}</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="window.eliminarDocente('${escapeHtml(d.id)}', '${escapeHtml(d.nombre)}')">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        st.textContent = `❌ ${err.message}`;
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;" class="muted">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function registrarNuevoDocente(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btn-guardar-docente");
+      btn.disabled = true;
+      try {
+        await supabaseFetch("docentes", {
+          method: "POST",
+          headers: { "Prefer": "return=representation" },
+          body: {
+            nombre: document.getElementById("doc-nombre").value.trim(),
+            area: document.getElementById("doc-area").value.trim(),
+            usuario: document.getElementById("doc-usuario").value.trim(),
+            clave: document.getElementById("doc-clave").value.trim(),
+            rol: "docente",
+            activo: true
+          }
+        });
+        document.getElementById("form-nuevo-docente").reset();
+        mostrarToast("Docente registrado correctamente.", "ok");
+        cargarDocentes();
+      } catch (err) {
+        mostrarToast(`Error al registrar docente: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    window.alternarDocente = async function(id, nuevoEstado) {
+      try {
+        await supabaseFetch(`docentes?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: { activo: nuevoEstado }
+        });
+        mostrarToast(nuevoEstado ? "Docente activado." : "Docente desactivado.", "ok");
+        cargarDocentes();
+      } catch (err) {
+        mostrarToast(err.message, "error");
+      }
+    };
+
+    window.eliminarDocente = function(id, nombre) {
+      abrirConfirmacion("Eliminar docente", `¿Seguro que deseas eliminar la cuenta de "${nombre}"?`, async () => {
+        try {
+          await supabaseFetch(`docentes?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+          mostrarToast("Docente eliminado.", "ok");
+          cargarDocentes();
+        } catch (err) {
+          mostrarToast(err.message, "error");
+        }
+      });
+    };
+
+    // =========================================================================
+    // 11. INICIALIZACIÓN Y EVENTOS (DOMContentLoaded)
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      inicializarChipsFunciones();
+
+      document.getElementById("brand-home").addEventListener("click", irAlInicio);
+      document.getElementById("btn-nav-inicio").addEventListener("click", irAlInicio);
+      document.getElementById("btn-nav-docente").addEventListener("click", abrirLoginDocente);
+
+      document.getElementById("form-buscar-eval").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const cod = document.getElementById("inp-codigo-inicio").value.trim().toUpperCase();
+        if (cod) cargarEvaluacionParaEstudiante(cod);
+      });
+      document.getElementById("est-documento").addEventListener("blur", autocompletarEstudianteDesdeCore);
+      document.getElementById("chk-acepto-instrucciones").addEventListener("change", (e) => {
+        document.getElementById("btn-iniciar-eval").disabled = !e.target.checked;
+      });
+      document.getElementById("form-est-registro").addEventListener("submit", iniciarExamenEstudiante);
+      document.getElementById("btn-reg-cancelar").addEventListener("click", irAlInicio);
+      document.getElementById("btn-enviar-examen").addEventListener("click", solicitarEnvioExamen);
+      document.getElementById("btn-imprimir-res").addEventListener("click", () => window.print());
+      document.getElementById("btn-res-inicio").addEventListener("click", irAlInicio);
+
+      document.getElementById("btn-config-supabase").addEventListener("click", abrirModalConfigSupabase);
+      document.getElementById("form-config-supabase").addEventListener("submit", guardarConfigSupabase);
+      document.getElementById("btn-cfg-cancel").addEventListener("click", () => cerrarModal("modal-supabase"));
+      document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesionDocente);
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => cambiarTabDocente(btn.dataset.tab));
+      });
+
+      document.getElementById("btn-limpiar-form").addEventListener("click", () => limpiarFormularioCrear(false));
+      document.getElementById("btn-fn-todas").addEventListener("click", () => seleccionarTodasFunciones(true));
+      document.getElementById("btn-fn-ninguna").addEventListener("click", () => seleccionarTodasFunciones(false));
+      document.getElementById("btn-generar-prompt").addEventListener("click", generarPromptMaestro);
+      document.getElementById("btn-copiar-prompt").addEventListener("click", () => {
+        if (copiarTextoPortapapeles(promptActual)) mostrarToast("Prompt copiado al portapapeles.", "ok");
+      });
+      document.getElementById("btn-cargar-ejemplo").addEventListener("click", cargarEjemploDemostrativo);
+      document.getElementById("btn-validar-json").addEventListener("click", validarYPrevisualizarJSON);
+      document.getElementById("btn-rotar-json").addEventListener("click", rotarOpcionesManual);
+      document.getElementById("btn-borrar-json").addEventListener("click", () => borrarEvaluacionJSON(false));
+      document.getElementById("btn-publicar").addEventListener("click", publicarEvaluacionSupabase);
+
+      document.getElementById("btn-refrescar-evals").addEventListener("click", cargarMisEvaluaciones);
+      document.getElementById("fil-lista-docente").addEventListener("change", renderizarListaEvaluaciones);
+
+      document.getElementById("btn-refrescar-res").addEventListener("click", cargarResultadosEnVivo);
+      document.getElementById("btn-probar-supa").addEventListener("click", probarConexionSupabase);
+      document.getElementById("btn-exportar-csv").addEventListener("click", exportarResultadosCSV);
+      document.getElementById("fil-eval").addEventListener("change", cargarResultadosEnVivo);
+      document.getElementById("fil-curso").addEventListener("change", renderizarResultadosFiltrados);
+      document.getElementById("fil-buscar").addEventListener("input", renderizarResultadosFiltrados);
+
+      document.getElementById("form-nuevo-docente").addEventListener("submit", registrarNuevoDocente);
+      document.getElementById("btn-refrescar-docentes").addEventListener("click", cargarDocentes);
+
+      document.getElementById("btn-confirm-cancel").addEventListener("click", () => cerrarModal("modal-confirm"));
+      document.getElementById("btn-confirm-ok").addEventListener("click", () => {
+        cerrarModal("modal-confirm");
+        if (typeof confirmCallback === "function") {
+          const cb = confirmCallback;
+          confirmCallback = null;
+          cb();
+        }
+      });
+      document.getElementById("btn-mprev-cerrar").addEventListener("click", () => cerrarModal("modal-preview-eval"));
+
+      const params = new URLSearchParams(window.location.search);
+      const codUrl = params.get("eval");
+      if (codUrl && codUrl.trim()) {
+        cargarEvaluacionParaEstudiante(codUrl.trim().toUpperCase());
+      } else {
+        mostrarVista("vista-inicio");
+      }
+    });
+  </script>
+  <script>
+    Suite.integrar({
+      entrar: () => {
+        // El personal entra directo a su panel; los estudiantes usan el código de la evaluación
+        const params = new URLSearchParams(location.search);
+        if (!params.get('codigo') && !params.get('eval')) abrirLoginDocente();
+      }
+    });
+  </script>
+</body>
+</html>

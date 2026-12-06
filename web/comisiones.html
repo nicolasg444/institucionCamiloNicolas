@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comisiones de Evaluación y Planes de Mejoramiento | SIEE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .print-clean { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-blue-900 font-extrabold rounded-lg w-10 h-10 flex items-center justify-center text-sm shadow">
+          SIEE
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Comisiones de Evaluación y Promoción</h1>
+          <p class="text-xs text-blue-200">Enlazado con el directorio de estudiantes y Planilla de Notas • Decreto 1290</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3 flex-wrap">
+        <span id="roleBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full"></span>
+        <span id="dirBadge" class="bg-blue-800 border border-blue-600 text-xs font-semibold px-3 py-1.5 rounded-full">0 estudiantes en directorio</span>
+        <span id="dbBadge" class="text-xs px-2.5 py-1 rounded-full font-bold"></span>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- PANEL PRINCIPAL -->
+  <section id="appSection" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- SELECTOR DE CURSO, PERIODO Y PESTAÑAS -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 no-print">
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500">Curso</label>
+          <select id="selCurso" onchange="cambiarContexto()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-blue-900 bg-blue-50">
+            <option value="703" selected>703</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500">Periodo Académico</label>
+          <select id="selPeriodo" onchange="cambiarContexto()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-blue-900 bg-blue-50">
+            <option value="P1">Periodo 1 (P1)</option>
+            <option value="P2">Periodo 2 (P2)</option>
+            <option value="P3">Periodo 3 (P3)</option>
+            <option value="P4">Periodo 4 (P4)</option>
+            <option value="FINAL">Comisión Final de Promoción</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500">Umbral Riesgo SIEE</label>
+          <select id="selUmbral" onchange="renderCasos()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold bg-white">
+            <option value="3" selected>3 o más áreas perdidas</option>
+            <option value="2">2 o más áreas perdidas</option>
+            <option value="1">1 o más áreas perdidas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button onclick="cargarDatos()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold border border-slate-300">
+          🔄 Sincronizar
+        </button>
+        <button id="btnTabCasos" onclick="switchTab('casos')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white">
+          1. Análisis en Vivo & Nivelaciones
+        </button>
+        <button id="btnTabActa" onclick="switchTab('acta')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          2. Acta Oficial de Comisión (PDF)
+        </button>
+      </div>
+    </div>
+
+    <!-- VISTA 1: ANÁLISIS EN VIVO Y PLANES DE MEJORAMIENTO -->
+    <div id="viewCasos" class="space-y-6">
+
+      <!-- KPI DEL CURSO -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-slate-500 uppercase">Casos en Comisión</p>
+          <p id="kpiCasos" class="text-2xl font-extrabold text-blue-950 mt-1">0</p>
+          <p class="text-xs text-slate-400">Estudiantes analizados</p>
+        </div>
+        <div class="bg-white rounded-xl border-l-4 border-red-600 border-y border-r border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-red-700 uppercase">Riesgo Reprobación</p>
+          <p id="kpiRiesgo" class="text-2xl font-extrabold text-red-600 mt-1">0</p>
+          <p class="text-xs text-slate-500">Cumplen umbral SIEE</p>
+        </div>
+        <div class="bg-white rounded-xl border-l-4 border-amber-500 border-y border-r border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-amber-700 uppercase">Nivelaciones Pendientes</p>
+          <p id="kpiPendientes" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+          <p class="text-xs text-slate-500">En ejecución de taller</p>
+        </div>
+        <div class="bg-white rounded-xl border-l-4 border-emerald-600 border-y border-r border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-bold text-emerald-700 uppercase">Superados / Honor</p>
+          <p id="kpiSuperados" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+          <p class="text-xs text-slate-500">Nivelados o destacados</p>
+        </div>
+      </div>
+
+      <!-- FORMULARIO REGISTRO / IMPORTACIÓN AUTOMÁTICA DESDE NOTAS Y EXCEL -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-blue-900">Asignar Plan de Mejoramiento o Analizar Calificaciones del Curso</h3>
+            <p class="text-xs text-slate-500">Detecta automáticamente áreas perdidas (&lt; 3.0) y Cuadro de Honor (&ge; 4.5) desde <strong>notas_calificaciones</strong> o desde Excel.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="analizarDesdeNotasSupabase()" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition">
+              ⚡ Cargar alertas desde las notas
+            </button>
+            <label class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg cursor-pointer transition">
+              Importar Sábana Excel (.xlsx)
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="importarSabana(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Selector rápido desde el directorio -->
+        <div class="bg-blue-50/70 border border-blue-200 rounded-lg p-2.5 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+          <label class="font-bold text-blue-950 shrink-0">Seleccionar estudiante del curso:</label>
+          <select id="selEstCursoComision" onchange="autocompletarEstudianteComision(this.value)" class="flex-1 border border-blue-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold text-slate-800">
+            <option value="">-- Elegir estudiante matriculado en el curso --</option>
+          </select>
+        </div>
+
+        <form id="formPlan" onsubmit="guardarPlan(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Documento *</label>
+            <input type="text" id="plDoc" required placeholder="1025487963" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Nombre del Estudiante *</label>
+            <input type="text" id="plNombre" required placeholder="Apellidos y Nombres" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Promedio Periodo *</label>
+            <input type="number" id="plProm" required step="0.1" min="1" max="5" value="2.6" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">N.º Áreas Perdidas *</label>
+            <input type="number" id="plPerdidas" required min="0" max="15" value="3" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block font-bold text-slate-600 mb-1">Áreas Perdidas / Destacadas *</label>
+            <input type="text" id="plDetalle" required placeholder="Ej. Matemáticas (2.4), Física (2.5), Inglés (2.7)" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Decisión de la Comisión *</label>
+            <select id="plDecision" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+              <option value="Plan de Mejoramiento">Plan de Mejoramiento</option>
+              <option value="Compromiso Académico con Acudiente">Compromiso Académico con Acudiente</option>
+              <option value="Remisión Orientación / Valoración PIAR">Remisión Orientación / Valoración PIAR</option>
+              <option value="Felicitación / Cuadro de Honor">Felicitación / Cuadro de Honor</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Fecha Límite Nivelación</label>
+            <input type="date" id="plFecha" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="block font-bold text-slate-600 mb-1">Actividad de Nivelación y Acuerdos Pedagógicos *</label>
+            <input type="text" id="plActividad" required placeholder="Ej. Entrega de taller de refuerzo resuelto (40%) y sustentación escrita presencial (60%)." class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2 rounded-lg transition">
+              Registrar Acuerdo
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TABLA DE SEGUIMIENTO DE NIVELACIONES -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+          <h3 class="text-base font-bold text-blue-900">Listado de Casos y Seguimiento de Nivelación</h3>
+          <span id="badgeCursoActivo" class="bg-blue-100 text-blue-900 text-xs font-bold px-3 py-1 rounded-full"></span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 uppercase">
+              <tr>
+                <th class="p-3 border-b">Estudiante</th>
+                <th class="p-3 border-b">Rendimiento</th>
+                <th class="p-3 border-b">Decisión Comisión</th>
+                <th class="p-3 border-b">Plan de Mejoramiento & Fecha</th>
+                <th class="p-3 border-b">Estado Cumplimiento</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCasosBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 2: ACTA OFICIAL DE COMISIÓN DE EVALUACIÓN (IMPRIMIBLE) -->
+    <div id="viewActa" class="hidden space-y-5">
+      <div class="flex justify-end gap-3 no-print">
+        <button onclick="guardarEncabezadoActa()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow">
+          Guardar Datos del Acta
+        </button>
+        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow">
+          Imprimir / Exportar Acta PDF
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm print-clean space-y-5">
+        <div class="border-b-2 border-blue-900 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div>
+            <p class="text-xs font-bold text-blue-800 uppercase">Sistema Institucional de Evaluación de Estudiantes (SIEE)</p>
+            <h2 class="text-xl font-extrabold text-slate-900">ACTA DE COMISIÓN DE EVALUACIÓN Y PROMOCIÓN</h2>
+          </div>
+          <div class="text-xs text-slate-600 sm:text-right">
+            <p id="actaTituloCurso" class="font-bold text-blue-950 text-sm"></p>
+            <p id="actaFechaHoy"></p>
+          </div>
+        </div>
+
+        <!-- Metadatos editables del Acta -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">N.º de Acta:</label>
+            <input type="text" id="actaNumero" value="ACTA-SIEE-2026-01" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Director(a) de Grupo:</label>
+            <input type="text" id="actaDirector" placeholder="Nombre del Director de Curso" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Preside (Coordinación):</label>
+            <input type="text" id="actaCoordinador" placeholder="Coordinación Académica" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block font-bold text-slate-600 mb-1">Docentes e Integrantes Asistentes:</label>
+            <input type="text" id="actaAsistentes" placeholder="Docentes de área, representante de padres de familia, orientación escolar..." class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block font-bold text-slate-600 mb-1">Análisis Pedagógico General del Curso:</label>
+            <textarea id="actaObsGeneral" rows="2" placeholder="Síntesis del desempeño académico, convivencia y estrategias grupales acordadas..." class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white"></textarea>
+          </div>
+        </div>
+
+        <!-- Tabla Consolidada del Acta -->
+        <div>
+          <h4 class="text-xs font-bold text-blue-900 uppercase mb-2">Relación Oficial de Estudiantes Remitidos y Acuerdos SIEE</h4>
+          <table class="w-full text-xs border-collapse border border-slate-300">
+            <thead class="bg-blue-900 text-white">
+              <tr>
+                <th class="border border-slate-300 p-2 text-left">Documento / Estudiante</th>
+                <th class="border border-slate-300 p-2 text-left">Prom. / Perdidas</th>
+                <th class="border border-slate-300 p-2 text-left">Decisión Comisión</th>
+                <th class="border border-slate-300 p-2 text-left">Plan de Mejoramiento Acordado</th>
+                <th class="border border-slate-300 p-2 text-left">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="actaTablaBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Firmas del Acta -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-10 text-xs text-center">
+          <div class="border-t border-slate-400 pt-2">
+            <p class="font-bold text-slate-800">Coordinación Académica</p>
+            <p class="text-slate-500">Presidente de Comisión</p>
+          </div>
+          <div class="border-t border-slate-400 pt-2">
+            <p class="font-bold text-slate-800">Director(a) de Grupo</p>
+            <p class="text-slate-500">Secretario(a) de Comisión</p>
+          </div>
+          <div class="border-t border-slate-400 pt-2">
+            <p class="font-bold text-slate-800">Representante Padres / Orientación</p>
+            <p class="text-slate-500">Veeduría SIEE</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN SUPABASE DESDE config.js
+    // =========================================================================
+    const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
+    const useCloud = Boolean(supabaseClient);
+    let COLEGIO_ID = window.getColegioId ? window.getColegioId() : 'tomas-carrasquilla-ied';
+    let currentRole = null;
+
+    let directorioEstudiantes = [];
+    let notasGlobales = [];
+    let directoresGrupo = {};
+    let planes = [];
+    let actasMeta = {};
+
+    const MAPA_PERIODOS_NOTAS = {
+      'P1': 'PERIODO I',
+      'P2': 'PERIODO II',
+      'P3': 'PERIODO III',
+      'P4': 'PERIODO IV'
+    };
+
+    const DEMO_PLANES = [
+      {
+        id: 'pl-1', colegio_id: 'tomas-carrasquilla-ied', curso: '703', periodo: 'P1',
+        documento: '1034567890', estudiante_nombre: 'Mateo Alejandro Ríos Gómez',
+        promedio_periodo: 2.5, areas_perdidas: 4,
+        detalle_areas_perdidas: 'Matemáticas (2.3), Español (2.6), Ciencias (2.4), Inglés (2.7)',
+        decision_comision: 'Plan de Mejoramiento',
+        actividad_nivelacion: 'Desarrollo de guía estructurada por pasos y sustentación oral de ejercicios básicos.',
+        fecha_limite_entrega: '2026-04-24', estado_cumplimiento: 'Pendiente'
+      }
+    ];
+
+    function login(role) {
+      COLEGIO_ID = window.getColegioId();
+
+      currentRole = role;
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userBar').classList.remove('hidden');
+      document.getElementById('roleBadge').textContent = role === 'coordinacion' ? 'Coordinación Académica' : 'Director de Grupo';
+
+      const dbBadge = document.getElementById('dbBadge');
+      if (useCloud) {
+        dbBadge.textContent = 'En línea';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500 text-white';
+      } else {
+        dbBadge.textContent = 'Sin conexión';
+        dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
+      }
+
+      cargarDatos();
+    }
+
+    function logout() {
+      Suite.irPortal();
+    }
+
+    function switchTab(tab) {
+      document.getElementById('viewCasos').classList.toggle('hidden', tab !== 'casos');
+      document.getElementById('viewActa').classList.toggle('hidden', tab !== 'acta');
+      document.getElementById('btnTabCasos').className = tab === 'casos'
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
+        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      document.getElementById('btnTabActa').className = tab === 'acta'
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
+        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      if (tab === 'acta') renderActa();
+    }
+
+    async function cargarDatos() {
+      if (useCloud) {
+        const [pRes, cRes, estRes, noRes, dirRes] = await Promise.all([
+          supabaseClient.from('siee_planes_mejoramiento').select('*').eq('colegio_id', COLEGIO_ID),
+          supabaseClient.from('siee_comisiones').select('*').eq('colegio_id', COLEGIO_ID),
+          supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
+          supabaseClient.from('notas_calificaciones').select('*').eq('colegio_id', COLEGIO_ID),
+          supabaseClient.from('obs_directores_grupo').select('*')
+        ]);
+
+        planes = pRes.data || [];
+        actasMeta = {};
+        (cRes.data || []).forEach(c => { actasMeta[`${c.curso}_${c.periodo}`] = c; });
+
+        directorioEstudiantes = (estRes.data || []).map(e => ({
+          documento: String(e.documento || '').trim(),
+          nombre_completo: (e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`).trim().toUpperCase(),
+          curso: String(e.curso || '').trim(),
+          tiene_piar: Boolean(e.tiene_piar)
+        }));
+
+        notasGlobales = noRes.data || [];
+        directoresGrupo = {};
+        (dirRes.data || []).forEach(d => { directoresGrupo[String(d.grupo)] = d.docente_nombre; });
+
+        document.getElementById('dirBadge').textContent = `${directorioEstudiantes.length} estudiantes en directorio`;
+        poblarCursosDisponibles();
+      } else {
+        planes = [...DEMO_PLANES];
+      }
+      actualizarSelectorEstudiantesCurso();
+      renderCasos();
+      renderActa();
+    }
+
+    function poblarCursosDisponibles() {
+      const selCurso = document.getElementById('selCurso');
+      const cursoActual = selCurso.value || '703';
+      const cursosSet = new Set(['701', '702', '703', '901', '902', '1001', '1101']);
+      directorioEstudiantes.forEach(e => { if (e.curso) cursosSet.add(e.curso); });
+      planes.forEach(p => { if (p.curso) cursosSet.add(String(p.curso)); });
+
+      const cursosOrdenados = Array.from(cursosSet).sort();
+      selCurso.innerHTML = cursosOrdenados.map(c => {
+        const total = directorioEstudiantes.filter(e => e.curso === c).length;
+        return `<option value="${c}">${c}${total > 0 ? ` (${total} est.)` : ''}</option>`;
+      }).join('');
+
+      if (cursosSet.has(cursoActual)) {
+        selCurso.value = cursoActual;
+      } else if (directorioEstudiantes.length > 0 && directorioEstudiantes[0].curso) {
+        selCurso.value = directorioEstudiantes[0].curso;
+      }
+    }
+
+    function actualizarSelectorEstudiantesCurso() {
+      const curso = document.getElementById('selCurso').value;
+      const sel = document.getElementById('selEstCursoComision');
+      const estCurso = directorioEstudiantes.filter(e => e.curso === curso);
+      sel.innerHTML = '<option value="">-- Elegir estudiante matriculado en el curso --</option>' +
+        estCurso.map(e => `<option value="${e.documento}">${e.nombre_completo} (Doc: ${e.documento})${e.tiene_piar ? ' [PIAR]' : ''}</option>`).join('');
+    }
+
+    function autocompletarEstudianteComision(doc) {
+      if (!doc) return;
+      const est = directorioEstudiantes.find(e => e.documento === doc);
+      if (!est) return;
+      document.getElementById('plDoc').value = est.documento;
+      document.getElementById('plNombre').value = est.nombre_completo;
+    }
+
+    function cambiarContexto() {
+      actualizarSelectorEstudiantesCurso();
+      renderCasos();
+      renderActa();
+    }
+
+    // Cruza notas_calificaciones + core_estudiantes para detectar alertas académicas automáticamente
+    async function analizarDesdeNotasSupabase() {
+      if (!useCloud) {
+        alert('Sin conexión con la base de datos institucional.');
+        return;
+      }
+      const curso = document.getElementById('selCurso').value;
+      const periodoCom = document.getElementById('selPeriodo').value;
+      const umbral = parseInt(document.getElementById('selUmbral').value, 10);
+      const periodoNotas = MAPA_PERIODOS_NOTAS[periodoCom];
+
+      const notasFiltradas = notasGlobales.filter(n =>
+        String(n.curso) === String(curso) &&
+        (periodoCom === 'FINAL' || n.periodo === periodoNotas)
+      );
+
+      if (!notasFiltradas.length) {
+        alert(`No hay calificaciones registradas todavía en Notas para el curso ${curso} (${periodoNotas || 'Año'}).`);
+        return;
+      }
+
+      const porEstudiante = {};
+      notasFiltradas.forEach(n => {
+        const doc = String(n.documento_estudiante).trim();
+        if (!porEstudiante[doc]) {
+          porEstudiante[doc] = {
+            documento: doc,
+            nombre: n.nombre_estudiante,
+            notas: []
+          };
+        }
+        porEstudiante[doc].notas.push({
+          asignatura: n.asignatura,
+          definitiva: Number(n.nota_definitiva || 0)
+        });
+      });
+
+      const lote = [];
+      Object.values(porEstudiante).forEach(est => {
+        if (!est.notas.length) return;
+        const prom = Math.round((est.notas.reduce((s, x) => s + x.definitiva, 0) / est.notas.length) * 100) / 100;
+        const perdidasArr = est.notas.filter(x => x.definitiva < 3.0);
+        const numPerdidas = perdidasArr.length;
+        const esHonor = numPerdidas === 0 && prom >= 4.5;
+
+        if (numPerdidas >= umbral || esHonor) {
+          const detalle = esHonor
+            ? `Cuadro de Honor: Promedio ${prom.toFixed(2)} sin áreas perdidas`
+            : perdidasArr.map(x => `${x.asignatura} (${x.definitiva.toFixed(1)})`).join(', ');
+
+          lote.push({
+            colegio_id: COLEGIO_ID,
+            curso,
+            periodo: periodoCom,
+            documento: est.documento,
+            estudiante_nombre: est.nombre.toUpperCase(),
+            promedio_periodo: prom,
+            areas_perdidas: numPerdidas,
+            detalle_areas_perdidas: detalle,
+            decision_comision: esHonor ? 'Felicitación / Cuadro de Honor' : 'Plan de Mejoramiento',
+            actividad_nivelacion: esHonor
+              ? 'Mención de honor en comisión y reconocimiento institucional.'
+              : 'Desarrollo de taller de nivelación y sustentación según cronograma SIEE.',
+            fecha_limite_entrega: null,
+            estado_cumplimiento: esHonor ? 'Superado en Nivelación' : 'Pendiente'
+          });
+        }
+      });
+
+      if (!lote.length) {
+        alert(`Se analizaron ${Object.keys(porEstudiante).length} estudiantes con notas en ${curso}, pero ninguno cumple el umbral de ${umbral} áreas perdidas ni Cuadro de Honor.`);
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('siee_planes_mejoramiento')
+        .upsert(lote, { onConflict: 'colegio_id,curso,periodo,documento' });
+
+      if (error) {
+        alert('Error guardando análisis de comisión: ' + error.message);
+        return;
+      }
+
+      await cargarDatos();
+      alert(`¡Análisis completado! Se cargaron ${lote.length} casos desde las planillas de Notas del curso ${curso}.`);
+    }
+
+    async function guardarPlan(e) {
+      e.preventDefault();
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+
+      const nuevo = {
+        colegio_id: COLEGIO_ID,
+        curso,
+        periodo,
+        documento: document.getElementById('plDoc').value.trim(),
+        estudiante_nombre: document.getElementById('plNombre').value.trim().toUpperCase(),
+        promedio_periodo: parseFloat(document.getElementById('plProm').value),
+        areas_perdidas: parseInt(document.getElementById('plPerdidas').value, 10),
+        detalle_areas_perdidas: document.getElementById('plDetalle').value.trim(),
+        decision_comision: document.getElementById('plDecision').value,
+        actividad_nivelacion: document.getElementById('plActividad').value.trim(),
+        fecha_limite_entrega: document.getElementById('plFecha').value || null,
+        estado_cumplimiento: 'Pendiente'
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient
+          .from('siee_planes_mejoramiento')
+          .upsert([nuevo], { onConflict: 'colegio_id,curso,periodo,documento' });
+        if (error) { alert('Error guardando plan: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        nuevo.id = 'pl-' + Date.now();
+        planes = planes.filter(p => !(p.curso === curso && p.periodo === periodo && p.documento === nuevo.documento));
+        planes.unshift(nuevo);
+        renderCasos();
+      }
+      document.getElementById('formPlan').reset();
+    }
+
+    function importarSabana(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+      const umbral = parseInt(document.getElementById('selUmbral').value, 10);
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        const relevantes = rows.filter(r => Number(r.areas_perdidas || 0) >= umbral || Number(r.promedio || 0) >= 4.5);
+
+        if (!relevantes.length) {
+          alert(`Ningún estudiante en el archivo cumple el umbral de ${umbral} áreas perdidas ni cuadro de honor.`);
+          return;
+        }
+
+        const lote = relevantes.map((r, idx) => {
+          const perdidas = Number(r.areas_perdidas || 0);
+          const esHonor = perdidas === 0 && Number(r.promedio || 0) >= 4.5;
+          return {
+            id: 'imp-' + Date.now() + '-' + idx,
+            colegio_id: COLEGIO_ID,
+            curso,
+            periodo,
+            documento: String(r.documento || ('DOC-' + idx)),
+            estudiante_nombre: String(r.nombre || 'Estudiante').toUpperCase(),
+            promedio_periodo: Number(r.promedio || 3.0),
+            areas_perdidas: perdidas,
+            detalle_areas_perdidas: String(r.detalle_areas || (esHonor ? 'Desempeño Superior' : `${perdidas} áreas bajo desempeño básico`)),
+            decision_comision: esHonor ? 'Felicitación / Cuadro de Honor' : 'Plan de Mejoramiento',
+            actividad_nivelacion: esHonor ? 'Reconocimiento en cuadro de honor del periodo.' : 'Taller de nivelación y sustentación según cronograma SIEE.',
+            fecha_limite_entrega: null,
+            estado_cumplimiento: esHonor ? 'Superado en Nivelación' : 'Pendiente'
+          };
+        });
+
+        if (useCloud) {
+          const clean = lote.map(({ id, ...rest }) => rest);
+          const { error } = await supabaseClient
+            .from('siee_planes_mejoramiento')
+            .upsert(clean, { onConflict: 'colegio_id,curso,periodo,documento' });
+          if (error) { alert('Error importando: ' + error.message); return; }
+          await cargarDatos();
+        } else {
+          planes = [...lote, ...planes];
+          renderCasos();
+        }
+        alert(`Se cargaron ${lote.length} casos relevantes a la Comisión de ${curso} (${periodo}).`);
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    async function cambiarEstado(id, nuevoEstado) {
+      if (useCloud) {
+        await supabaseClient.from('siee_planes_mejoramiento').update({ estado_cumplimiento: nuevoEstado }).eq('id', id);
+        await cargarDatos();
+      } else {
+        const item = planes.find(p => p.id === id);
+        if (item) item.estado_cumplimiento = nuevoEstado;
+        renderCasos();
+      }
+    }
+
+    function renderCasos() {
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+      const umbral = parseInt(document.getElementById('selUmbral').value, 10);
+
+      document.getElementById('badgeCursoActivo').textContent = `Curso ${curso} • ${periodo}`;
+
+      const lista = planes.filter(p => p.curso === curso && p.periodo === periodo);
+      const enRiesgo = lista.filter(p => p.areas_perdidas >= umbral).length;
+      const pendientes = lista.filter(p => p.estado_cumplimiento === 'Pendiente').length;
+      const superados = lista.filter(p => p.estado_cumplimiento === 'Superado en Nivelación').length;
+
+      document.getElementById('kpiCasos').textContent = lista.length;
+      document.getElementById('kpiRiesgo').textContent = enRiesgo;
+      document.getElementById('kpiPendientes').textContent = pendientes;
+      document.getElementById('kpiSuperados').textContent = superados;
+
+      const tbody = document.getElementById('tablaCasosBody');
+      if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">No hay estudiantes registrados en esta comisión aún. Usa <strong>⚡ Cargar alertas desde las notas</strong> o registra un acuerdo arriba.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lista.map(p => {
+        const riesgo = p.areas_perdidas >= umbral;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3">
+              <p class="font-bold text-slate-900">${p.estudiante_nombre}</p>
+              <p class="text-slate-500">Doc: ${p.documento}</p>
+            </td>
+            <td class="p-3">
+              <span class="inline-block px-2 py-0.5 rounded font-bold ${riesgo ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}">
+                Prom: ${p.promedio_periodo} • ${p.areas_perdidas} perdidas
+              </span>
+              <p class="text-[11px] text-slate-600 mt-1">${p.detalle_areas_perdidas}</p>
+            </td>
+            <td class="p-3 font-semibold text-blue-950">${p.decision_comision}</td>
+            <td class="p-3">
+              <p class="text-slate-700">${p.actividad_nivelacion}</p>
+              ${p.fecha_limite_entrega ? `<p class="text-[11px] text-slate-500 mt-0.5">Límite: <strong>${p.fecha_limite_entrega}</strong></p>` : ''}
+            </td>
+            <td class="p-3">
+              <select onchange="cambiarEstado('${p.id}', this.value)"
+                class="border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold ${p.estado_cumplimiento === 'Superado en Nivelación' ? 'bg-emerald-50 text-emerald-800' : p.estado_cumplimiento === 'No Presentó' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800'}">
+                <option value="Pendiente" ${p.estado_cumplimiento === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+                <option value="Superado en Nivelación" ${p.estado_cumplimiento === 'Superado en Nivelación' ? 'selected' : ''}>Superado en Nivelación</option>
+                <option value="No Presentó" ${p.estado_cumplimiento === 'No Presentó' ? 'selected' : ''}>No Presentó</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderActa() {
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+      document.getElementById('actaTituloCurso').textContent = `CURSO ${curso} — PERIODO ${periodo}`;
+      document.getElementById('actaFechaHoy').textContent = 'Fecha: ' + new Date().toLocaleDateString('es-CO');
+
+      const meta = actasMeta[`${curso}_${periodo}`];
+      if (meta) {
+        document.getElementById('actaNumero').value = meta.numero_acta || `ACTA-SIEE-${curso}-${periodo}`;
+        document.getElementById('actaDirector').value = meta.director_grupo || directoresGrupo[curso] || '';
+        document.getElementById('actaCoordinador').value = meta.coordinador_preside || '';
+        document.getElementById('actaAsistentes').value = meta.asistentes_comision || '';
+        document.getElementById('actaObsGeneral').value = meta.observaciones_generales_curso || '';
+      } else {
+        document.getElementById('actaNumero').value = `ACTA-SIEE-2026-${curso}-${periodo}`;
+        document.getElementById('actaDirector').value = directoresGrupo[curso] || '';
+      }
+
+      const lista = planes.filter(p => p.curso === curso && p.periodo === periodo);
+      const tbody = document.getElementById('actaTablaBody');
+      if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="border border-slate-300 p-3 text-center text-slate-400">Sin casos registrados en este periodo.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lista.map(p => `
+        <tr>
+          <td class="border border-slate-300 p-2"><strong>${p.estudiante_nombre}</strong><br><span class="text-slate-500">${p.documento}</span></td>
+          <td class="border border-slate-300 p-2">Prom: ${p.promedio_periodo}<br>Perdidas: ${p.areas_perdidas}</td>
+          <td class="border border-slate-300 p-2 font-semibold">${p.decision_comision}</td>
+          <td class="border border-slate-300 p-2">${p.actividad_nivelacion} ${p.fecha_limite_entrega ? '(Límite: ' + p.fecha_limite_entrega + ')' : ''}</td>
+          <td class="border border-slate-300 p-2 font-bold">${p.estado_cumplimiento}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function guardarEncabezadoActa() {
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+      const payload = {
+        colegio_id: COLEGIO_ID,
+        numero_acta: document.getElementById('actaNumero').value.trim(),
+        curso,
+        periodo,
+        director_grupo: document.getElementById('actaDirector').value.trim(),
+        coordinador_preside: document.getElementById('actaCoordinador').value.trim(),
+        asistentes_comision: document.getElementById('actaAsistentes').value.trim(),
+        observaciones_generales_curso: document.getElementById('actaObsGeneral').value.trim()
+      };
+
+      if (useCloud) {
+        const { error } = await supabaseClient.from('siee_comisiones').upsert([payload], { onConflict: 'colegio_id,curso,periodo' });
+        if (error) { alert('Error guardando acta: ' + error.message); return; }
+        await cargarDatos();
+      } else {
+        actasMeta[`${curso}_${periodo}`] = payload;
+      }
+      alert('Metadatos del Acta de Comisión guardados correctamente.');
+    }
+  </script>
+  <script>
+    Suite.integrar({
+      roles: { directivo: 'coordinacion', docente: 'docente' },
+      entrar: (rol) => login(rol)
+    });
+  </script>
+</body>
+</html>

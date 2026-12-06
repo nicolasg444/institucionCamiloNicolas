@@ -11,6 +11,20 @@ No hace falta un servidor propio: las páginas se sirven desde Cloudflare y habl
 
 ---
 
+## Paso 0. ¿Proyecto de Supabase nuevo? (si no, salte al paso 1)
+
+Si va a usar un proyecto propio en lugar del que ya existe:
+1. En https://supabase.com → **New organization** (nombre del colegio, plan **Free**) → **New project**.
+   - Nombre: `suite-escolar`. Región: **East US (North Virginia)** u otra cercana a Colombia.
+   - Guarde la contraseña de la base de datos en un lugar seguro (no se usa en la plataforma).
+2. Cuando termine de crearse: **SQL Editor** → ejecute `supabase/00_esquema_base.sql` (crea todas las tablas).
+3. En **Project Settings → API Keys** (o el botón **Connect**) copie:
+   - la **Project URL** (`https://xxxx.supabase.co`)
+   - la **Publishable key** (`sb_publishable_...`). **Nunca** use la *secret key* en la plataforma.
+4. Péguelas en `web/config.js` en `SUPABASE_URL` y `SUPABASE_ANON_KEY`, y suba el cambio a GitHub.
+
+Para **otro colegio**, antes de ejecutar los scripts busque y reemplace `tomas-carrasquilla-ied` por el identificador del colegio en los tres archivos SQL, y cambie nombre, sigla, lema, ciudad y `DEFAULT_COLEGIO_ID` en `web/config.js`.
+
 ## Paso 1. Base de datos (una sola vez, unos 5 minutos)
 
 En https://supabase.com → su proyecto → **SQL Editor** → **New query**. Ejecute en este orden (copiar todo el archivo, pegar, **Run**):
@@ -32,7 +46,13 @@ Los dos archivos se pueden ejecutar varias veces sin riesgo y no borran datos.
 
 ## Paso 2. Publicar las páginas
 
-**Opción recomendada: Cloudflare Pages (arrastrar y soltar)**
+**Opción recomendada: Cloudflare Pages conectado a GitHub** (cada cambio que se sube a GitHub se publica solo)
+1. https://dash.cloudflare.com → **Workers y Pages** → **Crear** → **Pages** → **Conectar con Git**.
+2. Autorice GitHub y elija el repositorio de la plataforma.
+3. Framework preset: **None** · Build command: *(vacío)* · Build output directory: **`web`**.
+4. **Guardar e implementar**.
+
+**Alternativa: Cloudflare Pages arrastrando la carpeta**
 1. Cree una cuenta gratuita en https://dash.cloudflare.com.
 2. **Workers y Pages** → **Crear** → **Pages** → **Subir recursos** (*Upload assets*).
 3. Nombre del proyecto: `suite-ctc` (quedará `https://suite-ctc.pages.dev`).

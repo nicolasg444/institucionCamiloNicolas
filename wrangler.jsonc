@@ -1,0 +1,9 @@
+// Publicación en Cloudflare (Workers con archivos estáticos).
+// Sirve la carpeta web/ tal cual: no hay compilación.
+{
+  "name": "institucioncamilonicolas",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web"
+  }
+}

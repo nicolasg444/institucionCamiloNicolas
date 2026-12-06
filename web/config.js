@@ -6,8 +6,8 @@ window.SUITE_CONFIG = {
   // --- Conexión a la base de datos (Supabase) --------------------------------
   // La "publishable key" es pública por diseño; la protección real de los datos
   // la dan las políticas RLS (ver supabase/02_seguridad_rls.sql).
-  SUPABASE_URL: 'https://tsmmqdwrujgutmoqtyrw.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_81rZm0Q4a_0A11Jc7RVGrw_k16nuwTB',
+  SUPABASE_URL: 'https://ftevfvpelrzbmytlhvbw.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_wHO3n4SsAiHgP18ejZcyVA_8ztZbiwi',
 
   // --- Institución -----------------------------------------------------------
   DEFAULT_COLEGIO_ID: 'tomas-carrasquilla-ied',

@@ -297,6 +297,13 @@
 
   function modoAcceso(forzar) {
     if (CFG.AUTH_MODE === 'local') return Promise.resolve('local');
+    if (CFG.AUTH_MODE === 'cuentas') {
+      // Instalación con cuentas: no hay que preguntar; el estado se consulta en segundo plano
+      localStorage.setItem(CLAVE_MODO, 'cuentas');
+      var cli = db();
+      if (cli && !estadoInstalacion) cli.rpc('suite_estado', { p_colegio: colegioId() }).then(function (r) { if (!r.error) estadoInstalacion = r.data; });
+      return Promise.resolve('cuentas');
+    }
     if (cacheModo && !forzar) return Promise.resolve(cacheModo);
     var previo = localStorage.getItem(CLAVE_MODO) || 'local';
     var cliente = db();

@@ -28,8 +28,10 @@ window.SUITE_CONFIG = {
   // 'auto' (recomendado): si la base de datos tiene instalado el sistema de
   //   cuentas (supabase/02_cuentas_y_seguridad.sql), cada persona entra con su
   //   documento y su contraseña. Si no, se usa la contraseña por perfil.
+  // 'cuentas': siempre cuentas individuales (más rápido; use este cuando ya
+  //   ejecutó 02_cuentas_y_seguridad.sql).
   // 'local': siempre contraseña por perfil (solo para pruebas).
-  AUTH_MODE: 'auto',
+  AUTH_MODE: 'cuentas',
   SESION_HORAS: 10,
   // Para cambiar una contraseña:  node scripts/generar-clave.mjs "NuevaClave"
   CREDENCIALES: {

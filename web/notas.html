@@ -285,6 +285,8 @@
                 <th class="p-2.5 border-b text-center w-20">Definitiva</th>
                 <th class="p-2.5 border-b text-center w-24">Desempeño</th>
                 <th class="p-2.5 border-b text-center w-20">Fallas</th>
+                <th class="p-2.5 border-b text-center w-24" title="Plan de mejoramiento 30% + sustentación 70% (módulo Comisiones)">Nivelación</th>
+                <th class="p-2.5 border-b text-center w-24" title="Promedio de los 4 periodos; en cada periodo cuenta la mayor entre la nota y la nivelación">Definitiva año</th>
                 <th class="p-2.5 border-b text-right">Acciones</th>
               </tr>
             </thead>
@@ -371,6 +373,34 @@
     let todasLasNotas = [];
     let planAreaActivo = null;
     let planesCache = {};
+    let nivelaciones = [];
+    const PERIODOS_ANIO = ['PERIODO I', 'PERIODO II', 'PERIODO III', 'PERIODO IV'];
+    const mismaMateria = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+    // Nivelación (plan 30% + sustentación 70%) de un estudiante en una asignatura y periodo
+    function nivelacionDe(doc, asignatura, periodo, curso) {
+      return nivelaciones.find(v => v.documento === String(doc).trim() && v.periodo === periodo &&
+        mismaMateria(v.asignatura, asignatura) && (!curso || String(v.curso) === String(curso))) || null;
+    }
+
+    // Nota que cuenta en el periodo: la mayor entre la definitiva y la nivelación
+    function notaQueCuenta(nota, nivel) {
+      const def = nota && nota.nota_definitiva !== null && nota.nota_definitiva !== undefined ? Number(nota.nota_definitiva) : null;
+      const niv = nivel && nivel.nota_final !== null && nivel.nota_final !== undefined ? Number(nivel.nota_final) : null;
+      if (def === null) return niv;
+      if (niv === null) return def;
+      return Math.max(def, niv);
+    }
+
+    // Definitiva del año en una asignatura: promedio de los 4 periodos
+    function definitivaAnio(doc, asignatura) {
+      const valores = PERIODOS_ANIO.map(per => {
+        const nota = todasLasNotas.find(n => String(n.documento_estudiante).trim() === String(doc).trim() && n.periodo === per && mismaMateria(n.asignatura, asignatura));
+        return notaQueCuenta(nota, nivelacionDe(doc, asignatura, per));
+      }).filter(v => v !== null && !isNaN(v));
+      if (!valores.length) return null;
+      return { nota: Math.round((valores.reduce((a, b) => a + b, 0) / valores.length) * 10) / 10, periodos: valores.length };
+    }
 
     // =========================================================================
     // CÁLCULO SIEE
@@ -495,13 +525,16 @@
 
     async function cargarDatosGlobales() {
       if (useCloud) {
-        const [caRes, noRes, plRes, estRes] = await Promise.all([
+        const [caRes, noRes, plRes, estRes, nvRes] = await Promise.all([
           supabaseClient.from('notas_carga_academica').select('*').eq('colegio_id', COLEGIO_ID).order('area', { ascending: true }),
           supabaseClient.from('notas_calificaciones').select('*').eq('colegio_id', COLEGIO_ID).order('nombre_estudiante', { ascending: true }),
           supabaseClient.from('curriculo_plan_area').select('*').eq('colegio_id', COLEGIO_ID),
-          supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true })
+          supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
+          // Si aún no se ejecutó supabase/03_nivelaciones.sql, la consulta falla y la planilla sigue igual
+          supabaseClient.from('siee_nivelaciones').select('*').eq('colegio_id', COLEGIO_ID).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO)
         ]);
 
+        nivelaciones = nvRes.data || [];
         cargaAcademica = caRes.data || [];
         todasLasNotas = noRes.data || [];
         directorioEstudiantes = (estRes.data || []).map(e => ({
@@ -1133,7 +1166,7 @@
       const tbody = document.getElementById('tablaPlanillaBody');
 
       if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-slate-400">No hay estudiantes registrados en este curso en el directorio.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="p-8 text-center text-slate-400">No hay estudiantes registrados en este curso en el directorio.</td></tr>';
         return;
       }
 
@@ -1142,6 +1175,16 @@
         const nombreSafe = n.nombre_estudiante.replace(/'/g, "\\'");
         const tieneNotas = n.nota_cognitiva !== '' && n.nota_procedimental !== '' && n.nota_socioemocional !== '';
         const calc = tieneNotas ? calcularDefinitiva(Number(n.nota_cognitiva), Number(n.nota_procedimental), Number(n.nota_socioemocional)) : null;
+        const asigActual = document.getElementById('ctxAsignatura').value;
+        const nivel = nivelacionDe(doc, asigActual, document.getElementById('ctxPeriodo').value, document.getElementById('ctxCurso').value);
+        const anual = definitivaAnio(doc, asigActual);
+        let celdaNivel = '<span class="text-slate-300">—</span>';
+        if (nivel && nivel.nota_final !== null && nivel.nota_final !== undefined) {
+          const nf = Number(nivel.nota_final);
+          celdaNivel = `<span class="font-extrabold text-sm ${nf >= 3 ? 'text-emerald-700' : 'text-red-700'}" title="Plan ${Number(nivel.nota_plan).toFixed(1)} × 30% + Sustentación ${Number(nivel.nota_sustentacion).toFixed(1)} × 70%">${nf.toFixed(1)}</span>`;
+        } else if (nivel) {
+          celdaNivel = `<span class="text-[10px] font-bold text-amber-700" title="${Suite.esc(nivel.estado || '')}">${nivel.nota_plan !== null && nivel.nota_plan !== undefined ? 'Por sustentar' : 'En curso'}</span>`;
+        }
 
         return `
           <tr class="hover:bg-slate-50 ${n.guardada ? '' : 'bg-amber-50/30'}">
@@ -1180,6 +1223,10 @@
             <td class="p-2 text-center">
               <input type="number" id="fal_${doc}" value="${n.fallas || 0}" min="0"
                 class="w-14 border border-slate-300 rounded px-1 py-1 text-center bg-white" />
+            </td>
+            <td class="p-2.5 text-center">${celdaNivel}</td>
+            <td class="p-2.5 text-center">
+              ${anual ? `<span class="font-extrabold text-sm text-blue-950">${anual.nota.toFixed(1)}</span>${anual.periodos < 4 ? `<p class="text-[10px] text-slate-400">${anual.periodos} de 4 periodos</p>` : ''}` : '<span class="text-slate-300">—</span>'}
             </td>
             <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
               <button onclick="guardarFilaEstudiante('${doc}', '${nombreSafe}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg">
@@ -1275,6 +1322,12 @@
                     <span class="bg-white text-blue-950 font-extrabold px-2.5 py-0.5 rounded">
                       Definitiva: ${Number(n.nota_definitiva).toFixed(1)} (${n.desempeno})
                     </span>
+                    ${(() => {
+                      const nv = nivelacionDe(n.documento_estudiante, n.asignatura, n.periodo);
+                      return nv && nv.nota_final !== null && nv.nota_final !== undefined
+                        ? `<span class="bg-emerald-100 text-emerald-900 font-extrabold px-2.5 py-0.5 rounded" title="Plan 30% + sustentación 70%">Nivelación: ${Number(nv.nota_final).toFixed(1)} (${obtenerDesempeno(Number(nv.nota_final))})</span>`
+                        : '';
+                    })()}
                   </div>
                 </div>
 

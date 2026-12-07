@@ -84,6 +84,9 @@
         <button id="btnTabActa" onclick="switchTab('acta')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
           2. Acta Oficial de Comisión (PDF)
         </button>
+        <button id="btnTabNivel" onclick="switchTab('nivel')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+          3. Nivelación y sustentación
+        </button>
       </div>
     </div>
 
@@ -294,6 +297,63 @@
       </div>
     </div>
 
+    <!-- VISTA 3: NIVELACIÓN POR ASIGNATURA (PLAN 30% + SUSTENTACIÓN 70%) -->
+    <div id="viewNivel" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-blue-900">Nivelación por asignatura: plan (30%) + sustentación (70%)</h3>
+          <ol class="mt-2 grid sm:grid-cols-3 gap-2 text-slate-600">
+            <li class="bg-slate-50 border border-slate-200 rounded-lg p-2.5"><strong class="text-blue-900">1.</strong> Cree la sustentación en <a href="evaluaciones.html" target="_blank" class="text-blue-700 font-bold hover:underline">Evaluaciones tipo Saber ↗</a> y elíjala abajo.</li>
+            <li class="bg-slate-50 border border-slate-200 rounded-lg p-2.5"><strong class="text-blue-900">2.</strong> Registre la nota del plan presentado. Con esa nota el estudiante queda <strong>listo para sustentar</strong> y lo ve en su portal.</li>
+            <li class="bg-slate-50 border border-slate-200 rounded-lg p-2.5"><strong class="text-blue-900">3.</strong> Al presentar la sustentación, la nota final se calcula sola y pasa a la planilla de Notas (columna <strong>Nivelación</strong>).</li>
+          </ol>
+        </div>
+
+        <div id="nvAviso" class="hidden rounded-lg p-3 font-semibold"></div>
+
+        <div id="nvControles" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Asignatura</label>
+            <select id="nvAsig" onchange="renderNivel()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-blue-50 font-bold text-blue-950"></select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block font-bold text-slate-600 mb-1">Evaluación de sustentación (creada en el constructor tipo Saber)</label>
+            <div class="flex gap-2">
+              <select id="nvEval" onchange="vincularEvaluacionNivel(this.value)" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold"></select>
+              <button type="button" onclick="cargarDatos()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 rounded-lg font-bold border border-slate-300" title="Volver a cargar">🔄</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-slate-100 pb-2">
+          <h3 id="nvTitulo" class="text-base font-bold text-blue-900">Estudiantes en nivelación</h3>
+          <div class="flex items-center gap-2">
+            <select id="nvAgregar" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white max-w-[16rem]"></select>
+            <button type="button" onclick="agregarEstudianteNivel()" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3 py-1.5 rounded-lg">+ Agregar</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 uppercase">
+              <tr>
+                <th class="p-2.5 border-b">Estudiante</th>
+                <th class="p-2.5 border-b text-center">Nota periodo</th>
+                <th class="p-2.5 border-b text-center">Nota del plan (30%)</th>
+                <th class="p-2.5 border-b text-center">Sustentación (70%)</th>
+                <th class="p-2.5 border-b text-center">Nota final</th>
+                <th class="p-2.5 border-b text-center">Cuenta en el periodo</th>
+                <th class="p-2.5 border-b">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="nvBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-500">Nota final = plan × 30% + sustentación × 70%, redondeada a una cifra decimal. Escala 1.0 a 5.0; aprueba con 3.0. En el periodo cuenta la mayor entre la nota original y la de nivelación, y con esa se promedia la definitiva del año.</p>
+      </div>
+    </div>
+
   </section>
 
   <script>
@@ -310,6 +370,10 @@
     let directoresGrupo = {};
     let planes = [];
     let actasMeta = {};
+    let nivelaciones = [];
+    let nivelacionesError = null;
+    let evaluacionesLista = [];
+    const ANIO = (window.SUITE_CONFIG && window.SUITE_CONFIG.ANIO_LECTIVO) || new Date().getFullYear();
 
     const MAPA_PERIODOS_NOTAS = {
       'P1': 'PERIODO I',
@@ -355,27 +419,31 @@
     }
 
     function switchTab(tab) {
-      document.getElementById('viewCasos').classList.toggle('hidden', tab !== 'casos');
-      document.getElementById('viewActa').classList.toggle('hidden', tab !== 'acta');
-      document.getElementById('btnTabCasos').className = tab === 'casos'
-        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
-        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
-      document.getElementById('btnTabActa').className = tab === 'acta'
-        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
-        : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      [['casos', 'Casos'], ['acta', 'Acta'], ['nivel', 'Nivel']].forEach(([t, cap]) => {
+        document.getElementById('view' + cap).classList.toggle('hidden', tab !== t);
+        document.getElementById('btnTab' + cap).className = tab === t
+          ? 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-800 text-white'
+          : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100';
+      });
       if (tab === 'acta') renderActa();
+      if (tab === 'nivel') renderNivel();
     }
 
     async function cargarDatos() {
       if (useCloud) {
-        const [pRes, cRes, estRes, noRes, dirRes] = await Promise.all([
+        const [pRes, cRes, estRes, noRes, dirRes, nvRes, evRes] = await Promise.all([
           supabaseClient.from('siee_planes_mejoramiento').select('*').eq('colegio_id', COLEGIO_ID),
           supabaseClient.from('siee_comisiones').select('*').eq('colegio_id', COLEGIO_ID),
           supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
           supabaseClient.from('notas_calificaciones').select('*').eq('colegio_id', COLEGIO_ID),
-          supabaseClient.from('obs_directores_grupo').select('*')
+          supabaseClient.from('obs_directores_grupo').select('*'),
+          supabaseClient.from('siee_nivelaciones').select('*').eq('colegio_id', COLEGIO_ID).eq('anio', ANIO),
+          supabaseClient.from('evaluaciones').select('id,codigo_corto,titulo,asignatura,grado,docente_nombre,activa,created_at').order('created_at', { ascending: false })
         ]);
 
+        nivelacionesError = nvRes.error ? nvRes.error.message : null;
+        nivelaciones = nvRes.data || [];
+        evaluacionesLista = evRes.data || [];
         planes = pRes.data || [];
         actasMeta = {};
         (cRes.data || []).forEach(c => { actasMeta[`${c.curso}_${c.periodo}`] = c; });
@@ -399,6 +467,7 @@
       actualizarSelectorEstudiantesCurso();
       renderCasos();
       renderActa();
+      renderNivel();
     }
 
     function poblarCursosDisponibles() {
@@ -441,6 +510,7 @@
       actualizarSelectorEstudiantesCurso();
       renderCasos();
       renderActa();
+      renderNivel();
     }
 
     // Cruza notas_calificaciones + core_estudiantes para detectar alertas académicas automáticamente
@@ -719,6 +789,267 @@
           <td class="border border-slate-300 p-2 font-bold">${p.estado_cumplimiento}</td>
         </tr>
       `).join('');
+    }
+
+    // =========================================================================
+    // NIVELACIÓN POR ASIGNATURA: PLAN 30% + SUSTENTACIÓN 70% → PLANILLA DE NOTAS
+    // =========================================================================
+    const PESO_PLAN = 0.3, PESO_SUST = 0.7;
+    const mismoTexto = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+    const fmt = v => (v === null || v === undefined || v === '') ? '—' : Number(v).toFixed(1);
+    const esDocenteConCuenta = () => currentRole === 'docente' && Suite.sesion() && Suite.sesion().modo === 'cuentas';
+
+    function contextoNivel() {
+      const curso = document.getElementById('selCurso').value;
+      const periodo = MAPA_PERIODOS_NOTAS[document.getElementById('selPeriodo').value] || null;
+      const asignatura = document.getElementById('nvAsig').value;
+      return { curso, periodo, asignatura };
+    }
+
+    function avisoNivel(texto, tipo) {
+      const el = document.getElementById('nvAviso');
+      if (!texto) { el.classList.add('hidden'); return; }
+      const estilos = { error: 'bg-red-50 border border-red-200 text-red-800', info: 'bg-amber-50 border border-amber-300 text-amber-900' };
+      el.className = 'rounded-lg p-3 font-semibold ' + (estilos[tipo] || estilos.info);
+      el.innerHTML = texto;
+    }
+
+    function filasNivel() {
+      const { curso, periodo, asignatura } = contextoNivel();
+      const notas = notasGlobales.filter(n => String(n.curso) === String(curso) && n.periodo === periodo && mismoTexto(n.asignatura, asignatura));
+      const existentes = nivelaciones.filter(v => String(v.curso) === String(curso) && v.periodo === periodo && mismoTexto(v.asignatura, asignatura));
+      const filas = new Map();
+      // Quienes perdieron la asignatura en el periodo (< 3.0)
+      notas.filter(n => Number(n.nota_definitiva) < 3.0).forEach(n => {
+        const doc = String(n.documento_estudiante).trim();
+        filas.set(doc, { documento: doc, nombre: n.nombre_estudiante, area: n.area, nota_periodo: Number(n.nota_definitiva), nivel: null });
+      });
+      // Y quienes ya tienen nivelación registrada (o se agregaron a mano)
+      existentes.forEach(v => {
+        const nota = notas.find(n => String(n.documento_estudiante).trim() === v.documento);
+        const prev = filas.get(v.documento);
+        filas.set(v.documento, {
+          documento: v.documento,
+          nombre: v.estudiante_nombre || (prev && prev.nombre) || '',
+          area: v.area || (prev && prev.area) || (nota && nota.area) || '',
+          nota_periodo: nota ? Number(nota.nota_definitiva) : (v.nota_periodo !== null ? Number(v.nota_periodo) : null),
+          nivel: v
+        });
+      });
+      return [...filas.values()].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    }
+
+    function poblarAsignaturasNivel() {
+      const { curso, periodo } = contextoNivel();
+      const sel = document.getElementById('nvAsig');
+      const previa = sel.value;
+      let notas = notasGlobales.filter(n => String(n.curso) === String(curso) && n.periodo === periodo);
+      let nivs = nivelaciones.filter(v => String(v.curso) === String(curso) && v.periodo === periodo);
+      if (esDocenteConCuenta()) {
+        const yo = Suite.nombreUsuario();
+        notas = notas.filter(n => mismoTexto(n.docente_nombre, yo));
+        nivs = nivs.filter(v => mismoTexto(v.docente_nombre, yo));
+      }
+      const asigs = new Map();
+      notas.forEach(n => asigs.set(String(n.asignatura).trim().toUpperCase(), n.asignatura));
+      nivs.forEach(v => asigs.set(String(v.asignatura).trim().toUpperCase(), v.asignatura));
+      const lista = [...asigs.values()].sort((a, b) => a.localeCompare(b, 'es'));
+      sel.innerHTML = lista.length
+        ? lista.map(a => {
+            const perdidos = notasGlobales.filter(n => String(n.curso) === String(curso) && n.periodo === periodo && mismoTexto(n.asignatura, a) && Number(n.nota_definitiva) < 3.0).length;
+            return `<option value="${Suite.esc(a)}">${Suite.esc(a)}${perdidos ? ` (${perdidos} en nivelación)` : ''}</option>`;
+          }).join('')
+        : '<option value="">-- Sin asignaturas con notas en este curso y periodo --</option>';
+      const coincide = lista.find(a => mismoTexto(a, previa));
+      if (coincide) sel.value = coincide;
+    }
+
+    function poblarEvaluacionesNivel(filas) {
+      const sel = document.getElementById('nvEval');
+      const { asignatura } = contextoNivel();
+      let evs = evaluacionesLista.filter(e => e.activa !== false);
+      if (esDocenteConCuenta()) {
+        const mias = evs.filter(e => mismoTexto(e.docente_nombre, Suite.nombreUsuario()));
+        if (mias.length) evs = mias;
+      }
+      // Primero las de la misma asignatura
+      evs = evs.slice().sort((a, b) => (mismoTexto(b.asignatura, asignatura) - mismoTexto(a.asignatura, asignatura)));
+      const vinculada = (filas.find(f => f.nivel && f.nivel.evaluacion_id) || {}).nivel;
+      const opciones = evs.map(e => `<option value="${Suite.esc(e.id)}">${Suite.esc(e.codigo_corto)} — ${Suite.esc(e.titulo || '')}${e.asignatura ? ' · ' + Suite.esc(e.asignatura) : ''}</option>`);
+      if (vinculada && !evs.some(e => e.id === vinculada.evaluacion_id)) {
+        opciones.unshift(`<option value="${Suite.esc(vinculada.evaluacion_id)}">${Suite.esc(vinculada.codigo_evaluacion || 'Evaluación vinculada')} (cerrada o de otro docente)</option>`);
+      }
+      sel.innerHTML = '<option value="">-- Aún no se ha creado / elegido la sustentación --</option>' + opciones.join('');
+      sel.value = vinculada ? vinculada.evaluacion_id : '';
+    }
+
+    function poblarAgregarNivel(filas) {
+      const { curso } = contextoNivel();
+      const ya = new Set(filas.map(f => f.documento));
+      const libres = directorioEstudiantes.filter(e => e.curso === curso && !ya.has(e.documento));
+      document.getElementById('nvAgregar').innerHTML = '<option value="">Agregar otro estudiante del curso…</option>' +
+        libres.map(e => `<option value="${Suite.esc(e.documento)}">${Suite.esc(e.nombre_completo)}</option>`).join('');
+    }
+
+    function estadoNivelHtml(f) {
+      const v = f.nivel;
+      const ev = v && v.evaluacion_id ? evaluacionesLista.find(e => e.id === v.evaluacion_id) : null;
+      const codigo = (ev && ev.codigo_corto) || (v && v.codigo_evaluacion) || '';
+      if (!v || v.nota_plan === null || v.nota_plan === undefined) {
+        return '<span class="inline-block px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600">Esperando nota del plan</span>';
+      }
+      if (v.nota_final !== null && v.nota_final !== undefined) {
+        const ok = Number(v.nota_final) >= 3.0;
+        return `<span class="inline-block px-2 py-0.5 rounded-full font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${ok ? 'Aprobó la nivelación' : 'No aprobó la nivelación'}</span>
+          <button onclick="reiniciarSustentacion('${Suite.esc(v.id)}')" class="block mt-1 text-[11px] text-blue-700 hover:underline">Permitir presentar de nuevo</button>`;
+      }
+      if (!v.evaluacion_id) {
+        return '<span class="inline-block px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800">Listo para sustentar · falta elegir la evaluación</span>';
+      }
+      return `<span class="inline-block px-2 py-0.5 rounded-full font-bold bg-blue-100 text-blue-900">✅ Listo para sustentar</span>
+        <p class="text-[11px] text-slate-500 mt-1">Código: <strong class="font-mono">${Suite.esc(codigo)}</strong></p>`;
+    }
+
+    function renderNivel() {
+      const tbody = document.getElementById('nvBody');
+      if (!tbody) return;
+      const periodoCom = document.getElementById('selPeriodo').value;
+      const controles = document.getElementById('nvControles');
+
+      if (!useCloud) {
+        avisoNivel('La nivelación necesita conexión con la base de datos institucional.', 'error');
+        tbody.innerHTML = ''; controles.classList.add('hidden'); return;
+      }
+      if (nivelacionesError) {
+        avisoNivel('Falta instalar la nivelación en la base de datos: ejecute <strong>supabase/03_nivelaciones.sql</strong> en Supabase → SQL Editor.', 'error');
+        tbody.innerHTML = ''; controles.classList.add('hidden'); return;
+      }
+      if (!MAPA_PERIODOS_NOTAS[periodoCom]) {
+        avisoNivel('Elija un periodo (P1 a P4) arriba para trabajar la nivelación de ese periodo.', 'info');
+        tbody.innerHTML = ''; controles.classList.add('hidden'); return;
+      }
+      controles.classList.remove('hidden');
+      poblarAsignaturasNivel();
+
+      const { curso, periodo, asignatura } = contextoNivel();
+      document.getElementById('nvTitulo').textContent = asignatura
+        ? `Nivelación de ${asignatura} — Curso ${curso} • ${periodo}`
+        : 'Estudiantes en nivelación';
+
+      const filas = asignatura ? filasNivel() : [];
+      poblarEvaluacionesNivel(filas);
+      poblarAgregarNivel(filas);
+
+      if (asignatura && !document.getElementById('nvEval').value && filas.length) {
+        avisoNivel('Aún no hay evaluación de sustentación para esta asignatura. Créela en <a href="evaluaciones.html" target="_blank" class="underline">Evaluaciones tipo Saber ↗</a>, pulse 🔄 y elíjala en la lista.', 'info');
+      } else {
+        avisoNivel('');
+      }
+
+      if (!filas.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">${asignatura ? 'Ningún estudiante perdió esta asignatura en el periodo. Puede agregar uno con <strong>+ Agregar</strong>.' : 'Primero deben registrarse notas del periodo en la planilla de Notas.'}</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filas.map(f => {
+        const v = f.nivel || {};
+        const doc = Suite.esc(f.documento);
+        const final = v.nota_final !== null && v.nota_final !== undefined ? Number(v.nota_final) : null;
+        const cuenta = final !== null ? Math.max(final, f.nota_periodo !== null ? f.nota_periodo : 0) : f.nota_periodo;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5">
+              <p class="font-bold text-slate-900">${Suite.esc(f.nombre)}</p>
+              <p class="text-[11px] text-slate-500">Doc: ${doc}</p>
+            </td>
+            <td class="p-2.5 text-center font-bold ${f.nota_periodo !== null && f.nota_periodo < 3 ? 'text-red-700' : 'text-slate-800'}">${fmt(f.nota_periodo)}</td>
+            <td class="p-2.5 text-center whitespace-nowrap">
+              <input type="number" id="nvPlan_${doc}" value="${v.nota_plan !== null && v.nota_plan !== undefined ? Number(v.nota_plan) : ''}" step="0.1" min="1" max="5" placeholder="-"
+                class="w-16 border border-blue-300 rounded px-1.5 py-1 text-center font-bold bg-white" />
+              <button onclick="guardarNotaPlan('${doc}')" class="ml-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded-lg">Guardar</button>
+            </td>
+            <td class="p-2.5 text-center font-bold">${fmt(v.nota_sustentacion)}</td>
+            <td class="p-2.5 text-center font-extrabold text-sm ${final === null ? 'text-slate-400' : final >= 3 ? 'text-emerald-700' : 'text-red-700'}">${fmt(final)}</td>
+            <td class="p-2.5 text-center font-bold text-blue-950">${fmt(cuenta)}</td>
+            <td class="p-2.5">${estadoNivelHtml(f)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function registroNivelBase(fila) {
+      const { curso, periodo, asignatura } = contextoNivel();
+      const evId = document.getElementById('nvEval').value || (fila.nivel && fila.nivel.evaluacion_id) || null;
+      const ev = evaluacionesLista.find(e => e.id === evId);
+      const nota = notasGlobales.find(n => String(n.curso) === String(curso) && n.periodo === periodo && mismoTexto(n.asignatura, asignatura) && String(n.documento_estudiante).trim() === fila.documento);
+      return {
+        colegio_id: COLEGIO_ID,
+        anio: ANIO,
+        curso,
+        periodo,
+        area: fila.area || (nota && nota.area) || null,
+        asignatura,
+        documento: fila.documento,
+        estudiante_nombre: String(fila.nombre || '').toUpperCase(),
+        docente_nombre: (nota && nota.docente_nombre) || (fila.nivel && fila.nivel.docente_nombre) || Suite.nombreUsuario(),
+        nota_periodo: fila.nota_periodo,
+        evaluacion_id: evId,
+        codigo_evaluacion: ev ? ev.codigo_corto : ((fila.nivel && fila.nivel.codigo_evaluacion) || null)
+      };
+    }
+
+    async function guardarNotaPlan(doc) {
+      const fila = filasNivel().find(f => f.documento === doc);
+      if (!fila) return;
+      const valor = document.getElementById(`nvPlan_${doc}`).value.trim();
+      const nota = valor === '' ? null : Math.round(parseFloat(valor) * 10) / 10;
+      if (nota !== null && (isNaN(nota) || nota < 1 || nota > 5)) {
+        alert('La nota del plan debe estar entre 1.0 y 5.0.');
+        return;
+      }
+      const registro = { ...registroNivelBase(fila), nota_plan: nota };
+      const { error } = await supabaseClient.from('siee_nivelaciones')
+        .upsert([registro], { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento' });
+      if (error) { alert('Error guardando la nota del plan: ' + error.message); return; }
+      Suite.aviso(nota === null
+        ? `Se quitó la nota del plan de ${fila.nombre}.`
+        : `Nota del plan guardada. ${fila.nombre} ya está listo para sustentar.`, 'ok');
+      await cargarDatos();
+    }
+
+    async function agregarEstudianteNivel() {
+      const doc = document.getElementById('nvAgregar').value;
+      const { asignatura } = contextoNivel();
+      if (!doc || !asignatura) return;
+      const est = directorioEstudiantes.find(e => e.documento === doc);
+      const fila = { documento: doc, nombre: est ? est.nombre_completo : doc, area: null, nota_periodo: null, nivel: null };
+      const nota = notasGlobales.find(n => String(n.documento_estudiante).trim() === doc && n.periodo === contextoNivel().periodo && mismoTexto(n.asignatura, asignatura));
+      if (nota) fila.nota_periodo = Number(nota.nota_definitiva);
+      const { error } = await supabaseClient.from('siee_nivelaciones')
+        .upsert([registroNivelBase(fila)], { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento' });
+      if (error) { alert('Error agregando al estudiante: ' + error.message); return; }
+      await cargarDatos();
+    }
+
+    async function vincularEvaluacionNivel(evId) {
+      const { curso, periodo, asignatura } = contextoNivel();
+      const ev = evaluacionesLista.find(e => e.id === evId);
+      const filas = filasNivel();
+      if (!asignatura || !filas.length) return;
+      const lote = filas.map(f => ({ ...registroNivelBase(f), evaluacion_id: evId || null, codigo_evaluacion: ev ? ev.codigo_corto : null,
+        nota_plan: f.nivel ? f.nivel.nota_plan : null }));
+      const { error } = await supabaseClient.from('siee_nivelaciones')
+        .upsert(lote, { onConflict: 'colegio_id,anio,curso,periodo,asignatura,documento' });
+      if (error) { alert('Error vinculando la evaluación: ' + error.message); return; }
+      Suite.aviso(ev ? `Sustentación ${ev.codigo_corto} vinculada a ${asignatura} (${curso}).` : 'Se quitó la evaluación de sustentación.', 'ok');
+      await cargarDatos();
+    }
+
+    async function reiniciarSustentacion(id) {
+      if (!confirm('¿Permitir que el estudiante presente la sustentación de nuevo? Se borrará la nota de la sustentación y la nota final.')) return;
+      const { error } = await supabaseClient.from('siee_nivelaciones')
+        .update({ nota_sustentacion: null, fecha_sustentacion: null }).eq('id', id);
+      if (error) { alert('Error: ' + error.message); return; }
+      await cargarDatos();
     }
 
     async function guardarEncabezadoActa() {

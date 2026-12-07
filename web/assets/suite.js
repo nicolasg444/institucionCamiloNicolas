@@ -621,6 +621,12 @@
           return;
         }
         if (modulo && !puedeAbrir(modulo, s)) {
+          // Módulos públicos (p. ej. presentar una evaluación): una familia entra como cualquier visitante
+          if (modulo.publico) {
+            insertarBarra(modulo, s);
+            if (typeof opciones.sinSesion === 'function') opciones.sinSesion();
+            return;
+          }
           mostrarSinPermiso(modulo, s);
           return;
         }

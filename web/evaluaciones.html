@@ -836,6 +836,8 @@
             <span>He leído y comprendido las instrucciones para desarrollar esta evaluación</span>
           </label>
 
+          <div id="reg-error" class="callout error hidden"></div>
+
           <div class="flex-row" style="justify-content:space-between;">
             <button type="button" id="btn-reg-cancelar" class="btn btn-outline">Cancelar</button>
             <button type="submit" id="btn-iniciar-eval" class="btn btn-primary" style="flex:1;" disabled>Iniciar Evaluación</button>
@@ -2315,6 +2317,38 @@
       document.getElementById("est-documento").value = "";
       document.getElementById("chk-acepto-instrucciones").checked = false;
       document.getElementById("btn-iniciar-eval").disabled = true;
+      document.getElementById("reg-error").classList.add("hidden");
+
+      // Desde el portal de la familia (sustentaciones) el documento llega ya escrito
+      const fam = window.Suite && Suite.sesion() && Suite.sesion().rol === "acudiente" ? Suite.estudianteFamilia() : null;
+      const docPrevio = new URLSearchParams(location.search).get("doc") || (fam && fam.documento) || "";
+      if (docPrevio) {
+        document.getElementById("est-documento").value = String(docPrevio).trim();
+        if (fam && String(fam.documento) === String(docPrevio).trim()) {
+          document.getElementById("est-nombre").value = String(fam.nombre || "").toUpperCase();
+          const cursoEl = document.getElementById("est-curso");
+          if (cursoEl && fam.curso) cursoEl.value = String(fam.curso);
+        }
+        autocompletarEstudianteDesdeCore();
+      }
+    }
+
+    // Si la evaluación es una sustentación de nivelación, solo la presenta quien ya tiene nota del plan
+    async function verificarSustentacion(evaluacionId, documento) {
+      try {
+        const estado = await supabaseFetch("rpc/suite_sustentacion_estado", {
+          method: "POST",
+          body: { p_evaluacion: evaluacionId, p_documento: documento }
+        });
+        const mensajes = {
+          sin_plan: "Esta es una sustentación de nivelación. Tu docente aún no ha calificado tu plan de mejoramiento; cuando lo haga podrás presentarla.",
+          ya_presento: "Ya presentaste esta sustentación. Si necesitas presentarla de nuevo, habla con tu docente.",
+          no_inscrito: "Esta es una sustentación de nivelación y tu documento no aparece en la lista. Revisa el número de documento o habla con tu docente."
+        };
+        return mensajes[estado] || null;
+      } catch (err) {
+        return null; // Si la base aún no tiene la nivelación instalada, la evaluación funciona como siempre
+      }
     }
 
     async function autocompletarEstudianteDesdeCore() {
@@ -2339,13 +2373,25 @@
       }
     }
 
-    function iniciarExamenEstudiante(e) {
+    async function iniciarExamenEstudiante(e) {
       e.preventDefault();
       if (!evalActiva) return;
       const nombre = document.getElementById("est-nombre").value.trim();
       const curso = document.getElementById("est-curso").value.trim();
       const documento = document.getElementById("est-documento").value.trim();
       if (!nombre || !curso || !documento) return;
+
+      const btnIniciar = document.getElementById("btn-iniciar-eval");
+      btnIniciar.disabled = true;
+      const bloqueo = await verificarSustentacion(evalActiva.id, documento);
+      btnIniciar.disabled = false;
+      const regError = document.getElementById("reg-error");
+      if (bloqueo) {
+        regError.textContent = bloqueo;
+        regError.classList.remove("hidden");
+        return;
+      }
+      regError.classList.add("hidden");
 
       datosEstudiante = { nombre, curso, documento };
       const json = evalActiva.contenido_json || {};

@@ -451,6 +451,15 @@
         </div>
       </section>
 
+      <!-- Nivelaciones: aviso de sustentación habilitada -->
+      <section id="famNivelaciones" class="hidden bg-white border border-emerald-200 rounded-2xl p-5 sm:p-6 space-y-3">
+        <div>
+          <p class="text-xs uppercase tracking-wide font-semibold text-emerald-700">Planes de mejoramiento</p>
+          <h2 class="text-lg font-bold text-slate-900">Sustentaciones</h2>
+        </div>
+        <ul id="famNivelLista" class="space-y-2"></ul>
+      </section>
+
       <!-- Ventana: Mi cuenta / Agregar hijo(a) -->
       <div id="modalPortal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
         <form id="formModalPortal" class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4" novalidate>
@@ -922,6 +931,42 @@
         document.getElementById('famCurso').textContent = `Curso ${s.estudiante.curso} · Documento ${s.estudiante.documento}`;
         const p = s.estudiante.nombre.split(/\s+/);
         document.getElementById('famIniciales').textContent = ((p[0] || '')[0] || '') + ((p[2] || p[1] || '')[0] || '');
+        pintarNivelacionesFamilia(s.estudiante);
+      }
+
+      // Plan de mejoramiento calificado → el estudiante ya puede presentar la sustentación
+      async function pintarNivelacionesFamilia(est) {
+        const caja = document.getElementById('famNivelaciones');
+        const cliente = Suite.db();
+        caja.classList.add('hidden');
+        if (!cliente || !est) return;
+        const { data, error } = await cliente.from('siee_nivelaciones').select('*')
+          .eq('colegio_id', Suite.colegioId()).eq('anio', CFG.ANIO_LECTIVO).eq('documento', est.documento)
+          .not('nota_plan', 'is', null).order('periodo', { ascending: true });
+        if (error || !data || !data.length) return;
+        const f1 = v => Number(v).toFixed(1);
+        document.getElementById('famNivelLista').innerHTML = data.map(v => {
+          const materia = `<strong>${esc(v.asignatura)}</strong> · ${esc(v.periodo)}`;
+          if (v.nota_final !== null) {
+            const ok = Number(v.nota_final) >= 3;
+            return `<li class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-xl px-4 py-3">
+              <span class="text-sm text-slate-700">${materia}<br><span class="text-xs text-slate-500">Plan ${f1(v.nota_plan)} (30%) + sustentación ${f1(v.nota_sustentacion)} (70%)</span></span>
+              <span class="text-sm font-bold px-3 py-1 rounded-full ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">Nota final ${f1(v.nota_final)} · ${ok ? 'Aprobó' : 'No aprobó'}</span>
+            </li>`;
+          }
+          if (!v.codigo_evaluacion) {
+            return `<li class="flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 rounded-xl px-4 py-3">
+              <span class="text-sm text-slate-700">${materia}<br><span class="text-xs text-slate-500">Nota del plan: ${f1(v.nota_plan)}</span></span>
+              <span class="text-sm font-semibold text-amber-800">Ya está preparado(a) para sustentar. El docente pronto publicará la sustentación.</span>
+            </li>`;
+          }
+          const enlace = `evaluaciones.html?eval=${encodeURIComponent(v.codigo_evaluacion)}&doc=${encodeURIComponent(est.documento)}`;
+          return `<li class="flex flex-wrap items-center justify-between gap-2 border border-emerald-300 bg-emerald-50 rounded-xl px-4 py-3">
+            <span class="text-sm text-slate-700">✅ ${materia}<br><span class="text-xs text-slate-500">Nota del plan: ${f1(v.nota_plan)} · Ya está preparado(a) para presentar la sustentación</span></span>
+            <a href="${enlace}" class="text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg px-4 py-2">Presentar sustentación</a>
+          </li>`;
+        }).join('');
+        caja.classList.remove('hidden');
       }
       document.getElementById('famSelector').addEventListener('change', e => {
         const s = Suite.cambiarEstudiante(e.target.value);

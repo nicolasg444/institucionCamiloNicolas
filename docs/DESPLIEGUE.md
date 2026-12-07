@@ -33,8 +33,10 @@ En https://supabase.com → su proyecto → **SQL Editor** → **New query**. Ej
    Crea las tablas que faltaban, alinea columnas y activa la sincronización entre módulos.
 2. `supabase/02_cuentas_y_seguridad.sql`
    Activa las cuentas individuales y la seguridad por filas.
+   Después: `supabase/03_nivelaciones.sql`.
+   Nivelaciones: nota del plan de mejoramiento (30%) + sustentación (70%), conectadas con la planilla de Notas.
 
-Los dos archivos se pueden ejecutar varias veces sin riesgo y no borran datos.
+Los archivos se pueden ejecutar varias veces sin riesgo y no borran datos.
 
 3. **Cuenta de rectoría.** En una consulta nueva ejecute, con los datos reales:
    ```sql

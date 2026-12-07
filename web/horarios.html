@@ -383,6 +383,35 @@
         <button onclick="cerrarModal('modal-manual')" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none">✕</button>
       </div>
       <div id="modal-opciones" class="space-y-2"></div>
+      <details id="crear-aqui" class="bg-blue-50/70 border border-blue-200 rounded-lg p-3">
+        <summary class="text-xs font-bold text-blue-900 cursor-pointer">＋ Crear una clase nueva en este espacio</summary>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-xs">
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-600 mb-1">Docente</label>
+            <select id="ca-docente" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Materia</label>
+            <input id="ca-materia" list="ca-lista-materias" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
+            <datalist id="ca-lista-materias"></datalist>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Horas por semana</label>
+            <input id="ca-horas" type="number" min="1" max="20" value="4" title="Total semanal de esta materia en el curso. Aquí se pone 1 hora; las demás las puede ubicar a mano o con el generador." class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Curso</label>
+            <select id="ca-curso" onchange="document.getElementById('ca-curso-nuevo').classList.toggle('hidden', this.value !== '__nuevo')" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
+            <input id="ca-curso-nuevo" placeholder="Nombre del curso, ej. 703" class="hidden mt-1.5 w-full border border-blue-300 rounded-lg px-2.5 py-2 bg-white" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Aula</label>
+            <select id="ca-aula" onchange="document.getElementById('ca-aula-nueva').classList.toggle('hidden', this.value !== '__nueva')" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
+            <input id="ca-aula-nueva" placeholder="Número o nombre, ej. 204" class="hidden mt-1.5 w-full border border-blue-300 rounded-lg px-2.5 py-2 bg-white" />
+          </div>
+          <button onclick="crearClaseAqui()" class="sm:col-span-2 bg-blue-700 hover:bg-blue-800 text-white py-2 rounded-lg text-sm font-semibold">Crear clase y ponerla aquí</button>
+        </div>
+      </details>
       <details class="bg-amber-50 border border-amber-200 rounded-lg p-3">
         <summary class="text-xs font-bold text-amber-900 cursor-pointer">★ O registrar una hora extra / actividad en este espacio</summary>
         <div class="space-y-2 mt-3">
@@ -1643,7 +1672,9 @@ function abrirModalManual(dia, franjaId) {
     .sort((a, b) => (a.motivo ? 1 : 0) - (b.motivo ? 1 : 0) || b.faltan - a.faltan);
 
   const cont = document.getElementById('modal-opciones');
-  cont.innerHTML = candidatas.length ? '' : `<p class="text-xs text-slate-500 bg-slate-50 rounded-lg p-3">No hay materias asignadas para ${esc(nombreEntidad(vista.modo, vista.entidad))}. Asígnelas en <button onclick="cerrarModal('modal-manual'); cambiarTab('asignacion')" class="text-blue-700 underline font-semibold">Asignación docente</button>.</p>`;
+  cont.innerHTML = candidatas.length ? '<p class="text-[11px] font-bold uppercase text-slate-500">Materias ya asignadas</p>'
+    : `<p class="text-xs text-slate-600 bg-slate-50 rounded-lg p-3">${esc(nombreEntidad(vista.modo, vista.entidad))} aún no tiene materias. Créela aquí abajo: queda asignada y puesta en esta hora.</p>`;
+  prepararCrearAqui(f, !candidatas.length);
   candidatas.forEach(({ c, g, aulaLibre, motivo, faltan }) => {
     const a = asignatura(c.asignatura_id);
     const btn = document.createElement('button');
@@ -1661,6 +1692,102 @@ function abrirModalManual(dia, franjaId) {
     cont.appendChild(btn);
   });
   document.getElementById('modal-manual').classList.replace('hidden', 'flex');
+}
+
+// ---- Crear una clase nueva directamente en la celda (materia, curso y aula)
+function prepararCrearAqui(f, abierto) {
+  const { dia } = contextoModal;
+  const j = state.jornadas.find(x => x.id === f.jornada_id);
+  document.getElementById('crear-aqui').open = abierto;
+
+  const selDoc = document.getElementById('ca-docente');
+  selDoc.innerHTML = [...state.docentes].sort((a, b) => ordenNatural(a.nombre, b.nombre)).map(d => {
+    const ocupado = docenteOcupado(d.id, dia, f.id) || docenteTieneHoraExtra(d.id, dia, f.id);
+    return `<option value="${d.id}" ${ocupado ? 'disabled' : ''}>${esc(d.nombre)}${ocupado ? ' (ocupado a esta hora)' : docenteBloqueado(d.id, dia, f.id) ? ' (marcado no disponible)' : ''}</option>`;
+  }).join('') || '<option value="">— No hay docentes: agréguelos en Asignación docente —</option>';
+  if (vista.modo === 'docente') selDoc.value = vista.entidad;
+  selDoc.disabled = vista.modo === 'docente';
+
+  document.getElementById('ca-lista-materias').innerHTML = [...new Set(state.asignaturas.map(a => a.nombre))].sort(ordenNatural).map(m => `<option value="${esc(m)}">`).join('');
+  const d = docente(selDoc.value);
+  document.getElementById('ca-materia').value = d && d.especialidad ? d.especialidad : '';
+
+  const selCurso = document.getElementById('ca-curso');
+  const cursos = state.grupos.filter(g => g.jornada_id === f.jornada_id).sort((a, b) => ordenNatural(a.nombre, b.nombre));
+  selCurso.innerHTML = cursos.map(g => {
+    const ocupado = state.horarios.some(h => h.dia_semana === dia && h.franja_id === f.id && h.grupo_id === g.id);
+    return `<option value="${g.id}" ${ocupado ? 'disabled' : ''}>Curso ${esc(g.nombre)}${ocupado ? ' (ya tiene clase)' : ''}</option>`;
+  }).join('') + '<option value="__nuevo">＋ Nuevo curso…</option>';
+  if (vista.modo === 'grupo') selCurso.value = vista.entidad;
+  else { const libre = [...selCurso.options].find(o => !o.disabled); selCurso.value = libre ? libre.value : '__nuevo'; }
+  selCurso.disabled = vista.modo === 'grupo';
+  document.getElementById('ca-curso-nuevo').value = '';
+  document.getElementById('ca-curso-nuevo').classList.toggle('hidden', selCurso.value !== '__nuevo');
+
+  const selAula = document.getElementById('ca-aula');
+  selAula.innerHTML = '<option value="">Aula fija del curso / sin aula</option>' + [...state.aulas].sort((a, b) => ordenNatural(a.codigo, b.codigo)).map(a => {
+    const ocupada = aulaOcupada(a.id, dia, f.id);
+    return `<option value="${a.id}" ${ocupada ? 'disabled' : ''}>${esc(a.codigo)}${a.tipo && a.tipo !== 'Salón' ? ' · ' + esc(a.tipo) : ''}${ocupada ? ' (ocupada)' : ''}</option>`;
+  }).join('') + '<option value="__nueva">＋ Nueva aula…</option>';
+  if (vista.modo === 'aula') selAula.value = vista.entidad;
+  selAula.disabled = vista.modo === 'aula';
+  document.getElementById('ca-aula-nueva').value = '';
+  document.getElementById('ca-aula-nueva').classList.add('hidden');
+  if (!j) return;
+}
+
+function crearClaseAqui() {
+  const { dia, franjaId } = contextoModal;
+  const f = franja(franjaId);
+  const docId = document.getElementById('ca-docente').value;
+  const materia = document.getElementById('ca-materia').value.trim();
+  const horas = Math.max(1, parseInt(document.getElementById('ca-horas').value, 10) || 1);
+  let grupoId = document.getElementById('ca-curso').value;
+  let aulaId = document.getElementById('ca-aula').value;
+  if (!docId) return toast('Primero agregue docentes en "Asignación docente"', 'warn');
+  if (!materia) return toast('Escriba la materia', 'warn');
+
+  // Curso nuevo
+  if (grupoId === '__nuevo') {
+    const nombre = document.getElementById('ca-curso-nuevo').value.trim();
+    if (!nombre) return toast('Escriba el nombre del curso nuevo', 'warn');
+    let g = state.grupos.find(x => norm(x.nombre) === norm(nombre));
+    if (g && g.jornada_id !== f.jornada_id) return toast(`El curso ${g.nombre} ya existe en otra jornada`, 'warn');
+    if (!g) { g = { id: uid(), nombre, jornada_id: f.jornada_id, aula_fija_id: null }; state.grupos.push(g); }
+    grupoId = g.id;
+  }
+  // Aula nueva
+  if (aulaId === '__nueva') {
+    const codigo = document.getElementById('ca-aula-nueva').value.trim();
+    if (!codigo) return toast('Escriba el número o nombre del aula nueva', 'warn');
+    let a = state.aulas.find(x => norm(x.codigo) === norm(codigo));
+    if (!a) { a = { id: uid(), codigo, tipo: tipoPorNombre(codigo), capacidad: 35 }; state.aulas.push(a); }
+    aulaId = a.id;
+  }
+  const g = grupo(grupoId);
+  if (!aulaId) aulaId = g?.aula_fija_id || '';
+
+  // Cruces
+  if (docenteOcupado(docId, dia, franjaId) || docenteTieneHoraExtra(docId, dia, franjaId)) return toast('El docente ya tiene clase a esta hora', 'err');
+  if (state.horarios.some(h => h.dia_semana === dia && h.franja_id === franjaId && h.grupo_id === grupoId)) return toast(`El curso ${g.nombre} ya tiene clase a esta hora`, 'err');
+  if (aulaId && aulaOcupada(aulaId, dia, franjaId)) return toast(`El aula ${aula(aulaId).codigo} está ocupada a esta hora`, 'err');
+  if (docenteBloqueado(docId, dia, franjaId) && !confirm('El docente marcó esta hora como no disponible. ¿Ponerla de todas formas?')) return;
+
+  // Asignación: se reutiliza si ya existe la materia en ese curso
+  const asig = obtenerOCrearAsignatura(materia);
+  let c = state.cargas.find(x => x.asignatura_id === asig.id && x.grupo_id === grupoId);
+  if (c && c.docente_id !== docId) return toast(`${asig.nombre} en ${g.nombre} ya la dicta ${docente(c.docente_id)?.nombre}`, 'warn');
+  if (!c) {
+    c = { id: uid(), docente_id: docId, asignatura_id: asig.id, grupo_id: grupoId, horas_semanales: horas,
+      modalidad_bloque: horas >= 2 ? 'hibrido' : 'horas_sueltas', tamano_bloque: horas >= 2 ? 2 : 1, aula_preferida_id: aulaId && aulaId !== g?.aula_fija_id ? aulaId : null };
+    state.cargas.push(c);
+  } else if (ubicadasCarga(c) >= horasCarga(c)) {
+    c.horas_semanales = horasCarga(c) + 1;
+  }
+  state.horarios.push({ id: uid(), carga_id: c.id, dia_semana: dia, franja_id: franjaId, docente_id: docId, grupo_id: grupoId, aula_id: aulaId || null });
+  guardar(); cerrarModal('modal-manual'); refrescarTodo();
+  const faltan = horasCarga(c) - ubicadasCarga(c);
+  toast(`${asig.nombre} · ${g.nombre} puesta el ${dia} a la ${f.etiqueta}${faltan > 0 ? `. Faltan ${faltan} h por ubicar (a mano o con el generador).` : '.'}`, 'ok');
 }
 
 function guardarHoraExtraModal() {

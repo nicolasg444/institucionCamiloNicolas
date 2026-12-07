@@ -576,7 +576,8 @@ begin
       'acudientes', (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'nombre', u.nombre,
                                      'documento', u.documento, 'telefono', u.telefono, 'activo', u.activo)), '[]'::jsonb)
                        from public.suite_familia_estudiantes f join public.suite_usuarios u on u.id = f.usuario_id
-                      where f.colegio_id = v_colegio and f.documento_estudiante = e.documento))
+                      where f.colegio_id = v_colegio and f.documento_estudiante = e.documento
+                        and u.documento not like 'EST-%'))
       order by e.curso, e.nombre_completo)
     from public.core_estudiantes e
     join public.suite_codigos_estudiante c on c.colegio_id = e.colegio_id and c.documento_estudiante = e.documento
@@ -680,6 +681,99 @@ begin
   delete from public.suite_sesiones where usuario_id = u.id;
   delete from public.suite_recuperacion where colegio_id = p_colegio;   -- un solo uso
   return public.suite_abrir_sesion(u.id);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Estudiantes con acceso: el personal crea al estudiante y su contraseña.
+-- La familia entra con el DOCUMENTO DEL ESTUDIANTE y esa contraseña.
+-- (Cuenta interna "EST-<documento>", vinculada al estudiante.)
+-- ---------------------------------------------------------------------
+create or replace function public.suite_staff_estudiantes()
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare yo public.suite_usuarios%rowtype;
+begin
+  select * into yo from public.suite_usuarios where id = public.suite_usuario_id();
+  if not found or yo.tipo <> 'personal' then raise exception 'Solo el personal del colegio.'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'documento', e.documento,
+      'nombre', coalesce(e.nombre_completo, trim(concat_ws(' ', e.apellidos, e.nombres))),
+      'curso', e.curso,
+      'verificado', coalesce(e.verificado, true),
+      'acceso', a.id is not null and a.activo,
+      'acceso_por', a.creado_por,
+      'acceso_mio', a.creado_por = yo.nombre,
+      'acudientes', (select count(*) from public.suite_familia_estudiantes f join public.suite_usuarios u on u.id = f.usuario_id
+                      where f.colegio_id = e.colegio_id and f.documento_estudiante = e.documento and u.documento <> 'EST-' || e.documento))
+      order by e.curso, e.nombre_completo)
+    from public.core_estudiantes e
+    left join public.suite_usuarios a on a.colegio_id = e.colegio_id and a.tipo = 'familia' and a.documento = 'EST-' || e.documento
+   where e.colegio_id = yo.colegio_id and coalesce(e.estado, e.estado_matricula, 'Activo') = 'Activo'), '[]'::jsonb);
+end $$;
+
+-- Crea (si hace falta) el estudiante y le asigna la contraseña de acceso de su familia
+create or replace function public.suite_staff_acceso_estudiante(
+  p_documento text, p_clave text, p_acudiente text default null, p_telefono text default null,
+  p_correo text default null, p_estudiante jsonb default null)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
+declare
+  yo public.suite_usuarios%rowtype;
+  acc public.suite_usuarios%rowtype;
+  e record;
+  v_doc text := trim(coalesce(p_documento, ''));
+begin
+  select * into yo from public.suite_usuarios where id = public.suite_usuario_id();
+  if not found or yo.tipo <> 'personal' then raise exception 'Solo el personal del colegio.'; end if;
+  if length(v_doc) < 3 then raise exception 'Escriba el documento del estudiante.'; end if;
+  perform public.suite_validar_clave(p_clave);
+
+  -- Estudiante nuevo
+  if p_estudiante is not null then
+    if exists (select 1 from public.core_estudiantes where colegio_id = yo.colegio_id and documento = v_doc) then
+      raise exception 'Ya existe un estudiante con ese documento. Búsquelo en la lista y use "Asignar contraseña".';
+    end if;
+    if length(trim(coalesce(p_estudiante ->> 'apellidos', ''))) < 2 or length(trim(coalesce(p_estudiante ->> 'nombres', ''))) < 2 then
+      raise exception 'Escriba apellidos y nombres del estudiante.';
+    end if;
+    if length(trim(coalesce(p_estudiante ->> 'curso', ''))) < 1 then raise exception 'Escriba el curso.'; end if;
+    insert into public.core_estudiantes (colegio_id, tipo_doc, documento, apellidos, nombres, curso, jornada, estado,
+                                         acudiente_nombre, acudiente_tel, verificado, registrado_por)
+    values (yo.colegio_id, coalesce(nullif(p_estudiante ->> 'tipo_doc', ''), 'TI'), v_doc,
+            upper(trim(p_estudiante ->> 'apellidos')), upper(trim(p_estudiante ->> 'nombres')), trim(p_estudiante ->> 'curso'),
+            coalesce(nullif(p_estudiante ->> 'jornada', ''), 'Mañana'), 'Activo',
+            nullif(upper(trim(coalesce(p_acudiente, ''))), ''), nullif(trim(coalesce(p_telefono, '')), ''),
+            yo.rol = 'directivo', yo.nombre);
+  end if;
+
+  select coalesce(nombre_completo, trim(concat_ws(' ', apellidos, nombres))) as nombre,
+         coalesce(estado, estado_matricula, 'Activo') as estado, acudiente_nombre
+    into e from public.core_estudiantes where colegio_id = yo.colegio_id and documento = v_doc;
+  if not found then raise exception 'No existe un estudiante con ese documento.'; end if;
+  if e.estado <> 'Activo' then raise exception 'La matrícula de este estudiante no está activa.'; end if;
+
+  select * into acc from public.suite_usuarios where colegio_id = yo.colegio_id and tipo = 'familia' and documento = 'EST-' || v_doc;
+  if found then
+    if yo.rol <> 'directivo' and acc.creado_por is distinct from yo.nombre then
+      raise exception 'Este acceso lo creó otra persona. Solo un directivo puede cambiar su contraseña.';
+    end if;
+    update public.suite_usuarios
+       set clave_hash = crypt(p_clave, gen_salt('bf', 10)), activo = true, intentos = 0, bloqueado_hasta = null,
+           telefono = coalesce(nullif(trim(coalesce(p_telefono, '')), ''), telefono),
+           correo = coalesce(nullif(lower(trim(coalesce(p_correo, ''))), ''), correo),
+           nombre = coalesce(nullif(upper(trim(coalesce(p_acudiente, ''))), ''), nombre)
+     where id = acc.id;
+    delete from public.suite_sesiones where usuario_id = acc.id;
+  else
+    insert into public.suite_usuarios (colegio_id, tipo, rol, cargo, documento, nombre, telefono, correo, clave_hash, creado_por)
+    values (yo.colegio_id, 'familia', 'acudiente', 'Acudiente', 'EST-' || v_doc,
+            coalesce(nullif(upper(trim(coalesce(p_acudiente, ''))), ''), e.acudiente_nombre, 'FAMILIA DE ' || e.nombre),
+            nullif(trim(coalesce(p_telefono, '')), ''), nullif(lower(trim(coalesce(p_correo, ''))), ''),
+            crypt(p_clave, gen_salt('bf', 10)), yo.nombre)
+    returning * into acc;
+    insert into public.suite_familia_estudiantes (usuario_id, colegio_id, documento_estudiante)
+    values (acc.id, yo.colegio_id, v_doc) on conflict do nothing;
+  end if;
+  return jsonb_build_object('documento', v_doc, 'nombre', e.nombre);
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -845,6 +939,7 @@ grant execute on function
   public.suite_familia_registrar(text, text, text, text, text, text, text, text, text),
   public.suite_solicitar_restablecer(text, text), public.suite_revisar_restablecer(text),
   public.suite_restablecer_clave(text, text), public.suite_actualizar_correo(text),
+  public.suite_staff_estudiantes(), public.suite_staff_acceso_estudiante(text, text, text, text, text, jsonb),
   public.suite_familia_agregar(text, text), public.suite_mi_sesion(), public.suite_cerrar_sesion(),
   public.suite_cambiar_clave(text, text),
   public.suite_admin_usuarios(), public.suite_admin_guardar_usuario(uuid, text, text, text, text, text, text),

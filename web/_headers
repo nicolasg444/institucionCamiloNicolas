@@ -1,10 +1,12 @@
-# Cabeceras de seguridad (Netlify y Cloudflare Pages leen este archivo)
+# Cabeceras de seguridad (Cloudflare lee este archivo).
+# Cache-Control no-cache: el navegador siempre revisa si hay versión nueva.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
 
 # La configuración nunca debe quedar en caché vieja
 /config.js

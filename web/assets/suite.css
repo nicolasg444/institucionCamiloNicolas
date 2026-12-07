@@ -136,3 +136,180 @@ html.suite-cargando body { visibility: hidden; }
   border-radius: 8px; font-size: 12px; font-weight: 600; padding: 5px 8px; max-width: 220px;
 }
 .suite-barra__hijo option { color: #0f172a; }
+
+/* =============================================================================
+ * SISTEMA DE DISEÑO SIGEAD — capa común para los 19 módulos
+ * Todo va dentro de @media screen: la impresión (boletines, actas, PDF) no cambia.
+ * ========================================================================== */
+@keyframes sg-entrada { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sg-aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sg-pop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes sg-brillo { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes sg-girar { to { transform: rotate(360deg); } }
+
+@media screen {
+  html { scroll-behavior: smooth; }
+  ::selection { background: #c7d2fe; color: #0b1733; }
+  * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: padding-box; }
+
+  /* Fondo general con un toque de color */
+  body.suite-modulo {
+    background:
+      radial-gradient(900px 420px at 100% -10%, rgba(37, 99, 235, .07), transparent 60%),
+      radial-gradient(700px 380px at -10% 0%, rgba(242, 182, 50, .07), transparent 55%),
+      #f5f7fb !important;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Encabezado de cada módulo: banda degradada con brillo suave
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo > header.bg-blue-900,
+  body.suite-modulo > header.bg-blue-950,
+  body.suite-modulo #root header.bg-blue-950 {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(120deg, #0b1733 0%, #13285a 45%, #1e3a8a 75%, #2346a8 100%) !important;
+    background-size: 160% 160% !important;
+    animation: sg-brillo 14s ease-in-out infinite alternate;
+    box-shadow: 0 10px 30px -18px rgba(11, 23, 51, .7) !important;
+    border-bottom: 3px solid var(--suite-oro) !important;
+  }
+  body.suite-modulo > header.bg-blue-900::before,
+  body.suite-modulo > header.bg-blue-950::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(420px 160px at 88% -30%, rgba(242, 182, 50, .22), transparent 70%),
+      radial-gradient(360px 200px at 10% 130%, rgba(96, 165, 250, .25), transparent 70%);
+  }
+  body.suite-modulo > header.bg-blue-900 > *,
+  body.suite-modulo > header.bg-blue-950 > * { position: relative; }
+  body.suite-modulo > header h1 { letter-spacing: -.02em; }
+  /* Insignias y botones dentro del encabezado: efecto vidrio */
+  body.suite-modulo > header .bg-blue-800,
+  body.suite-modulo > header .bg-blue-700,
+  body.suite-modulo > header .bg-blue-950\/60 {
+    background: rgba(255, 255, 255, .1) !important;
+    border-color: rgba(255, 255, 255, .22) !important;
+    backdrop-filter: blur(6px);
+  }
+  body.suite-modulo > header nav { background: rgba(2, 6, 23, .25) !important; border-color: rgba(255, 255, 255, .08) !important; }
+
+  /* --------------------------------------------------------------------------
+   * Entrada animada del contenido (también al cambiar de pestaña)
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo main,
+  body.suite-modulo #appView,
+  body.suite-modulo #appSection,
+  body.suite-modulo .tab-view,
+  body.suite-modulo .tab-panel,
+  body.suite-modulo [id^="view"]:not(.fixed) { animation: sg-entrada .45s cubic-bezier(.2, .7, .2, 1) both; }
+  body.suite-modulo .grid > .bg-white { animation: sg-entrada .5s cubic-bezier(.2, .7, .2, 1) both; }
+  body.suite-modulo .grid > .bg-white:nth-child(2) { animation-delay: .05s; }
+  body.suite-modulo .grid > .bg-white:nth-child(3) { animation-delay: .1s; }
+  body.suite-modulo .grid > .bg-white:nth-child(4) { animation-delay: .15s; }
+  body.suite-modulo .grid > .bg-white:nth-child(5) { animation-delay: .2s; }
+  body.suite-modulo .grid > .bg-white:nth-child(n+6) { animation-delay: .25s; }
+
+  /* --------------------------------------------------------------------------
+   * Tarjetas
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo .bg-white.rounded-xl,
+  body.suite-modulo .bg-white.rounded-2xl,
+  body.suite-modulo .bg-white.rounded-lg.border {
+    border-color: #e6eaf2 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -14px rgba(15, 23, 42, .18) !important;
+  }
+  body.suite-modulo .bg-white.rounded-xl { border-radius: 16px; }
+  body.suite-modulo a.bg-white, body.suite-modulo button.bg-white.rounded-2xl, body.suite-modulo .hub-card {
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  body.suite-modulo a.bg-white:hover, body.suite-modulo button.bg-white.rounded-2xl:hover, body.suite-modulo .hub-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 36px -18px rgba(30, 58, 138, .35) !important;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Botones
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo button, body.suite-modulo .btn, body.suite-modulo label[class*="bg-"], body.suite-modulo a[class*="bg-"] {
+    transition: background-color .15s ease, box-shadow .2s ease, transform .12s ease, border-color .15s ease, color .15s ease;
+  }
+  body.suite-modulo button:not(:disabled):active, body.suite-modulo label[class*="bg-"]:active { transform: scale(.97); }
+  body.suite-modulo button.bg-blue-800, body.suite-modulo button.bg-blue-700, body.suite-modulo button.bg-blue-900,
+  body.suite-modulo button.bg-blue-600, body.suite-modulo a.bg-blue-800, body.suite-modulo button.bg-blue-950 {
+    background-image: linear-gradient(135deg, #1e3a8a, #2563eb) !important;
+    box-shadow: 0 6px 16px -8px rgba(37, 99, 235, .65);
+    border-color: transparent !important;
+  }
+  body.suite-modulo button.bg-blue-800:hover, body.suite-modulo button.bg-blue-700:hover, body.suite-modulo button.bg-blue-900:hover,
+  body.suite-modulo button.bg-blue-600:hover, body.suite-modulo button.bg-blue-950:hover {
+    box-shadow: 0 10px 22px -8px rgba(37, 99, 235, .8);
+    filter: brightness(1.06);
+  }
+  body.suite-modulo button.bg-emerald-600, body.suite-modulo button.bg-emerald-700, body.suite-modulo label.bg-emerald-600,
+  body.suite-modulo label.bg-emerald-700, body.suite-modulo button.bg-green-600, body.suite-modulo button.bg-emerald-500 {
+    background-image: linear-gradient(135deg, #047857, #10b981) !important;
+    box-shadow: 0 6px 16px -8px rgba(16, 185, 129, .7);
+  }
+  body.suite-modulo button:focus-visible, body.suite-modulo a:focus-visible {
+    outline: none; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #3b82f6 !important;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Formularios
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),
+  body.suite-modulo select, body.suite-modulo textarea {
+    border-radius: 10px;
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  }
+  body.suite-modulo input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+  body.suite-modulo select:focus, body.suite-modulo textarea:focus {
+    outline: none !important;
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, .14) !important;
+    background-color: #fff;
+  }
+  body.suite-modulo input[type=checkbox], body.suite-modulo input[type=radio] { accent-color: #2563eb; }
+
+  /* --------------------------------------------------------------------------
+   * Tablas
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo table thead th { letter-spacing: .03em; }
+  body.suite-modulo table thead tr.bg-blue-900, body.suite-modulo table thead tr.bg-blue-950,
+  body.suite-modulo table thead.bg-blue-900, body.suite-modulo table thead.bg-blue-950 {
+    background: linear-gradient(90deg, #10224a, #1e3a8a) !important;
+  }
+  body.suite-modulo table tbody tr { transition: background-color .15s ease; }
+  body.suite-modulo table tbody tr:hover { background-color: #f3f6fd; }
+
+  /* --------------------------------------------------------------------------
+   * Ventanas emergentes: fondo difuminado y entrada suave
+   * ----------------------------------------------------------------------- */
+  body.suite-modulo .fixed.inset-0:not(.hidden) {
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    animation: sg-aparecer .2s ease both;
+  }
+  body.suite-modulo .fixed.inset-0:not(.hidden) > div:first-child,
+  body.suite-modulo .fixed.inset-0:not(.hidden) > form:first-child {
+    animation: sg-pop .28s cubic-bezier(.2, .8, .2, 1) both;
+    border-radius: 20px;
+    box-shadow: 0 30px 70px -25px rgba(2, 6, 23, .55);
+  }
+
+  /* Insignias de estado más suaves */
+  body.suite-modulo .rounded-full.font-bold, body.suite-modulo .rounded-full.font-semibold { letter-spacing: .01em; }
+
+  /* Avisos (toasts) con entrada animada */
+  .suite-aviso { animation: sg-pop .3s cubic-bezier(.2, .8, .2, 1) both; border-radius: 12px !important; box-shadow: 0 16px 36px -14px rgba(2, 6, 23, .5); }
+  .suite-aviso.suite-aviso--fuera { animation: none; }
+}
+
+/* Personas que prefieren menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

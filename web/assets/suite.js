@@ -682,6 +682,12 @@
     setTimeout(revelar, 5000);
   })();
 
+  // Las páginas de módulo reciben la capa de diseño común (assets/suite.css)
+  if (moduloActual()) {
+    var marcar = function () { document.body.classList.add('suite-modulo'); };
+    if (document.body) marcar(); else document.addEventListener('DOMContentLoaded', marcar);
+  }
+
   // Ícono institucional en todas las pestañas
   if (!document.querySelector('link[rel~="icon"]')) {
     var icono = document.createElement('link');

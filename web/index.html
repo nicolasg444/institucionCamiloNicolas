@@ -34,6 +34,67 @@
     .campo:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 4px rgba(37, 99, 235, .12); }
     .girar { animation: girar 0.8s linear infinite; }
     @keyframes girar { to { transform: rotate(360deg); } }
+
+    /* ====================== Rediseño SIGEAD: inicio y portal ====================== */
+    @keyframes fl-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(30px,-40px) scale(1.08); } }
+    @keyframes fl-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-40px,30px) scale(.94); } }
+    @keyframes sube { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @keyframes brillo-boton { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+    @keyframes degradado { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+    @keyframes latido { 0%,100% { box-shadow: 0 0 0 0 rgba(242,182,50,.45); } 50% { box-shadow: 0 0 0 14px rgba(242,182,50,0); } }
+
+    .panel-marca { position: relative; overflow: hidden; background-size: 180% 180%; animation: degradado 16s ease-in-out infinite alternate; }
+    .panel-marca::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+      background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+      background-size: 44px 44px; mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, transparent 75%); }
+    .panel-marca > * { position: relative; z-index: 1; }
+    .orbe { position: absolute !important; border-radius: 50%; filter: blur(60px); z-index: 0 !important; pointer-events: none; }
+    .orbe-1 { width: 380px; height: 380px; background: rgba(242,182,50,.28); top: -90px; right: -60px; animation: fl-a 13s ease-in-out infinite; }
+    .orbe-2 { width: 420px; height: 420px; background: rgba(59,130,246,.35); bottom: -140px; left: -100px; animation: fl-b 16s ease-in-out infinite; }
+    .orbe-3 { width: 220px; height: 220px; background: rgba(129,140,248,.30); top: 45%; left: 55%; animation: fl-a 19s ease-in-out infinite reverse; }
+    .escudo { animation: latido 3.2s ease-in-out infinite; }
+    .entrada { animation: sube .6s cubic-bezier(.2,.7,.2,1) both; }
+    .entrada-2 { animation-delay: .08s; } .entrada-3 { animation-delay: .16s; } .entrada-4 { animation-delay: .24s; } .entrada-5 { animation-delay: .32s; }
+    .lado-form { background:
+        radial-gradient(600px 300px at 100% 0%, rgba(37,99,235,.06), transparent 60%),
+        radial-gradient(500px 260px at 0% 100%, rgba(242,182,50,.07), transparent 60%), #f7f8fc; }
+    .tarjeta-form { background: #fff; border: 1px solid #e6eaf2; border-radius: 24px; padding: 32px; box-shadow: 0 30px 60px -32px rgba(15,23,42,.35); }
+    @media (max-width: 640px) { .tarjeta-form { padding: 22px; border-radius: 20px; } }
+    .perfil { position: relative; display: flex; gap: 10px; align-items: flex-start; transition: all .2s ease; }
+    .perfil:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -14px rgba(15,23,42,.4); }
+    .perfil .perfil-icono { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; background: #eef2ff; color: #1e3a8a; transition: all .2s; }
+    .perfil[aria-checked="true"] { background: linear-gradient(135deg, #10224a, #1e40af) !important; border-color: transparent !important; }
+    .perfil[aria-checked="true"] .perfil-icono { background: rgba(255,255,255,.14); color: #fbbf24; }
+    .perfil[aria-checked="true"]::after { content: '✓'; position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 800; color: #fbbf24; }
+    .campo { border-radius: 12px !important; padding: 12px 14px !important; background: #fbfcfe !important; }
+    .campo:focus { background: #fff !important; }
+    .boton-principal { position: relative; overflow: hidden; background: linear-gradient(135deg, #10224a, #1e40af) !important; box-shadow: 0 14px 28px -14px rgba(30,64,175,.8) !important; transition: transform .15s, box-shadow .2s, filter .2s !important; }
+    .boton-principal:hover { filter: brightness(1.08); box-shadow: 0 18px 34px -14px rgba(30,64,175,.9) !important; }
+    .boton-principal:active { transform: scale(.98); }
+    .boton-principal::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); transform: translateX(-120%) skewX(-20deg); }
+    .boton-principal:hover::after { animation: brillo-boton .9s ease; }
+    #vistaLogin form:not(.hidden), #panelRegistro:not(.hidden) { animation: sube .45s cubic-bezier(.2,.7,.2,1) both; }
+
+    /* Portal */
+    .portal-cabecera { background: linear-gradient(120deg, #0b1733, #13285a 50%, #1e3a8a) !important; border-bottom: 3px solid #f2b632; box-shadow: 0 10px 30px -20px rgba(11,23,51,.8); }
+    .portal-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 28px; color: #fff;
+      background: linear-gradient(125deg, #10224a 0%, #1e3a8a 55%, #2563eb 100%); background-size: 160% 160%; animation: degradado 14s ease-in-out infinite alternate;
+      box-shadow: 0 30px 60px -34px rgba(30,58,138,.9); }
+    .portal-hero::before { content: ''; position: absolute; width: 340px; height: 340px; right: -80px; top: -140px; border-radius: 50%; background: rgba(242,182,50,.25); filter: blur(40px); }
+    .portal-hero::after { content: ''; position: absolute; width: 260px; height: 260px; left: 40%; bottom: -160px; border-radius: 50%; background: rgba(147,197,253,.25); filter: blur(40px); }
+    .portal-hero > * { position: relative; z-index: 1; }
+    .portal-hero .campo { background: rgba(255,255,255,.95) !important; border-color: transparent !important; }
+    .kpi { position: relative; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease; animation: sube .55s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+    .kpi:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -20px rgba(15,23,42,.35); }
+    .kpi-icono { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+    .modulo { animation: sube .5s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+    .modulo:hover { transform: translateY(-4px) !important; box-shadow: 0 22px 40px -22px rgba(30,58,138,.45) !important; }
+    .modulo-icono { width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 10px 18px -10px currentColor; transition: transform .25s ease; }
+    .modulo:hover .modulo-icono { transform: scale(1.08) rotate(-4deg); }
+    .grupo-titulo { display: flex; align-items: center; gap: 10px; }
+    .grupo-titulo::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #e2e8f0, transparent); }
+    .actividad { position: relative; padding-left: 4px; animation: sube .45s ease both; animation-delay: calc(var(--i, 0) * 60ms); }
+    #vistaPortal main > * { animation: sube .5s cubic-bezier(.2,.7,.2,1) both; }
   </style>
 </head>
 <body class="min-h-screen">
@@ -48,6 +109,7 @@
 
     <!-- Panel institucional -->
     <section class="panel-marca hidden lg:flex flex-col justify-between p-12 text-white">
+      <span class="orbe orbe-1"></span><span class="orbe orbe-2"></span><span class="orbe orbe-3"></span>
       <div class="flex items-center gap-4">
         <div class="escudo flex items-center justify-center text-[#0b1733] font-extrabold text-sm" data-sigla></div>
         <div>
@@ -57,12 +119,12 @@
       </div>
 
       <div class="max-w-lg">
-        <h2 class="text-4xl font-extrabold leading-tight tracking-tight">Toda la gestión escolar en un solo lugar.</h2>
-        <p class="mt-4 text-slate-300 leading-relaxed">
+        <h2 class="entrada text-4xl xl:text-5xl font-extrabold leading-tight tracking-tight">Toda la gestión escolar <span class="text-amber-300">en un solo lugar.</span></h2>
+        <p class="entrada entrada-2 mt-4 text-slate-300 leading-relaxed">
           Matrícula, notas, asistencia, convivencia, inclusión y comunicación con las familias,
           conectados a una misma base de datos y con un único inicio de sesión.
         </p>
-        <ul class="mt-8 space-y-3 text-sm text-slate-200">
+        <ul class="entrada entrada-3 mt-8 space-y-3 text-sm text-slate-200">
           <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Un directorio de estudiantes compartido por todos los módulos</li>
           <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Permisos por perfil: directivos, orientación, docentes y familias</li>
           <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Acceso desde computador o celular, sin instalar nada</li>
@@ -73,8 +135,8 @@
     </section>
 
     <!-- Formulario -->
-    <section class="flex items-center justify-center p-5 sm:p-10">
-      <div class="w-full max-w-md">
+    <section class="lado-form flex items-center justify-center p-4 sm:p-10">
+      <div class="w-full max-w-md tarjeta-form entrada">
         <div class="lg:hidden flex items-center gap-3 mb-8">
           <div class="escudo !w-11 !h-12 flex items-center justify-center text-[#0b1733] font-extrabold text-[10px]" data-sigla></div>
           <div>
@@ -129,7 +191,7 @@
 
           <p id="loginError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
 
-          <button id="btnIngresar" type="submit" class="w-full flex items-center justify-center gap-2 bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">
+          <button id="btnIngresar" type="submit" class="boton-principal w-full flex items-center justify-center gap-2 bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">
             <span>Ingresar</span>
           </button>
 
@@ -171,7 +233,7 @@
             </div>
           </div>
           <p id="acError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
-          <button id="btnActivar" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">Activar y entrar</button>
+          <button id="btnActivar" type="submit" class="boton-principal w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">Activar y entrar</button>
           <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
         </form>
 
@@ -187,7 +249,7 @@
           </div>
           <p id="olError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
           <p id="olOk" class="hidden text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2.5"></p>
-          <button id="btnOlvido" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Enviarme el enlace</button>
+          <button id="btnOlvido" type="submit" class="boton-principal w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Enviarme el enlace</button>
           <p class="text-xs text-slate-500 text-center">¿No registró correo? Pida un código nuevo en secretaría y use "Tengo un código de activación".</p>
           <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
         </form>
@@ -206,7 +268,7 @@
             </div>
           </div>
           <p id="rsError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
-          <button id="btnRestablecer" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Guardar y entrar</button>
+          <button id="btnRestablecer" type="submit" class="boton-principal w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Guardar y entrar</button>
           <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
         </form>
 
@@ -265,7 +327,7 @@
               <input id="rgCodigo" maxlength="7" class="campo uppercase tracking-[.3em] font-bold text-center text-lg" placeholder="ABC123" />
             </div>
             <p id="rg1Error" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
-            <button id="btnRgPaso1" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Continuar</button>
+            <button id="btnRgPaso1" type="submit" class="boton-principal w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Continuar</button>
             <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Ya tengo cuenta</button>
           </form>
 
@@ -311,7 +373,7 @@
               </div>
             </div>
             <p id="rg2Error" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
-            <button id="btnRgPaso2" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Crear mi cuenta y entrar</button>
+            <button id="btnRgPaso2" type="submit" class="boton-principal w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Crear mi cuenta y entrar</button>
             <button type="button" id="btnRgAtras" class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← No es mi hijo(a), volver</button>
           </form>
         </div>
@@ -337,7 +399,7 @@
        PORTAL
        ====================================================================== -->
   <div id="vistaPortal" class="hidden min-h-screen flex flex-col">
-    <header class="bg-[#0b1733] text-white">
+    <header class="portal-cabecera text-white sticky top-0 z-40">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3 min-w-0">
           <div class="escudo !w-9 !h-10 flex items-center justify-center text-[#0b1733] font-extrabold text-[9px] shrink-0" data-sigla></div>
@@ -354,19 +416,20 @@
             </div>
             <span id="hdrAvatar" class="w-9 h-9 rounded-full bg-blue-800 border border-white/20 flex items-center justify-center text-xs font-bold"></span>
           </div>
-          <a id="btnSoportePortal" data-soporte target="_blank" rel="noopener" href="#" class="hidden text-xs font-semibold border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/10 rounded-lg px-3 py-2 transition">Soporte</a>
-          <button id="btnMiCuenta" class="hidden text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Mi cuenta</button>
-          <button id="btnSalir" class="text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Salir</button>
+          <a id="btnSoportePortal" data-soporte target="_blank" rel="noopener" href="#" class="whitespace-nowrap hidden text-xs font-semibold border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/10 rounded-lg px-3 py-2 transition">Soporte</a>
+          <button id="btnMiCuenta" class="whitespace-nowrap hidden text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Mi cuenta</button>
+          <button id="btnSalir" class="whitespace-nowrap text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Salir</button>
         </div>
       </div>
     </header>
 
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
       <!-- Saludo -->
-      <section class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+      <section class="portal-hero flex flex-col md:flex-row md:items-end md:justify-between gap-4">
         <div>
-          <p id="txtFecha" class="text-sm text-slate-500 first-letter:uppercase"></p>
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-1"><span id="txtSaludo"></span>, <span id="txtNombreCorto"></span></h1>
+          <p id="txtFecha" class="text-sm text-blue-100/90 first-letter:uppercase"></p>
+          <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mt-1"><span id="txtSaludo"></span>, <span id="txtNombreCorto" class="text-amber-300"></span> 👋</h1>
+          <p class="text-sm text-blue-100/80 mt-1.5">Todo lo de <span data-institucion></span>, en un solo lugar.</p>
         </div>
         <div class="relative w-full md:w-80">
           <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -462,10 +525,10 @@
       const icono = (n, cls) => `<svg class="${cls || ''}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n] || ''}</svg>`;
 
       const COLOR_GRUPO = {
-        'Gestión institucional':   'bg-blue-50 text-blue-700',
-        'Gestión académica':       'bg-emerald-50 text-emerald-700',
-        'Convivencia e inclusión': 'bg-rose-50 text-rose-700',
-        'Familias y comunicación': 'bg-amber-50 text-amber-700'
+        'Gestión institucional':   'background:linear-gradient(135deg,#1e40af,#3b82f6);color:#2563eb',
+        'Gestión académica':       'background:linear-gradient(135deg,#047857,#10b981);color:#059669',
+        'Convivencia e inclusión': 'background:linear-gradient(135deg,#be123c,#fb7185);color:#e11d48',
+        'Familias y comunicación': 'background:linear-gradient(135deg,#b45309,#f59e0b);color:#d97706'
       };
 
       const PERFILES = [
@@ -476,9 +539,13 @@
       ];
       // Con cuentas individuales el perfil exacto lo sabe la base de datos
       const PERFILES_CUENTAS = [
-        { id: 'personal', titulo: 'Personal del colegio', sub: 'Directivos, docentes y orientación' },
-        { id: 'familia',  titulo: 'Familias',             sub: 'Madres, padres y acudientes' }
+        { id: 'personal', titulo: 'Personal del colegio', sub: 'Directivos, docentes y orientación', icono: 'staff' },
+        { id: 'familia',  titulo: 'Familias',             sub: 'Madres, padres y acudientes', icono: 'familia' }
       ];
+      const ICONO_PERFIL = {
+        staff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+        familia: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
+      };
       let MODO = 'local';
       const listaPerfiles = () => MODO === 'cuentas' ? PERFILES_CUENTAS : PERFILES;
 
@@ -518,8 +585,9 @@
         document.getElementById('perfiles').innerHTML = listaPerfiles().map(p => `
           <button type="button" role="radio" aria-checked="${p.id === perfilSel}" data-perfil="${p.id}"
             class="perfil text-left border border-slate-200 bg-white rounded-xl px-3.5 py-3 transition hover:border-slate-400">
-            <span class="block text-sm font-bold">${p.titulo}</span>
-            <span class="perfil-sub block text-[11px] text-slate-500 leading-snug mt-0.5">${p.sub}</span>
+            ${p.icono ? `<span class="perfil-icono">${ICONO_PERFIL[p.icono]}</span>` : ''}
+            <span class="min-w-0"><span class="block text-sm font-bold">${p.titulo}</span>
+            <span class="perfil-sub block text-[11px] text-slate-500 leading-snug mt-0.5">${p.sub}</span></span>
           </button>`).join('');
         document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
           perfilSel = b.dataset.perfil;
@@ -938,17 +1006,18 @@
           cont.innerHTML = '<p class="text-sm text-slate-500 bg-white border border-slate-200 rounded-2xl p-6">No hay módulos que coincidan con la búsqueda.</p>';
           return;
         }
+        let n = 0;
         cont.innerHTML = Suite.GRUPOS.map(g => {
           const items = visibles.filter(m => m.grupo === g);
           if (!items.length) return '';
           return `
             <div>
-              <h2 class="text-xs font-bold uppercase tracking-[.14em] text-slate-500 mb-3">${g}</h2>
+              <h2 class="grupo-titulo text-xs font-bold uppercase tracking-[.14em] text-slate-500 mb-3">${g}</h2>
               <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 ${items.map(m => `
-                  <a href="${m.archivo}" class="modulo group bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3">
+                  <a href="${m.archivo}" class="modulo group bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3" style="--i:${n++}">
                     <div class="flex items-center justify-between">
-                      <span class="w-10 h-10 rounded-xl flex items-center justify-center ${COLOR_GRUPO[g]}">${icono(m.icono)}</span>
+                      <span class="modulo-icono" style="${COLOR_GRUPO[g]}"><span class="text-white">${icono(m.icono)}</span></span>
                       <span class="modulo-flecha text-slate-400">${'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'}</span>
                     </div>
                     <div>
@@ -962,13 +1031,35 @@
       }
       document.getElementById('buscarModulo').addEventListener('input', e => renderModulos(e.target.value));
 
-      function tarjetaIndicador(titulo, valor, detalle, color) {
+      const ICONO_KPI = {
+        'text-slate-900': ['bg-blue-50 text-blue-700', 'users'], 'text-amber-600': ['bg-amber-50 text-amber-600', 'heart'],
+        'text-rose-600': ['bg-rose-50 text-rose-600', 'scale'], 'cursos': ['bg-emerald-50 text-emerald-600', 'book']
+      };
+      let nKpi = 0;
+      function tarjetaIndicador(titulo, valor, detalle, color, clave) {
+        const [fondo, ic] = ICONO_KPI[clave || color] || ICONO_KPI['text-slate-900'];
+        const num = parseInt(String(valor).replace(/\D/g, ''), 10);
         return `
-          <div class="bg-white border border-slate-200 rounded-2xl p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">${titulo}</p>
-            <p class="text-3xl font-extrabold mt-2 ${color}">${valor}</p>
+          <div class="kpi bg-white border border-slate-200 rounded-2xl p-5" style="--i:${nKpi++}">
+            <div class="flex items-start justify-between gap-3">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">${titulo}</p>
+              <span class="kpi-icono ${fondo}">${icono(ic)}</span>
+            </div>
+            <p class="text-3xl font-extrabold mt-1 ${color}" ${isNaN(num) ? '' : `data-contar="${num}"`}>${isNaN(num) ? valor : 0}</p>
             <p class="text-xs text-slate-400 mt-1">${detalle}</p>
           </div>`;
+      }
+      // Los números suben de 0 al valor real
+      function animarConteos(cont) {
+        cont.querySelectorAll('[data-contar]').forEach(el => {
+          const fin = parseInt(el.dataset.contar, 10), t0 = performance.now(), dur = 900;
+          const paso = ahora => {
+            const p = Math.min(1, (ahora - t0) / dur), v = Math.round(fin * (1 - Math.pow(1 - p, 3)));
+            el.textContent = v.toLocaleString('es-CO');
+            if (p < 1) requestAnimationFrame(paso);
+          };
+          requestAnimationFrame(paso);
+        });
       }
 
       async function cargarIndicadores(s) {
@@ -989,10 +1080,11 @@
           const ind = document.getElementById('indicadores');
           ind.innerHTML =
             tarjetaIndicador('Estudiantes activos', lista.length.toLocaleString('es-CO'), 'Según el directorio SIMAT', 'text-slate-900') +
-            tarjetaIndicador('Cursos', cursos.size, 'Con estudiantes matriculados', 'text-slate-900') +
+            tarjetaIndicador('Cursos', cursos.size, 'Con estudiantes matriculados', 'text-slate-900', 'cursos') +
             tarjetaIndicador('Con PIAR', piar, 'Estudiantes con ajustes razonables', 'text-amber-600') +
             tarjetaIndicador('Casos de convivencia', casos.error ? '—' : (casos.count || 0), 'Abiertos (Ley 1620)', 'text-rose-600');
           ind.classList.remove('hidden');
+          animarConteos(ind);
         } catch (err) {
           estado.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span>No se pudo consultar la base de datos';
         }
@@ -1018,10 +1110,10 @@
         if (s.rol === 'acudiente') items = items.filter(a => !/docente|directiv/i.test(a.publico_objetivo || ''));
         items = items.slice(0, 5);
         if (!items.length) { ul.innerHTML = '<li class="text-slate-400">No hay actividades próximas programadas.</li>'; return; }
-        ul.innerHTML = items.map(a => {
+        ul.innerHTML = items.map((a, i) => {
           const f = new Date(a.fecha_inicio + 'T12:00:00');
           return `
-            <li class="flex gap-3">
+            <li class="actividad flex gap-3" style="--i:${i}">
               <div class="w-12 shrink-0 text-center rounded-lg bg-slate-50 border border-slate-200 py-1.5">
                 <p class="text-[10px] uppercase font-bold text-rose-600">${f.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}</p>
                 <p class="text-lg font-extrabold leading-none text-slate-900">${f.getDate()}</p>

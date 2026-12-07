@@ -256,6 +256,7 @@
       token: datos.token || null,
       usuario_id: datos.usuario_id || null,
       documento: datos.documento || '',
+      cargo: datos.cargo || '',
       rol: datos.rol,
       nombre: datos.nombre,
       correo: datos.correo || '',
@@ -344,6 +345,7 @@
       token: d.token,
       usuario_id: d.usuario.id,
       documento: d.usuario.documento,
+      cargo: d.usuario.cargo || '',
       rol: d.usuario.rol,
       nombre: d.usuario.nombre,
       correo: d.usuario.correo,
@@ -375,6 +377,10 @@
     agregarEstudiante: function (documento, codigo) {
       return llamar('suite_familia_agregar', { p_documento_estudiante: String(documento || '').trim(), p_codigo: String(codigo || '').trim() })
         .then(function (d) { return actualizarEstudiantesSesion(d && d.estudiantes, documento); });
+    },
+    recuperar: function (d) {
+      return llamar('suite_recuperar_acceso', { p_colegio: colegioId(), p_codigo: String(d.codigo || '').trim(),
+        p_documento: String(d.documento || '').trim(), p_nombre: d.nombre || '', p_clave: d.clave }).then(guardarSesionCuentas);
     },
     cambiarClave: function (actual, nueva) {
       return llamar('suite_cambiar_clave', { p_actual: actual, p_nueva: nueva });
@@ -512,7 +518,7 @@
     var usuario = s
       ? '<span class="suite-barra__usuario" title="' + esc(ROLES[s.rol].etiqueta) + '">' +
           '<span class="suite-barra__avatar">' + esc(iniciales(s.nombre)) + '</span>' +
-          '<span class="suite-barra__nombre">' + esc(s.nombre) + '<small>' + esc(ROLES[s.rol].corto) +
+          '<span class="suite-barra__nombre">' + esc(s.nombre) + '<small>' + esc(s.cargo || ROLES[s.rol].corto) +
           (s.estudiante && !(s.estudiantes && s.estudiantes.length > 1) ? ' · ' + esc(s.estudiante.nombre) : '') + '</small></span>' +
           (s.estudiantes && s.estudiantes.length > 1
             ? '<select class="suite-barra__hijo" data-suite-hijo title="Estudiante">' + s.estudiantes.map(function (e) {

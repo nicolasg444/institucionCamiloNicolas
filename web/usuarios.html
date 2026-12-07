@@ -53,6 +53,16 @@
     <section id="vistaPersonal" class="hidden space-y-4">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="resumenPersonal"></div>
 
+      <div class="bg-white border border-rose-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="text-sm">
+          <p class="font-bold text-rose-900">Código de emergencia</p>
+          <p class="text-slate-600">Si un día nadie de administración puede entrar (contraseñas olvidadas, cuentas bloqueadas), este código permite recuperar el acceso desde el inicio de sesión.
+            Genérelo, <strong>imprímalo y guárdelo en un lugar seguro</strong> (rectoría o caja fuerte).</p>
+          <p id="estadoEmergencia" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+        <button id="btnEmergencia" class="shrink-0 text-sm font-semibold bg-rose-700 hover:bg-rose-800 text-white rounded-lg px-4 py-2">Generar código de emergencia</button>
+      </div>
+
       <div class="bg-white border border-slate-200 rounded-2xl">
         <div class="p-4 flex flex-col lg:flex-row gap-3 lg:items-center justify-between border-b border-slate-100">
           <div class="flex flex-wrap gap-2">
@@ -79,7 +89,7 @@
               <tr>
                 <th class="text-left p-3">Nombre</th>
                 <th class="text-left p-3">Documento</th>
-                <th class="text-left p-3">Perfil</th>
+                <th class="text-left p-3">Cargo</th>
                 <th class="text-left p-3">Estado</th>
                 <th class="text-left p-3">Último ingreso</th>
                 <th class="text-right p-3">Acciones</th>
@@ -151,15 +161,22 @@
           <input id="pDocumento" inputmode="numeric" class="campo" placeholder="Con él ingresará" />
         </div>
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pRol">Perfil</label>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pRol">Cargo</label>
           <select id="pRol" class="campo">
-            <option value="docente">Docente</option>
-            <option value="directivo">Directivo (rectoría, coordinación, secretaría)</option>
-            <option value="orientacion">Orientación</option>
+            <optgroup label="Acceso total (administración)">
+              <option value="directivo|Rector(a)">Rector(a)</option>
+              <option value="directivo|Coordinador(a)">Coordinador(a)</option>
+              <option value="directivo|Secretaría">Secretaría</option>
+              <option value="directivo|Administrador(a) del sistema">Administrador(a) del sistema</option>
+            </optgroup>
+            <optgroup label="Aula y bienestar">
+              <option value="docente|Docente" selected>Docente</option>
+              <option value="orientacion|Orientación">Orientación</option>
+            </optgroup>
           </select>
         </div>
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pCorreo">Correo <span class="font-normal text-slate-400">(opcional)</span></label>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="pCorreo">Correo <span class="font-normal text-slate-400">(también sirve para entrar)</span></label>
           <input id="pCorreo" type="email" class="campo" />
         </div>
         <div>
@@ -247,6 +264,7 @@
         $('cdCopiar').onclick = () => navigator.clipboard.writeText(mensaje).then(() => Suite.aviso('Mensaje copiado.', 'ok'));
         $('cdWhatsapp').href = 'https://wa.me/' + telefonoWa(telefono) + '?text=' + encodeURIComponent(mensaje);
         $('cdImprimir').onclick = () => imprimir(htmlImpresion);
+        $('cdWhatsapp').classList.remove('hidden');
         abrir('modalCodigo');
       }
 
@@ -256,7 +274,33 @@
       async function cargarPersonal() {
         usuarios = await Suite.llamar('suite_admin_usuarios') || [];
         pintarPersonal();
+        pintarEmergencia();
       }
+
+      async function pintarEmergencia() {
+        try {
+          const e = await Suite.llamar('suite_admin_estado_recuperacion');
+          $('estadoEmergencia').innerHTML = e.existe
+            ? `✅ Hay un código activo, generado por ${esc(e.creado_por || '—')} el ${fecha(e.created_at)}. Si lo perdió, genere uno nuevo (el anterior deja de servir).`
+            : '⚠️ No hay código de emergencia activo. Genere uno ahora.';
+        } catch (err) { $('estadoEmergencia').textContent = ''; }
+      }
+      $('btnEmergencia').addEventListener('click', async () => {
+        if (!confirm('¿Generar un código de emergencia nuevo?\nSe mostrará UNA sola vez y el código anterior dejará de funcionar.')) return;
+        try {
+          const { codigo } = await Suite.llamar('suite_admin_generar_recuperacion');
+          const instrucciones = `Código de emergencia del ${COLEGIO}: ${codigo}\n` +
+            `Uso: en ${urlPlataforma()} → Personal del colegio → "Acceso de emergencia para administración".\n` +
+            `Sirve una sola vez. Guárdelo en un lugar seguro; no lo envíe por chat.`;
+          mostrarCodigo('Código de emergencia', 'Se muestra una sola vez: imprímalo ahora.', codigo, instrucciones, '',
+            encabezadoImpresion('Código de emergencia de administración') +
+            `<div style="border:2px solid #be123c;border-radius:12px;padding:16px;font-family:Arial;max-width:520px">
+               <p style="font:800 26px monospace;letter-spacing:4px;margin:6px 0">${esc(codigo)}</p>
+               <p style="font-size:12px;color:#334155">${esc(instrucciones).replace(/\n/g, '<br>')}</p></div>`);
+          $('cdWhatsapp').classList.add('hidden');
+          pintarEmergencia();
+        } catch (err) { Suite.aviso(err.message, 'error'); }
+      });
 
       function estadoCuenta(u) {
         if (!u.activo) return '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">Desactivada</span>';
@@ -285,7 +329,8 @@
             <td class="p-3 font-semibold text-slate-900">${esc(u.nombre)}${u.id === yo.usuario_id ? ' <span class="text-xs text-slate-400">(usted)</span>' : ''}
               <span class="block text-xs font-normal text-slate-400">${esc(u.correo || '')}</span></td>
             <td class="p-3 font-mono text-slate-600">${esc(u.documento)}</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${COLOR_ROL[u.rol] || ''}">${ETIQUETA_ROL[u.rol]}</span></td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${COLOR_ROL[u.rol] || ''}">${esc(u.cargo || ETIQUETA_ROL[u.rol])}</span>
+              ${u.rol === 'directivo' ? '<span class="block text-[10px] text-slate-400 mt-0.5">Acceso total</span>' : ''}</td>
             <td class="p-3">${estadoCuenta(u)}</td>
             <td class="p-3 text-slate-500">${fecha(u.ultimo_ingreso)}</td>
             <td class="p-3 text-right whitespace-nowrap space-x-2 text-sm font-semibold">
@@ -333,7 +378,9 @@
         $('pId').value = u ? u.id : '';
         $('pNombre').value = u ? u.nombre : '';
         $('pDocumento').value = u ? u.documento : '';
-        $('pRol').value = u ? u.rol : 'docente';
+        const valorCargo = u ? `${u.rol}|${u.cargo || ''}` : 'docente|Docente';
+        const opcion = [...$('pRol').options].find(o => o.value === valorCargo) || [...$('pRol').options].find(o => u && o.value.startsWith(u.rol + '|'));
+        $('pRol').value = opcion ? opcion.value : 'docente|Docente';
         $('pCorreo').value = u ? (u.correo || '') : '';
         $('pTelefono').value = u ? (u.telefono || '') : '';
         $('errorPersona').classList.add('hidden');
@@ -347,8 +394,9 @@
         const btn = $('btnGuardarPersona');
         btn.disabled = true;
         try {
+          const [rolElegido, cargoElegido] = $('pRol').value.split('|');
           const datos = { p_id: $('pId').value || null, p_nombre: $('pNombre').value, p_documento: $('pDocumento').value,
-            p_rol: $('pRol').value, p_correo: $('pCorreo').value, p_telefono: $('pTelefono').value };
+            p_rol: rolElegido, p_correo: $('pCorreo').value, p_telefono: $('pTelefono').value, p_cargo: cargoElegido };
           const r = await Suite.llamar('suite_admin_guardar_usuario', datos);
           cerrar('modalPersona');
           await cargarPersonal();
@@ -366,9 +414,11 @@
       // Importación masiva
       $('btnPlantilla').addEventListener('click', () => {
         const ws = XLSX.utils.json_to_sheet([
-          { nombre: 'Nombre Apellido Docente', documento: '52123456', rol: 'Docente', correo: '', telefono: '3001234567' },
-          { nombre: 'Nombre Apellido Coordinador', documento: '79123456', rol: 'Directivo', correo: '', telefono: '' },
-          { nombre: 'Nombre Apellido Orientadora', documento: '1012345678', rol: 'Orientación', correo: '', telefono: '' }
+          { nombre: 'Nombre Apellido Docente', documento: '52123456', cargo: 'Docente', correo: '', telefono: '3001234567' },
+          { nombre: 'Nombre Apellido Rector', documento: '79123456', cargo: 'Rector', correo: '', telefono: '' },
+          { nombre: 'Nombre Apellido Coordinador', documento: '80123456', cargo: 'Coordinador', correo: '', telefono: '' },
+          { nombre: 'Nombre Apellido Secretaria', documento: '51123456', cargo: 'Secretaría', correo: '', telefono: '' },
+          { nombre: 'Nombre Apellido Orientadora', documento: '1012345678', cargo: 'Orientación', correo: '', telefono: '' }
         ]);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Personal');
@@ -385,7 +435,7 @@
             const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }).map(f => {
               const n = {};
               Object.keys(f).forEach(k => n[k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()] = String(f[k]).trim());
-              return { nombre: n.nombre || n['nombre completo'] || '', documento: n.documento || n.cedula || '', rol: n.rol || n.perfil || 'docente',
+              return { nombre: n.nombre || n['nombre completo'] || '', documento: n.documento || n.cedula || '', cargo: n.cargo || n.rol || n.perfil || 'docente',
                 correo: n.correo || n.email || '', telefono: n.telefono || n.celular || '' };
             }).filter(f => f.nombre || f.documento);
             if (!filas.length) throw new Error('El archivo no tiene filas. Use la plantilla.');

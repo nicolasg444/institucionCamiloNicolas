@@ -13,6 +13,10 @@
 
 **Alguien se retiró del colegio:** **Desactivar**. Pierde el acceso de inmediato y sus registros se conservan.
 
+**Cargos:** al crear una cuenta elija el cargo. **Rector(a), Coordinador(a), Secretaría y Administrador(a) del sistema** tienen acceso total; **Docente** y **Orientación** tienen el acceso de su perfil. Si escribe el correo, la persona podrá entrar con su documento **o** con su correo.
+
+**Código de emergencia (muy importante):** en **Usuarios y accesos → Personal** pulse **Generar código de emergencia**, imprímalo y guárdelo en un lugar seguro. Si algún día nadie de administración puede entrar, en el inicio de sesión elija **Personal del colegio → "Acceso de emergencia para administración"** y escriba ese código con su documento y una contraseña nueva. Sirve una sola vez: después genere otro.
+
 **Familias:** pestaña **Familias** → filtre por curso → **Imprimir códigos**. Entregue a cada familia su tirilla (en la matrícula o con el boletín). El filtro *"Sin acudiente registrado"* muestra a quién falta conectar.
 
 **Estudiantes que registran los docentes:** en **Directorio** aparecen con el aviso ⚠ *Por verificar*. Revise los datos contra el SIMAT y pulse **Verificar**.
@@ -24,6 +28,8 @@
 **Después:** documento + contraseña.
 
 **Mis materias:** en **Notas** → pestaña **Mis materias** → elija el área, la materia y el curso. Use las materias de la lista cuando existan, para que boletines y estadísticas queden ordenados. La materia aparece de inmediato en su planilla.
+
+**Horarios (coordinación):** en la pestaña **4. Docentes, Excel y Cargas** pulse **"Traer carga académica de Notas"** para traer docentes, materias, cursos e intensidad horaria. Para agregar una carga a mano, marque **uno o varios grupos** a la vez; si falta un curso, créelo ahí mismo con **"+ Crear"**.
 
 **Llegó un estudiante nuevo:** **Directorio** → **+ Nuevo Estudiante**. Puede tomarle asistencia y calificarlo desde ese momento; secretaría verificará sus datos.
 

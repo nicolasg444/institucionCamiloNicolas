@@ -215,6 +215,7 @@
           <div>
             <label class="block font-bold text-slate-600 mb-1">Fecha Fin</label>
             <input type="date" id="actFechaFin" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+            <p class="text-[10px] text-slate-400 mt-0.5">Déjela vacía si la actividad es de un solo día.</p>
           </div>
           <div>
             <label class="block font-bold text-slate-600 mb-1">Hora</label>
@@ -387,7 +388,7 @@
         const delDia = actividades.filter(a => {
           const matchCat = fCat === 'TODAS' || a.categoria === fCat;
           const ini = a.fecha_inicio;
-          const fin = a.fecha_fin || a.fecha_inicio;
+          const fin = (a.fecha_fin && a.fecha_fin >= a.fecha_inicio) ? a.fecha_fin : a.fecha_inicio;
           return matchCat && fechaStr >= ini && fechaStr <= fin;
         });
 
@@ -439,7 +440,7 @@
         <tr class="hover:bg-slate-50">
           <td class="p-2.5 border border-slate-200 align-top whitespace-nowrap">
             <p class="font-bold text-slate-900">${a.fecha_inicio}</p>
-            ${a.fecha_fin && a.fecha_fin !== a.fecha_inicio ? `<p class="text-[11px] text-slate-500">al ${a.fecha_fin}</p>` : ''}
+            ${a.fecha_fin && a.fecha_fin > a.fecha_inicio ? `<p class="text-[11px] text-slate-500">al ${a.fecha_fin}</p>` : ''}
             ${a.hora_actividad ? `<p class="text-[11px] text-blue-800 font-semibold">${a.hora_actividad}</p>` : ''}
           </td>
           <td class="p-2.5 border border-slate-200 align-top">
@@ -531,6 +532,13 @@
         estado: document.getElementById('actEstado').value,
         descripcion: document.getElementById('actDesc').value.trim()
       };
+      if (!payload.fecha_inicio) { alert('Indique la fecha de inicio.'); return; }
+      if (payload.fecha_fin && payload.fecha_fin < payload.fecha_inicio) {
+        alert(`La fecha final (${payload.fecha_fin}) es anterior a la fecha de inicio (${payload.fecha_inicio}).\nCorríjala o déjela vacía si es de un solo día.`);
+        document.getElementById('actFechaFin').focus();
+        return;
+      }
+      if (payload.fecha_fin === payload.fecha_inicio) payload.fecha_fin = null;
 
       if (useCloud) {
         if (editingId) {
@@ -595,6 +603,16 @@
       roles: { directivo: 'directivo', orientacion: 'docente', docente: 'docente', acudiente: 'comunidad' },
       entrar: (rol) => login(rol)
     });
+  </script>
+  <script>
+    // Al cambiar la fecha de inicio, la final no puede quedar antes
+    (function () {
+      const ini = document.getElementById('actFechaIni');
+      const fin = document.getElementById('actFechaFin');
+      const ajustar = () => { fin.min = ini.value || ''; if (fin.value && ini.value && fin.value < ini.value) fin.value = ''; };
+      ini.addEventListener('change', ajustar);
+      ini.addEventListener('input', ajustar);
+    })();
   </script>
 </body>
 </html>

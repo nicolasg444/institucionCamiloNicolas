@@ -330,9 +330,17 @@
               <input id="inp-carga-materia" type="text" placeholder="Ej. Matemáticas, Física..." class="w-full border rounded-lg px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Grupo / Curso</label>
-              <select id="sel-carga-grupo" class="w-full border rounded-lg px-3 py-2 text-sm"></select>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Grupos / Cursos <span class="font-normal text-slate-400">(marque uno o varios)</span></label>
+              <div id="chk-carga-grupos" class="border rounded-lg p-2 max-h-36 overflow-y-auto grid grid-cols-3 gap-1 text-xs bg-white"></div>
+              <div class="flex gap-1 mt-1.5">
+                <input id="inp-carga-nuevo-grupo" type="text" placeholder="¿Falta un curso? Ej. 702" class="flex-1 border rounded px-2 py-1 text-xs" />
+                <button type="button" onclick="crearGrupoRapido()" class="bg-slate-800 hover:bg-slate-900 text-white rounded px-2 py-1 text-xs font-semibold">+ Crear</button>
+              </div>
             </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs">
+            <span class="text-emerald-900"><strong>¿Ya está la carga académica en Notas?</strong> Tráigala completa (docentes, materias, cursos e intensidad horaria) sin volver a digitarla.</span>
+            <button type="button" onclick="importarCargaDeNotas()" class="bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg px-3 py-1.5 font-semibold">Traer carga académica de Notas</button>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
@@ -1205,18 +1213,70 @@ function agregarDocente() {
 function agregarCarga() {
   const docente_id = document.getElementById('sel-carga-docente').value;
   const materia = document.getElementById('inp-carga-materia').value.trim();
-  const grupo_id = document.getElementById('sel-carga-grupo').value;
-  if (!docente_id || !materia || !grupo_id) return toast('Completa docente, asignatura y grupo', 'warn');
+  const grupos = [...document.querySelectorAll('#chk-carga-grupos input:checked')].map(x => x.value);
+  if (!state.docentes.length) return toast('Primero registre docentes (columna izquierda) o use "Traer carga académica de Notas"', 'warn');
+  if (!state.grupos.length) return toast('No hay grupos: cree uno con "+ Crear" o impórtelos del directorio', 'warn');
+  if (!docente_id || !materia) return toast('Elija el docente y escriba la asignatura', 'warn');
+  if (!grupos.length) return toast('Marque al menos un grupo', 'warn');
   const asig = obtenerOCrearAsignatura(materia);
-  state.cargas.push({
-    id: uid(), docente_id, asignatura_id: asig.id, grupo_id,
-    horas_semanales: parseInt(document.getElementById('inp-carga-horas').value) || 1,
-    modalidad_bloque: document.getElementById('sel-carga-modalidad').value,
-    tamano_bloque: parseInt(document.getElementById('sel-carga-tamano').value) || 1,
-    aula_preferida_id: document.getElementById('sel-carga-aula').value || null
+  let nuevas = 0, repetidas = 0;
+  grupos.forEach(grupo_id => {
+    if (state.cargas.some(c => c.asignatura_id === asig.id && c.grupo_id === grupo_id)) { repetidas++; return; }
+    state.cargas.push({
+      id: uid(), docente_id, asignatura_id: asig.id, grupo_id,
+      horas_semanales: parseInt(document.getElementById('inp-carga-horas').value) || 1,
+      modalidad_bloque: document.getElementById('sel-carga-modalidad').value,
+      tamano_bloque: parseInt(document.getElementById('sel-carga-tamano').value) || 1,
+      aula_preferida_id: document.getElementById('sel-carga-aula').value || null
+    });
+    nuevas++;
   });
   document.getElementById('inp-carga-materia').value = '';
+  document.querySelectorAll('#chk-carga-grupos input').forEach(x => x.checked = false);
   guardarLocal(); refrescarTodo();
+  toast(`${nuevas} carga(s) agregada(s)` + (repetidas ? ` · ${repetidas} ya existía(n) en ese grupo` : ''), nuevas ? 'ok' : 'warn');
+}
+
+function crearGrupoRapido() {
+  const inp = document.getElementById('inp-carga-nuevo-grupo');
+  const nombre = inp.value.trim();
+  if (!nombre) return;
+  const jornada_id = state.jornadas[0] && state.jornadas[0].id;
+  if (!jornada_id) return toast('Primero cree una jornada (pestaña 2) o pulse "Restablecer jornada base"', 'warn');
+  if (state.grupos.some(g => String(g.nombre).toLowerCase() === nombre.toLowerCase())) return toast('Ese grupo ya existe', 'warn');
+  state.grupos.push({ id: uid(), nombre, jornada_id, aula_fija_id: null });
+  inp.value = '';
+  guardarLocal(); refrescarTodo();
+  const nuevo = [...document.querySelectorAll('#chk-carga-grupos input')].find(x => x.dataset.nombre === nombre);
+  if (nuevo) nuevo.checked = true;
+  toast(`Grupo ${nombre} creado`, 'ok');
+}
+
+// Trae la carga académica registrada en Notas: docentes, cursos, materias e intensidad horaria
+async function importarCargaDeNotas() {
+  const jornadaId = state.jornadas[0] && state.jornadas[0].id;
+  if (!jornadaId) return toast('Primero cree una jornada o pulse "Restablecer jornada base"', 'warn');
+  if (!conectarSupabase()) return toast('Sin conexión con la base de datos', 'err');
+  const { data, error } = await supabaseClient.from('notas_carga_academica').select('*')
+    .eq('colegio_id', window.getColegioId()).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO);
+  if (error) return toast('No se pudo leer la carga académica: ' + error.message, 'err');
+  if (!data || !data.length) return toast('Aún no hay carga académica en Notas. Regístrela allí o agréguela aquí.', 'warn');
+  let nG = 0, nD = 0, nC = 0;
+  data.forEach(c => {
+    let g = state.grupos.find(x => String(x.nombre) === String(c.curso));
+    if (!g) { g = { id: uid(), nombre: String(c.curso), jornada_id: jornadaId, aula_fija_id: null }; state.grupos.push(g); nG++; }
+    let d = state.docentes.find(x => x.nombre.toLowerCase() === String(c.docente_nombre || '').toLowerCase());
+    if (!d) { d = { id: uid(), nombre: c.docente_nombre || 'Sin asignar', especialidad: c.area || '', tope_horas_semanales: 22, restricciones: {} }; state.docentes.push(d); nD++; }
+    const asig = obtenerOCrearAsignatura(c.asignatura);
+    if (!state.cargas.some(x => x.asignatura_id === asig.id && x.grupo_id === g.id)) {
+      const horas = parseInt(c.intensidad_horaria, 10) || 2;
+      state.cargas.push({ id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id: g.id, horas_semanales: horas,
+        modalidad_bloque: horas >= 2 ? 'hibrido' : 'horas_sueltas', tamano_bloque: horas >= 2 ? 2 : 1, aula_preferida_id: null });
+      nC++;
+    }
+  });
+  guardarLocal(); refrescarTodo();
+  toast(`Traídos: ${nC} cargas, ${nG} cursos y ${nD} docentes nuevos`, 'ok');
 }
 
 function refrescarTodo() {
@@ -1231,7 +1291,12 @@ function refrescarTodo() {
   document.getElementById('sel-grupo-aula').innerHTML = `<option value="">Aula rotativa</option>` + optsAulas;
   document.getElementById('sel-carga-aula').innerHTML = `<option value="">Aula del grupo / auto</option>` + optsAulas;
   document.getElementById('sel-carga-docente').innerHTML = state.docentes.map(d => `<option value="${d.id}">${d.nombre}</option>`).join('');
-  document.getElementById('sel-carga-grupo').innerHTML = state.grupos.map(g => `<option value="${g.id}">${g.nombre}</option>`).join('');
+  const marcados = new Set([...document.querySelectorAll('#chk-carga-grupos input:checked')].map(x => x.value));
+  const gruposOrden = [...state.grupos].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }));
+  document.getElementById('chk-carga-grupos').innerHTML = gruposOrden.length
+    ? gruposOrden.map(g => `<label class="flex items-center gap-1 bg-slate-50 hover:bg-blue-50 rounded px-1.5 py-1 cursor-pointer"><input type="checkbox" value="${g.id}" data-nombre="${Suite.esc(g.nombre)}" ${marcados.has(g.id) ? 'checked' : ''}> ${Suite.esc(g.nombre)}</label>`).join('')
+    : '<p class="col-span-3 text-slate-400 p-1">Aún no hay grupos. Cree uno abajo, o en la pestaña 3 use "Importar cursos y docentes del directorio".</p>';
+  if (!state.docentes.length) document.getElementById('sel-carga-docente').innerHTML = '<option value="">— Primero registre docentes —</option>';
 
   document.getElementById('lista-aulas').innerHTML = state.aulas.map(a => `
     <div class="py-2 flex justify-between items-center text-xs"><span><strong>${a.codigo}</strong> • ${a.tipo} (Cap. ${a.capacidad})</span><button onclick="state.aulas=state.aulas.filter(x=>x.id!=='${a.id}');guardarLocal();refrescarTodo();" class="text-red-500">✕</button></div>`).join('');

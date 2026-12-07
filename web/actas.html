@@ -100,6 +100,9 @@
               <option value="Comité de Calidad / SIEE">Comité de Calidad / SIEE</option>
               <option value="Otro Comité Institucional">Otro Comité Institucional</option>
             </select>
+            <select id="filtroArea" onchange="renderListaActas()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+              <option value="">Todas las áreas y asignaturas</option>
+            </select>
             <input type="text" id="filtroTexto" onkeyup="renderListaActas()" placeholder="Buscar número, tema o área..."
               class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
           </div>
@@ -139,7 +142,7 @@
             </div>
             <div>
               <label class="block font-bold text-slate-600 mb-1">Área / Comité / Dependencia *</label>
-              <input type="text" id="aDep" required placeholder="Ej. Área de Matemáticas / PRAE" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+              <input type="text" id="aDep" required list="listaAreasActas" placeholder="Ej. Matemáticas / PRAE / Consejo académico" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
             </div>
           </div>
 
@@ -220,6 +223,10 @@
     <div id="viewVistaOficial" class="hidden space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print">
         <div class="flex items-center gap-2">
+          <label class="text-xs font-bold text-slate-600">Área / asignatura:</label>
+          <select id="filtroAreaOficial" onchange="actualizarSelectorOficial()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+            <option value="">Todas</option>
+          </select>
           <label class="text-xs font-bold text-slate-600">Seleccionar Acta:</label>
           <select id="selectActaOficial" onchange="renderActaOficial()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50"></select>
         </div>
@@ -333,10 +340,38 @@
           .order('fecha_reunion', { ascending: false });
         actas = data || [];
       }
+      await cargarCatalogoAreas();
       actualizarKPIs();
       renderListaActas();
       actualizarSelectorOficial();
     }
+
+    // Áreas y asignaturas del colegio (carga académica) + las usadas en actas anteriores
+    let catalogoAreas = [];
+    const normalizarArea = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    async function cargarCatalogoAreas() {
+      let carga = [];
+      if (useCloud) {
+        const { data } = await supabaseClient.from('notas_carga_academica').select('area, asignatura').eq('colegio_id', COLEGIO_ID);
+        carga = data || [];
+      }
+      const set = new Map();
+      [...carga.flatMap(c => [c.area, c.asignatura]), ...actas.map(a => a.dependencia_o_area)]
+        .filter(Boolean).forEach(n => { const k = normalizarArea(n); if (!set.has(k)) set.set(k, String(n).trim()); });
+      catalogoAreas = [...set.values()].sort((a, b) => a.localeCompare(b, 'es'));
+      const opciones = catalogoAreas.map(a => `<option value="${Suite.esc(a)}">${Suite.esc(a)}</option>`).join('');
+      ['filtroArea', 'filtroAreaOficial'].forEach(id => {
+        const sel = document.getElementById(id);
+        const previo = sel.value;
+        sel.innerHTML = `<option value="">${id === 'filtroArea' ? 'Todas las áreas y asignaturas' : 'Todas'}</option>` + opciones;
+        sel.value = previo;
+      });
+      let dl = document.getElementById('listaAreasActas');
+      if (!dl) { dl = document.createElement('datalist'); dl.id = 'listaAreasActas'; document.body.appendChild(dl); }
+      dl.innerHTML = catalogoAreas.map(a => `<option value="${Suite.esc(a)}">`).join('');
+    }
+    // Un acta "pertenece" a un área si su dependencia la nombra (p. ej. "Área de Matemáticas" → Matemáticas)
+    const actaEsDelArea = (a, area) => !area || normalizarArea(a.dependencia_o_area).includes(normalizarArea(area));
 
     // =========================================================================
     // EDITOR DINÁMICO DE COMPROMISOS Y FIRMANTES
@@ -503,9 +538,10 @@
     function renderListaActas() {
       const fCat = document.getElementById('filtroCategoria').value;
       const fTxt = (document.getElementById('filtroTexto').value || '').toLowerCase();
+      const fArea = document.getElementById('filtroArea').value;
 
       const filtradas = actas.filter(a => {
-        const mCat = fCat === 'TODAS' || a.categoria_reunion === fCat;
+        const mCat = (fCat === 'TODAS' || a.categoria_reunion === fCat) && actaEsDelArea(a, fArea);
         const mTxt = a.numero_acta.toLowerCase().includes(fTxt) ||
                      a.dependencia_o_area.toLowerCase().includes(fTxt) ||
                      a.orden_del_dia.toLowerCase().includes(fTxt);
@@ -584,10 +620,12 @@
 
     function actualizarSelectorOficial() {
       const sel = document.getElementById('selectActaOficial');
-      if (!actas.length) {
-        sel.innerHTML = '<option value="">Sin actas creadas</option>';
+      const areaSel = document.getElementById('filtroAreaOficial').value;
+      const lista = actas.filter(a => actaEsDelArea(a, areaSel));
+      if (!lista.length) {
+        sel.innerHTML = `<option value="">${actas.length ? 'Sin actas de esa área' : 'Sin actas creadas'}</option>`;
       } else {
-        sel.innerHTML = actas.map(a => `<option value="${a.id}">${a.numero_acta} • ${a.dependencia_o_area} (${a.fecha_reunion})</option>`).join('');
+        sel.innerHTML = lista.map(a => `<option value="${a.id}">${a.numero_acta} • ${a.dependencia_o_area} (${a.fecha_reunion})</option>`).join('');
       }
       renderActaOficial();
     }

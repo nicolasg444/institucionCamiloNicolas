@@ -42,6 +42,28 @@ create table if not exists public.suite_usuarios (
   unique (colegio_id, tipo, documento)
 );
 
+-- Cargo visible (Rector(a), Coordinador(a), Secretaría, Administrador(a) del sistema, Docente, Orientación)
+alter table public.suite_usuarios add column if not exists cargo text;
+update public.suite_usuarios set cargo = case rol when 'directivo' then 'Directivo(a)' when 'docente' then 'Docente'
+  when 'orientacion' then 'Orientación' else 'Acudiente' end where cargo is null;
+-- Un mismo correo no puede pertenecer a dos cuentas del personal (se usa para entrar)
+do $$ begin
+  create unique index if not exists suite_usuarios_correo_uq on public.suite_usuarios (colegio_id, lower(correo))
+    where tipo = 'personal' and correo is not null;
+exception when unique_violation then
+  raise notice 'Hay correos repetidos en cuentas del personal: corríjalos y vuelva a ejecutar.';
+end $$;
+
+-- Código de emergencia para recuperar el acceso de administración
+create table if not exists public.suite_recuperacion (
+  colegio_id      text primary key,
+  codigo_hash     text not null,
+  creado_por      text,
+  created_at      timestamptz not null default now(),
+  intentos        integer not null default 0,
+  bloqueado_hasta timestamptz
+);
+
 create table if not exists public.suite_familia_estudiantes (
   usuario_id           uuid not null references public.suite_usuarios (id) on delete cascade,
   colegio_id           text not null default 'tomas-carrasquilla-ied',
@@ -72,8 +94,9 @@ alter table public.suite_usuarios            enable row level security;
 alter table public.suite_familia_estudiantes enable row level security;
 alter table public.suite_codigos_estudiante  enable row level security;
 alter table public.suite_sesiones            enable row level security;
+alter table public.suite_recuperacion        enable row level security;
 revoke all on public.suite_usuarios, public.suite_familia_estudiantes,
-              public.suite_codigos_estudiante, public.suite_sesiones from anon, authenticated;
+              public.suite_codigos_estudiante, public.suite_sesiones, public.suite_recuperacion from anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- 2. FUNCIONES INTERNAS
@@ -132,7 +155,7 @@ end $$;
 create or replace function public.suite_datos_usuario(p_usuario uuid)
 returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
   select jsonb_build_object(
-    'usuario', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'rol', u.rol, 'tipo', u.tipo,
+    'usuario', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'rol', u.rol, 'tipo', u.tipo, 'cargo', u.cargo,
                                   'documento', u.documento, 'correo', u.correo),
     'estudiantes', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -185,8 +208,13 @@ create or replace function public.suite_login(p_colegio text, p_tipo text, p_doc
 returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
 declare u public.suite_usuarios%rowtype;
 begin
-  select * into u from public.suite_usuarios
-   where colegio_id = p_colegio and tipo = p_tipo and documento = trim(p_documento);
+  if p_tipo = 'personal' and position('@' in coalesce(p_documento, '')) > 0 then
+    select * into u from public.suite_usuarios
+     where colegio_id = p_colegio and tipo = 'personal' and lower(correo) = lower(trim(p_documento));
+  else
+    select * into u from public.suite_usuarios
+     where colegio_id = p_colegio and tipo = p_tipo and documento = trim(p_documento);
+  end if;
   if not found then
     raise exception 'Documento o contraseña incorrectos.';
   end if;
@@ -369,7 +397,7 @@ begin
   select colegio_id into v_colegio from public.suite_usuarios where id = public.suite_usuario_id();
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'id', u.id, 'tipo', u.tipo, 'rol', u.rol, 'documento', u.documento, 'nombre', u.nombre,
+      'id', u.id, 'tipo', u.tipo, 'rol', u.rol, 'cargo', u.cargo, 'documento', u.documento, 'nombre', u.nombre,
       'correo', u.correo, 'telefono', u.telefono, 'parentesco', u.parentesco, 'activo', u.activo,
       'activada', u.clave_hash is not null, 'codigo', u.codigo, 'ultimo_ingreso', u.ultimo_ingreso,
       'created_at', u.created_at,
@@ -379,8 +407,9 @@ begin
     from public.suite_usuarios u where u.colegio_id = v_colegio), '[]'::jsonb);
 end $$;
 
+drop function if exists public.suite_admin_guardar_usuario(uuid, text, text, text, text, text);
 create or replace function public.suite_admin_guardar_usuario(
-  p_id uuid, p_nombre text, p_documento text, p_rol text, p_correo text, p_telefono text)
+  p_id uuid, p_nombre text, p_documento text, p_rol text, p_correo text, p_telefono text, p_cargo text default null)
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   yo public.suite_usuarios%rowtype;
@@ -392,6 +421,11 @@ begin
   if p_rol not in ('directivo', 'orientacion', 'docente') then raise exception 'Perfil no válido.'; end if;
   if length(trim(coalesce(p_nombre, ''))) < 5 then raise exception 'Escriba el nombre completo.'; end if;
   if length(trim(coalesce(p_documento, ''))) < 3 then raise exception 'Escriba el número de documento.'; end if;
+  if nullif(trim(p_correo), '') is not null and exists (
+       select 1 from public.suite_usuarios where colegio_id = yo.colegio_id and tipo = 'personal'
+          and lower(correo) = lower(trim(p_correo)) and id is distinct from p_id) then
+    raise exception 'Ese correo ya está en otra cuenta del personal.';
+  end if;
 
   if p_id is null then
     if exists (select 1 from public.suite_usuarios
@@ -399,9 +433,9 @@ begin
       raise exception 'Ya existe una cuenta del personal con ese documento.';
     end if;
     v_codigo := public.suite_generar_codigo();
-    insert into public.suite_usuarios (colegio_id, tipo, rol, documento, nombre, correo, telefono, codigo, codigo_expira, creado_por)
-    values (yo.colegio_id, 'personal', p_rol, trim(p_documento), trim(p_nombre), nullif(trim(p_correo), ''),
-            nullif(trim(p_telefono), ''), v_codigo, now() + interval '30 days', yo.nombre)
+    insert into public.suite_usuarios (colegio_id, tipo, rol, cargo, documento, nombre, correo, telefono, codigo, codigo_expira, creado_por)
+    values (yo.colegio_id, 'personal', p_rol, coalesce(nullif(trim(p_cargo), ''), initcap(p_rol)), trim(p_documento), trim(p_nombre),
+            nullif(trim(p_correo), ''), nullif(trim(p_telefono), ''), v_codigo, now() + interval '30 days', yo.nombre)
     returning id into v_id;
   else
     if p_id = yo.id and p_rol <> 'directivo' then
@@ -409,6 +443,7 @@ begin
     end if;
     update public.suite_usuarios
        set nombre = trim(p_nombre), documento = trim(p_documento), rol = p_rol,
+           cargo = coalesce(nullif(trim(p_cargo), ''), cargo),
            correo = nullif(trim(p_correo), ''), telefono = nullif(trim(p_telefono), '')
      where id = p_id and colegio_id = yo.colegio_id and tipo = 'personal'
     returning id into v_id;
@@ -424,14 +459,18 @@ declare
   r jsonb := '[]'::jsonb;
   v_res jsonb;
   v_rol text;
+  v_cargo text;
 begin
   perform public.suite_exigir_directivo();
   for f in select * from jsonb_array_elements(p_filas) loop
-    v_rol := lower(coalesce(f ->> 'rol', 'docente'));
-    v_rol := case when v_rol like 'direc%' or v_rol like 'rect%' or v_rol like 'coord%' then 'directivo'
-                  when v_rol like 'orient%' then 'orientacion' else 'docente' end;
+    v_cargo := lower(coalesce(f ->> 'cargo', f ->> 'rol', 'docente'));
+    v_rol := case when v_cargo like 'direc%' or v_cargo like 'rect%' or v_cargo like 'coord%' or v_cargo like 'secre%' or v_cargo like 'admin%' then 'directivo'
+                  when v_cargo like 'orient%' then 'orientacion' else 'docente' end;
+    v_cargo := case when v_cargo like 'rect%' then 'Rector(a)' when v_cargo like 'coord%' then 'Coordinador(a)'
+                    when v_cargo like 'secre%' then 'Secretaría' when v_cargo like 'admin%' then 'Administrador(a) del sistema'
+                    when v_rol = 'directivo' then 'Directivo(a)' when v_rol = 'orientacion' then 'Orientación' else 'Docente' end;
     begin
-      v_res := public.suite_admin_guardar_usuario(null, f ->> 'nombre', f ->> 'documento', v_rol, f ->> 'correo', f ->> 'telefono');
+      v_res := public.suite_admin_guardar_usuario(null, f ->> 'nombre', f ->> 'documento', v_rol, f ->> 'correo', f ->> 'telefono', v_cargo);
       r := r || jsonb_build_object('nombre', f ->> 'nombre', 'documento', f ->> 'documento', 'rol', v_rol,
                                    'codigo', v_res ->> 'codigo', 'resultado', 'Creada');
     exception when others then
@@ -516,12 +555,88 @@ create or replace function public.suite_crear_rector(p_colegio text, p_documento
 returns text language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_codigo text := public.suite_generar_codigo();
 begin
-  insert into public.suite_usuarios (colegio_id, tipo, rol, documento, nombre, codigo, codigo_expira, creado_por)
-  values (p_colegio, 'personal', 'directivo', trim(p_documento), trim(p_nombre), v_codigo, now() + interval '30 days', 'Instalación')
+  insert into public.suite_usuarios (colegio_id, tipo, rol, cargo, documento, nombre, codigo, codigo_expira, creado_por)
+  values (p_colegio, 'personal', 'directivo', 'Rector(a)', trim(p_documento), trim(p_nombre), v_codigo, now() + interval '30 days', 'Instalación')
   on conflict (colegio_id, tipo, documento) do update
-     set rol = 'directivo', activo = true, codigo = excluded.codigo, codigo_expira = excluded.codigo_expira,
+     set rol = 'directivo', cargo = coalesce(public.suite_usuarios.cargo, 'Rector(a)'), activo = true, codigo = excluded.codigo, codigo_expira = excluded.codigo_expira,
          intentos = 0, bloqueado_hasta = null;
   return 'Código de activación para ' || trim(p_nombre) || ': ' || v_codigo;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Acceso de emergencia: si nadie de administración puede entrar
+-- ---------------------------------------------------------------------
+-- Un directivo genera el código (se muestra UNA sola vez) y lo guarda impreso.
+create or replace function public.suite_admin_generar_recuperacion()
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
+declare
+  yo public.suite_usuarios%rowtype;
+  v_codigo text := public.suite_generar_codigo() || '-' || public.suite_generar_codigo();
+begin
+  perform public.suite_exigir_directivo();
+  select * into yo from public.suite_usuarios where id = public.suite_usuario_id();
+  insert into public.suite_recuperacion (colegio_id, codigo_hash, creado_por)
+  values (yo.colegio_id, crypt(replace(v_codigo, '-', ''), gen_salt('bf', 10)), yo.nombre)
+  on conflict (colegio_id) do update
+     set codigo_hash = excluded.codigo_hash, creado_por = excluded.creado_por, created_at = now(),
+         intentos = 0, bloqueado_hasta = null;
+  return jsonb_build_object('codigo', v_codigo);
+end $$;
+
+create or replace function public.suite_admin_estado_recuperacion()
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r public.suite_recuperacion%rowtype;
+begin
+  perform public.suite_exigir_directivo();
+  select * into r from public.suite_recuperacion
+   where colegio_id = (select colegio_id from public.suite_usuarios where id = public.suite_usuario_id());
+  if not found then return jsonb_build_object('existe', false); end if;
+  return jsonb_build_object('existe', true, 'creado_por', r.creado_por, 'created_at', r.created_at);
+end $$;
+
+-- Con el código: restablece (o crea) una cuenta de administración y entra. El código se usa una sola vez.
+create or replace function public.suite_recuperar_acceso(p_colegio text, p_codigo text, p_documento text, p_nombre text, p_clave text)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
+declare
+  r public.suite_recuperacion%rowtype;
+  u public.suite_usuarios%rowtype;
+begin
+  select * into r from public.suite_recuperacion where colegio_id = p_colegio;
+  if not found then
+    return jsonb_build_object('error', 'Este colegio no tiene un código de emergencia activo. Use el SQL Editor de Supabase (suite_crear_rector).');
+  end if;
+  if r.bloqueado_hasta is not null and r.bloqueado_hasta > now() then
+    return jsonb_build_object('error', 'Demasiados intentos. Espere una hora.');
+  end if;
+  if r.codigo_hash <> crypt(upper(replace(replace(trim(p_codigo), '-', ''), ' ', '')), r.codigo_hash) then
+    update public.suite_recuperacion
+       set intentos = intentos + 1,
+           bloqueado_hasta = case when intentos + 1 >= 5 then now() + interval '1 hour' end
+     where colegio_id = p_colegio;
+    return jsonb_build_object('error', 'El código de emergencia no es correcto.');
+  end if;
+  perform public.suite_validar_clave(p_clave);
+  if length(trim(coalesce(p_documento, ''))) < 3 then raise exception 'Escriba su número de documento.'; end if;
+
+  select * into u from public.suite_usuarios where colegio_id = p_colegio and tipo = 'personal' and documento = trim(p_documento);
+  if found and u.rol <> 'directivo' then
+    raise exception 'Ese documento pertenece a una cuenta que no es de administración. Use el documento de un directivo o uno nuevo.';
+  end if;
+  if found then
+    update public.suite_usuarios
+       set clave_hash = crypt(p_clave, gen_salt('bf', 10)), activo = true, intentos = 0, bloqueado_hasta = null,
+           codigo = null, codigo_expira = null
+     where id = u.id;
+  else
+    if length(trim(coalesce(p_nombre, ''))) < 5 then raise exception 'Escriba su nombre completo para crear la cuenta.'; end if;
+    insert into public.suite_usuarios (colegio_id, tipo, rol, cargo, documento, nombre, clave_hash, creado_por)
+    values (p_colegio, 'personal', 'directivo', 'Administrador(a) del sistema', trim(p_documento), trim(p_nombre),
+            crypt(p_clave, gen_salt('bf', 10)), 'Acceso de emergencia')
+    returning * into u;
+  end if;
+  delete from public.suite_sesiones where usuario_id = u.id;
+  delete from public.suite_recuperacion where colegio_id = p_colegio;   -- un solo uso
+  return public.suite_abrir_sesion(u.id);
 end $$;
 
 -- Permisos de ejecución: las funciones internas y de instalación no se exponen
@@ -538,7 +653,9 @@ grant execute on function
   public.suite_familia_registrar(text, text, text, text, text, text, text, text),
   public.suite_familia_agregar(text, text), public.suite_mi_sesion(), public.suite_cerrar_sesion(),
   public.suite_cambiar_clave(text, text),
-  public.suite_admin_usuarios(), public.suite_admin_guardar_usuario(uuid, text, text, text, text, text),
+  public.suite_admin_usuarios(), public.suite_admin_guardar_usuario(uuid, text, text, text, text, text, text),
+  public.suite_admin_generar_recuperacion(), public.suite_admin_estado_recuperacion(),
+  public.suite_recuperar_acceso(text, text, text, text, text),
   public.suite_admin_importar_personal(jsonb), public.suite_admin_nuevo_codigo(uuid),
   public.suite_admin_estado_usuario(uuid, boolean), public.suite_admin_codigos_familias(text),
   public.suite_admin_desvincular(uuid, text),

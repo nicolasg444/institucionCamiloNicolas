@@ -13,7 +13,7 @@
   <style>
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: #f0f6ff;
+      background-color: #f5f7fb;
       color: #0f172a;
     }
     .inst-navy-bg {
@@ -276,30 +276,30 @@
   <!-- ===================================================================== -->
   <!-- PANTALLA 2: MENÚ DE LAS 6 SECCIONES (AZUL Y BLANCO)                   -->
   <!-- ===================================================================== -->
-  <div id="sectionHubScreen" class="hidden fixed inset-0 z-40 bg-gradient-to-b from-blue-950 via-blue-900 to-blue-800 text-white overflow-y-auto p-4 sm:p-8 no-print">
+  <div id="sectionHubScreen" class="hidden fixed inset-0 z-40 bg-[#f5f7fb] text-slate-900 overflow-y-auto p-4 sm:p-8 no-print">
     <div class="max-w-6xl w-full mx-auto">
       <!-- Encabezado de la Segunda Pantalla -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-blue-400/30">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
-          <div class="flex items-center gap-2 text-xs sm:text-sm text-blue-200 font-semibold">
+          <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500 font-semibold">
             <span>Paso 2 de 3</span>
             <span>•</span>
-            <span id="hubActiveRoleLabel" class="px-2.5 py-0.5 rounded-full bg-blue-500/30 border border-blue-300/40 text-white">Perfil: Administrador</span>
+            <span id="hubActiveRoleLabel" class="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800">Perfil: Administrador</span>
             <span>•</span>
-            <span id="hubActivePeriodBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-300/40 text-emerald-100">Sin consolidado</span>
+            <span id="hubActivePeriodBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">Sin consolidado</span>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">
-            Selección de Sección del Analizador Estadístico
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+            ¿Qué quiere analizar?
           </h2>
-          <p class="text-xs sm:text-sm text-blue-100 mt-0.5">
-            Haz clic en cualquiera de las 7 secciones para abrir su contenido detallado, estadísticas P1–P4, riesgo por asignatura y códigos PIN.
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Elija una sección para ver estadísticas por periodo (P1–P4), riesgo por asignatura y boletines individuales.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
-          <button type="button" id="btnHubUploadExcel" class="px-4 py-2.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-xs sm:text-sm shadow flex items-center gap-2">
+          <button type="button" id="btnHubUploadExcel" class="px-4 py-2.5 rounded-xl bg-[#10224a] text-white hover:bg-[#17306a] font-bold text-xs sm:text-sm shadow flex items-center gap-2">
             <span>📤</span> Subir Excel (P1–P4)
           </button>
-          <button type="button" id="btnHubLockApp" class="px-4 py-2.5 rounded-xl bg-blue-800/80 hover:bg-blue-700 border border-blue-400/40 text-white font-semibold text-xs sm:text-sm">
+          <button type="button" id="btnHubLockApp" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs sm:text-sm">
             ← Volver al portal
           </button>
         </div>
@@ -307,30 +307,30 @@
 
       <!-- Banda de Resumen Rápido P1-P4 en la Segunda Pantalla -->
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 my-5">
-        <div class="bg-blue-900/70 border border-blue-400/30 rounded-xl p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-200">Estudiantes Activos</div>
-          <div id="hubStatTotalStudents" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">140</div>
-          <div id="hubStatCursos" class="text-[11px] text-blue-200">Sin consolidado cargado</div>
+        <div class="bg-white border border-slate-200 shadow-sm rounded-2xl p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Estudiantes Activos</div>
+          <div id="hubStatTotalStudents" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">140</div>
+          <div id="hubStatCursos" class="text-[11px] text-slate-400">Sin consolidado cargado</div>
         </div>
-        <div class="bg-blue-900/70 border border-blue-400/30 rounded-xl p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-200">Prom. Acumulado (P1–P4)</div>
-          <div id="hubStatAvgP1P4" class="text-xl sm:text-2xl font-extrabold text-sky-300 mt-0.5">3.62</div>
-          <div id="hubStatPeriodsBreakdown" class="text-[11px] text-blue-200">P1: 3.51 | P2: 3.58 | P3: 3.65 | P4: 3.74</div>
+        <div class="bg-white border border-slate-200 shadow-sm rounded-2xl p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Prom. Acumulado (P1–P4)</div>
+          <div id="hubStatAvgP1P4" class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-0.5">3.62</div>
+          <div id="hubStatPeriodsBreakdown" class="text-[11px] text-slate-400">P1: 3.51 | P2: 3.58 | P3: 3.65 | P4: 3.74</div>
         </div>
-        <div class="bg-blue-900/70 border border-blue-400/30 rounded-xl p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-200">Aprobación Limpia (P1–P4)</div>
-          <div id="hubStatCleanPass" class="text-xl sm:text-2xl font-extrabold text-emerald-300 mt-0.5">68.6%</div>
-          <div class="text-[11px] text-blue-200">0 asignaturas en Bajo</div>
+        <div class="bg-white border border-slate-200 shadow-sm rounded-2xl p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Aprobación Limpia (P1–P4)</div>
+          <div id="hubStatCleanPass" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5">68.6%</div>
+          <div class="text-[11px] text-slate-400">0 asignaturas en Bajo</div>
         </div>
-        <div class="bg-blue-900/70 border border-blue-400/30 rounded-xl p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-200">Riesgo Moderado (1–2)</div>
-          <div id="hubStatModRisk" class="text-xl sm:text-2xl font-extrabold text-amber-300 mt-0.5">20.0%</div>
-          <div class="text-[11px] text-blue-200">Nivelación / Meta PM</div>
+        <div class="bg-white border border-slate-200 shadow-sm rounded-2xl p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Riesgo Moderado (1–2)</div>
+          <div id="hubStatModRisk" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-0.5">20.0%</div>
+          <div class="text-[11px] text-slate-400">Nivelación / Meta PM</div>
         </div>
-        <div class="bg-blue-900/70 border border-blue-400/30 rounded-xl p-3.5 col-span-2 sm:col-span-1">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-200">Alto Riesgo (3+ Reprob.)</div>
-          <div id="hubStatHighRisk" class="text-xl sm:text-2xl font-extrabold text-rose-300 mt-0.5">11.4%</div>
-          <div class="text-[11px] text-blue-200">Alerta Comisión SIEE</div>
+        <div class="bg-white border border-slate-200 shadow-sm rounded-2xl p-3.5 col-span-2 sm:col-span-1">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Alto Riesgo (3+ Reprob.)</div>
+          <div id="hubStatHighRisk" class="text-xl sm:text-2xl font-extrabold text-rose-600 mt-0.5">11.4%</div>
+          <div class="text-[11px] text-slate-400">Alerta Comisión SIEE</div>
         </div>
       </div>
 
@@ -436,46 +436,6 @@
           </div>
         </button>
 
-        <!-- Entrada 6 -->
-        <button type="button" data-target-tab="tab-acudientes" class="hub-section-card hub-card rounded-2xl p-5 text-left text-slate-900 flex flex-col justify-between cursor-pointer">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <span class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl font-bold shadow">👨‍👩‍👧</span>
-              <span id="hubBadgeAcudientes" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                PINs + Boletín Familiar P1–P4
-              </span>
-            </div>
-            <h3 class="text-lg font-extrabold text-blue-950">6. Portal de Acudientes y PINs</h3>
-            <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-              Consulta del Boletín Familiar mediante PIN con desglose de P1, P2, P3, P4 y Promedio Acumulado (P1–P4), más tabla generadora de credenciales.
-            </p>
-          </div>
-          <div class="mt-4 pt-3 border-t border-blue-100 flex items-center justify-between text-xs font-bold text-blue-700">
-            <span>📊 Estadísticos P1–P4</span>
-            <span>Abrir Sección 6 →</span>
-          </div>
-        </button>
-
-        <!-- Entrada 7 (Solo Admin, Directivo/Coordinador y Docentes) -->
-        <button type="button" id="hubCardCodigos" data-target-tab="tab-codigos" class="hub-section-card hub-card rounded-2xl p-5 text-left text-slate-900 flex flex-col justify-between cursor-pointer lg:col-span-3 border-2 border-indigo-200 bg-gradient-to-r from-white to-blue-50/70">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start sm:items-center gap-3.5">
-              <span class="w-11 h-11 rounded-xl bg-indigo-700 text-white flex items-center justify-center text-xl font-bold shadow shrink-0">🔑</span>
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="text-lg font-extrabold text-blue-950">7. Códigos y PINs de Estudiantes (Acceso Personal Institucional)</h3>
-                  <span id="hubBadgeCodigos" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
-                    Admin • Directivo • Docentes
-                  </span>
-                </div>
-                <p class="text-xs sm:text-sm text-slate-600 mt-1">
-                  Genera, consulta, copia e imprime los códigos y PINs únicos de cada estudiante por curso para entregar a acudientes y padres de familia.
-                </p>
-              </div>
-            </div>
-            <span class="text-xs font-bold text-indigo-700 shrink-0">Abrir Sección 7 →</span>
-          </div>
-        </button>
       </div>
     </div>
   </div>
@@ -483,26 +443,26 @@
   <!-- ===================================================================== -->
   <!-- PANTALLA 3: APLICATIVO PRINCIPAL Y CONTENIDO DE CADA SECCIÓN          -->
   <!-- ===================================================================== -->
-  <header class="inst-navy-bg text-white shadow-lg border-b border-blue-400/30 no-print">
+  <header class="bg-white text-slate-900 shadow-sm border-b border-slate-200 no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="flex items-start sm:items-center gap-3.5">
-          <div class="w-11 h-11 rounded-xl bg-blue-600 border border-blue-300/40 flex items-center justify-center text-2xl font-extrabold shrink-0 shadow">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 text-white border border-blue-200 flex items-center justify-center text-2xl font-extrabold shrink-0 shadow">
             Σ
           </div>
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
-                Analizador Estadístico de Consolidados de Notas
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+                Analítica académica
               </h1>
-              <span id="headerCoursesBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/30 border border-blue-300/40 text-blue-100">
+              <span id="headerCoursesBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 border border-blue-200 text-blue-800">
                 Sin cursos
               </span>
-              <span id="headerPeriodsBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/30 border border-emerald-300/40 text-emerald-100">
+              <span id="headerPeriodsBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">
                 Períodos Detectados: P1, P2, P3, P4
               </span>
             </div>
-            <p id="headerSchoolMeta" class="text-xs text-blue-200 mt-0.5 font-medium">
+            <p id="headerSchoolMeta" class="text-xs text-slate-500 mt-0.5 font-medium">
               COLEGIO TOMÁS CARRASQUILLA (IED) • SEDE: 1_TOMÁS CARRASQUILLA • JORNADA: ÚNICA • AÑO: 2026 • PERÍODOS: P1–P4 (PROMEDIO ACUMULADO P1–P4)
             </p>
           </div>
@@ -510,7 +470,7 @@
 
         <!-- Botonera Superior -->
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btnHeaderSectionHub" class="px-3.5 py-2 rounded-xl bg-white text-blue-950 hover:bg-blue-50 font-extrabold text-xs shadow flex items-center gap-1.5">
+          <button type="button" id="btnHeaderSectionHub" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 font-extrabold text-xs flex items-center gap-1.5">
             <span>📋</span> Menú Secciones
           </button>
           <button type="button" id="btnHeaderUpload" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
@@ -519,7 +479,7 @@
           <button type="button" id="btnDownloadTemplateP4" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
             <span>📥</span> Plantilla 4 Períodos (P1–P4)
           </button>
-          <button type="button" id="btnOpenSieeModal" class="px-3.5 py-2 rounded-xl bg-blue-900/80 hover:bg-blue-800 border border-blue-400/30 text-blue-100 font-semibold text-xs flex items-center gap-1.5">
+          <button type="button" id="btnOpenSieeModal" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs flex items-center gap-1.5">
             <span>⚙</span> Escala SIEE
           </button>
           <button type="button" id="btnPrintCurrentView" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
@@ -528,8 +488,8 @@
           <button type="button" id="btnExportStatsExcel" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
             <span>📄</span> Exportar Estadísticos (.xlsx)
           </button>
-          <button type="button" id="btnLockSession" class="px-3.5 py-2 rounded-xl bg-rose-700/90 hover:bg-rose-600 text-white font-bold text-xs shadow flex items-center gap-1.5">
-            <span>🔒</span> Bloquear
+          <button type="button" id="btnLockSession" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-xs flex items-center gap-1.5">
+            <span>←</span> Portal
           </button>
         </div>
       </div>
@@ -546,7 +506,7 @@
           id="btnBackToSectionHub"
           class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-xs sm:text-sm shadow flex items-center gap-2 transition"
         >
-          <span>⬅</span> Volver a la Segunda Pantalla (Menú de Secciones)
+          <span>⬅</span> Menú de secciones
         </button>
         <div class="hidden md:block h-6 w-px bg-blue-200"></div>
         <div>
@@ -574,12 +534,8 @@
         <button type="button" data-tab="tab-estudiantes" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-900 hover:bg-blue-100">
           5. Boletín (P1–P4)
         </button>
-        <button type="button" data-tab="tab-acudientes" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-900 hover:bg-blue-100">
-          6. Acudientes
-        </button>
-        <button type="button" id="navBtnCodigos" data-tab="tab-codigos" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-900 hover:bg-indigo-100">
-          7. Códigos / PINs
-        </button>
+        <button type="button" data-tab="tab-acudientes" class="nav-tab-btn hidden">Acudientes</button>
+        <button type="button" id="navBtnCodigos" data-tab="tab-codigos" class="nav-tab-btn hidden">Códigos</button>
       </div>
     </div>
 
@@ -1222,7 +1178,7 @@
     <!-- =================================================================== -->
     <!-- SECCIÓN 6: PORTAL DE ACUDIENTES Y GENERADOR DE PINS (P1-P4)         -->
     <!-- =================================================================== -->
-    <section id="tab-acudientes" class="tab-panel hidden space-y-5">
+    <section id="tab-acudientes" class="tab-panel hidden !hidden space-y-5" aria-hidden="true">
       <!-- Buscador por PIN para Acudientes / Padres de Familia -->
       <div class="bg-white border-2 border-blue-300 rounded-2xl p-5 shadow-sm no-print">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1302,7 +1258,7 @@
     <!-- =================================================================== -->
     <!-- SECCIÓN 7: CÓDIGOS Y PINS DE ESTUDIANTES (ADMIN, DIRECTIVO, DOCENTE) -->
     <!-- =================================================================== -->
-    <section id="tab-codigos" class="tab-panel hidden space-y-5">
+    <section id="tab-codigos" class="tab-panel hidden !hidden space-y-5" aria-hidden="true">
       <div class="bg-white border-2 border-indigo-200 rounded-2xl p-4 sm:p-5 shadow-sm no-print">
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -3446,8 +3402,9 @@
       const isStaff = appState.currentRole !== 'acudiente';
       const hubCard7 = document.getElementById('hubCardCodigos');
       const navBtn7 = document.getElementById('navBtnCodigos');
-      if (hubCard7) hubCard7.classList.toggle('hidden', !isStaff);
-      if (navBtn7) navBtn7.classList.toggle('hidden', !isStaff);
+      // Las secciones de PINs (6 y 7) se retiraron: las familias tienen su propia cuenta
+      if (hubCard7) hubCard7.classList.add('hidden');
+      if (navBtn7) navBtn7.classList.add('hidden');
     }
 
     function openSectionHubScreen() {

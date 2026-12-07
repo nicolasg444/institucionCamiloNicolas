@@ -551,6 +551,7 @@ function cargarLocal() {
 // PESTAÑAS
 // =============================================================================
 function cambiarTab(nombre) {
+  if (nombre === 'asignacion' && esDirectivo() && !state.docentes.length) sincronizarDocentesPlataforma(false);
   document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
   document.getElementById('view-' + nombre).classList.remove('hidden');
   document.querySelectorAll('.tab-btn').forEach(b => {
@@ -859,10 +860,11 @@ let personalPlataforma = [];
 
 async function sincronizarDocentesPlataforma(silencioso) {
   let cuentas = [];
+  let fallo = null;
   try {
     const s = Suite.sesion();
-    if (s && s.modo === 'cuentas') cuentas = (await Suite.llamar('suite_admin_usuarios')).filter(u => u.tipo === 'personal' && u.activo);
-  } catch (e) { /* sin permisos */ }
+    if (s && s.modo === 'cuentas') cuentas = ((await Suite.llamar('suite_admin_usuarios')) || []).filter(u => u.tipo === 'personal' && u.activo !== false);
+  } catch (e) { fallo = e.message; }
   let nombresNotas = [];
   try { nombresNotas = await Suite.docentes(); } catch (e) { /* sin conexión */ }
   personalPlataforma = cuentas;
@@ -876,10 +878,11 @@ async function sincronizarDocentesPlataforma(silencioso) {
     state.docentes.push({ id: uid(), nombre, especialidad: extra.especialidad || '', tope_horas_semanales: 22, restricciones: {}, documento: extra.documento || null });
     nuevos++;
   };
-  cuentas.filter(u => u.rol === 'docente').forEach(u => agregar(u.nombre, { documento: u.documento, especialidad: u.cargo && !/docente/i.test(u.cargo) ? u.cargo : '' }));
+  cuentas.filter(u => u.rol === 'docente' || /docente|profesor/i.test(u.cargo || '')).forEach(u => agregar(u.nombre, { documento: u.documento, especialidad: u.cargo && !/docente/i.test(u.cargo) ? u.cargo : '' }));
   nombresNotas.forEach(n => agregar(n, {}));
   if (nuevos) { guardar(); refrescarTodo(); }
-  if (!silencioso) toast(nuevos ? `${nuevos} docente(s) agregados desde la plataforma` : 'Todos los docentes de la plataforma ya están en la lista', nuevos ? 'ok' : 'info');
+  if (fallo) toast('No se pudo leer la lista de cuentas del personal: ' + fallo, 'err');
+  else if (!silencioso) toast(nuevos ? `${nuevos} docente(s) agregados desde la plataforma` : (state.docentes.length ? 'Todos los docentes de la plataforma ya están en la lista' : 'La plataforma aún no tiene cuentas de docentes. Créelas en "Usuarios y accesos" o agréguelos con "+ Nuevo".'), nuevos ? 'ok' : 'info');
   else if (nuevos) toast(`${nuevos} docente(s) de la plataforma se agregaron a la lista`, 'ok');
 }
 
@@ -1287,7 +1290,17 @@ function generarHorarioAutomatico() {
   if (!jornada) return toast('Cree primero una jornada', 'warn');
   const gruposJ = state.grupos.filter(g => g.jornada_id === jornada.id).map(g => g.id);
   const cargasJ = state.cargas.filter(c => gruposJ.includes(c.grupo_id));
-  if (!cargasJ.length) return toast('Aún no hay materias asignadas a docentes en esta jornada. Vaya a "Asignación docente".', 'warn');
+  if (!gruposJ.length) {
+    toast('Primero agregue los cursos: pulse "Traer cursos del directorio" o escríbalos.', 'warn');
+    return cambiarTab('espacios');
+  }
+  if (!cargasJ.length) {
+    toast(state.docentes.length
+      ? `Ya hay ${state.docentes.length} docente(s), pero ninguno tiene materias asignadas. Elija un docente y asígnele materia, cursos y horas.`
+      : 'Aún no hay docentes en horarios. Pulse "Traer docentes de la plataforma".', 'warn');
+    if (!docenteSel && state.docentes.length) docenteSel = [...state.docentes].sort((a, b) => ordenNatural(a.nombre, b.nombre))[0].id;
+    return cambiarTab('asignacion');
+  }
   const ubicadas = state.horarios.filter(h => gruposJ.includes(h.grupo_id)).length;
   if (ubicadas && !confirm(`Se volverá a generar el horario de la ${jornada.nombre}. Las ${ubicadas} clases ubicadas a mano se reorganizarán. ¿Continuar?`)) return;
 
@@ -1575,7 +1588,7 @@ function renderTablero() {
         ? `<p class="font-semibold text-slate-700">Aún no hay docentes en el módulo de horarios.</p><button onclick="cambiarTab('asignacion')" class="mt-3 bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">Ir a Asignación docente</button>`
         : `<p class="font-semibold text-slate-700">Aún no tiene un horario publicado.</p><p class="text-xs mt-1">Cuando coordinación le asigne materias y genere el horario, aparecerá aquí.</p>`,
       grupo: esDirectivo()
-        ? `<p class="font-semibold text-slate-700">Aún no hay cursos en esta jornada.</p><button onclick="importarDesdePlataforma()" class="mt-3 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">Traer cursos del directorio</button>`
+        ? `<p class="font-semibold text-slate-700">Aún no hay cursos en esta jornada.</p><p class="text-xs mt-1">Sin cursos no se pueden asignar materias a los docentes${state.docentes.length ? ` (ya hay ${state.docentes.length} docente(s) en la lista)` : ''}.</p><button onclick="importarDesdePlataforma()" class="mt-3 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">Traer cursos del directorio</button>`
         : '<p class="font-semibold text-slate-700">No hay cursos con horario.</p>',
       aula: esDirectivo()
         ? `<p class="font-semibold text-slate-700">Aún no hay aulas registradas.</p><button onclick="cambiarTab('espacios')" class="mt-3 bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">Agregar aulas</button>`

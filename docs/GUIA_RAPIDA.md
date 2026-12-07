@@ -42,8 +42,10 @@
 2. Escriba el documento de su hijo(a) y el **código** que le entregó el colegio.
 3. Confirme que aparece el nombre de su hijo(a) y escriba sus datos: nombre, cédula, celular y una contraseña.
 
-**Después:** **Familias** → su cédula + su contraseña.
+**Después:** **Familias** → **documento del estudiante** + su contraseña (también sirve su cédula).
+
+**¿Olvidó la contraseña?** En el inicio pulse **"¿Olvidó su contraseña?"**, escriba su correo o el documento del estudiante y le llegará un enlace al correo que registró. Si no registró correo, pida un código en secretaría.
 
 **¿Tiene varios hijos en el colegio?** En el portal pulse **"+ Agregar otro hijo(a)"** con el código de cada uno. Luego cambie de hijo(a) desde el selector de arriba.
 
-**¿Olvidó la contraseña?** Pida un código nuevo en secretaría y use *"¿Primera vez u olvidó su contraseña? Use su código"*.
+

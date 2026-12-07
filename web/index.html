@@ -51,7 +51,7 @@
       <div class="flex items-center gap-4">
         <div class="escudo flex items-center justify-center text-[#0b1733] font-extrabold text-sm" data-sigla></div>
         <div>
-          <p class="text-xs uppercase tracking-[.2em] text-amber-300 font-semibold">Plataforma institucional</p>
+          <p class="text-xs uppercase tracking-[.2em] text-amber-300 font-semibold"><span data-plataforma>SIGEAD</span> · Plataforma institucional</p>
           <h1 class="text-xl font-bold" data-institucion></h1>
         </div>
       </div>
@@ -78,13 +78,13 @@
         <div class="lg:hidden flex items-center gap-3 mb-8">
           <div class="escudo !w-11 !h-12 flex items-center justify-center text-[#0b1733] font-extrabold text-[10px]" data-sigla></div>
           <div>
-            <p class="text-[11px] uppercase tracking-[.18em] text-slate-500 font-semibold">Plataforma institucional</p>
+            <p class="text-[11px] uppercase tracking-[.18em] text-slate-500 font-semibold"><span data-plataforma>SIGEAD</span> · Plataforma institucional</p>
             <h1 class="text-base font-bold text-slate-900" data-institucion></h1>
           </div>
         </div>
 
         <p id="avisoLogin" class="hidden mb-5 text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2.5"></p>
-        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Iniciar sesión</h2>
+        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Bienvenido a SIGEAD</h2>
         <p id="subtituloAcceso" class="text-sm text-slate-500 mt-1">Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.</p>
 
         <form id="formLogin" class="mt-7 space-y-5" novalidate>
@@ -135,7 +135,10 @@
 
           <p id="ayudaLocal" class="text-xs text-slate-500 text-center">¿Olvidó su contraseña? Solicítela en Coordinación o Secretaría.</p>
           <div id="ayudaCuentas" class="hidden space-y-3 text-center">
-            <button type="button" id="btnIrActivar" class="text-sm font-semibold text-blue-700 hover:underline">¿Primera vez u olvidó su contraseña? Use su código</button>
+            <div class="flex flex-wrap justify-center gap-x-4 gap-y-1">
+              <button type="button" id="btnIrOlvido" class="text-sm font-semibold text-blue-700 hover:underline">¿Olvidó su contraseña?</button>
+              <button type="button" id="btnIrActivar" class="text-sm font-semibold text-blue-700 hover:underline">Tengo un código de activación</button>
+            </div>
             <button type="button" id="btnIrEmergencia" class="hidden block mx-auto text-xs text-slate-500 hover:text-slate-800 hover:underline">Acceso de emergencia para administración</button>
             <button type="button" id="btnIrRegistro" class="hidden w-full border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold py-2.5 rounded-xl transition">
               Soy familia nueva: crear mi cuenta
@@ -169,6 +172,41 @@
           </div>
           <p id="acError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
           <button id="btnActivar" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/20 transition disabled:opacity-60">Activar y entrar</button>
+          <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
+        </form>
+
+        <!-- OLVIDÓ SU CONTRASEÑA: enlace al correo -->
+        <form id="formOlvido" class="hidden mt-7 space-y-4" novalidate>
+          <div class="bg-slate-100 rounded-xl p-3.5 text-sm text-slate-600 leading-relaxed">
+            Le enviaremos un <strong>enlace a su correo electrónico</strong> para crear una contraseña nueva.
+            Escriba el correo que registró, su documento o, si es familia, el documento del estudiante.
+          </div>
+          <div>
+            <label for="olDato" class="block text-sm font-semibold text-slate-700 mb-1.5">Correo o documento</label>
+            <input id="olDato" autocomplete="username" class="campo" placeholder="nombre@correo.com o número de documento" />
+          </div>
+          <p id="olError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+          <p id="olOk" class="hidden text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2.5"></p>
+          <button id="btnOlvido" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Enviarme el enlace</button>
+          <p class="text-xs text-slate-500 text-center">¿No registró correo? Pida un código nuevo en secretaría y use "Tengo un código de activación".</p>
+          <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
+        </form>
+
+        <!-- RESTABLECER (llega desde el enlace del correo) -->
+        <form id="formRestablecer" class="hidden mt-7 space-y-4" novalidate>
+          <p id="rsSaludo" class="text-sm text-slate-600"></p>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label for="rsClave" class="block text-sm font-semibold text-slate-700 mb-1.5">Nueva contraseña</label>
+              <input id="rsClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
+            </div>
+            <div>
+              <label for="rsClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+              <input id="rsClave2" type="password" autocomplete="new-password" class="campo" />
+            </div>
+          </div>
+          <p id="rsError" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
+          <button id="btnRestablecer" type="submit" class="w-full bg-[#10224a] hover:bg-[#17306a] text-white font-semibold py-3 rounded-xl transition disabled:opacity-60">Guardar y entrar</button>
           <button type="button" data-volver-login class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← Volver al inicio de sesión</button>
         </form>
 
@@ -255,9 +293,13 @@
                   <option>Hermano(a)</option><option>Otro acudiente</option>
                 </select>
               </div>
-              <div class="sm:col-span-2">
+              <div>
                 <label for="rgTelefono" class="block text-sm font-semibold text-slate-700 mb-1.5">Celular</label>
                 <input id="rgTelefono" inputmode="tel" autocomplete="tel" class="campo" />
+              </div>
+              <div>
+                <label for="rgCorreo" class="block text-sm font-semibold text-slate-700 mb-1.5">Correo <span class="font-normal text-slate-400">(para recuperar la clave)</span></label>
+                <input id="rgCorreo" type="email" autocomplete="email" class="campo" />
               </div>
               <div>
                 <label for="rgClave" class="block text-sm font-semibold text-slate-700 mb-1.5">Cree una contraseña</label>
@@ -273,6 +315,12 @@
             <button type="button" id="btnRgAtras" class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← No es mi hijo(a), volver</button>
           </form>
         </div>
+
+        <a data-soporte target="_blank" rel="noopener" href="#"
+           class="hidden mt-6 w-full flex items-center justify-center gap-2 border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold py-2.5 rounded-xl transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.9zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
+          Soporte por WhatsApp
+        </a>
 
         <div class="mt-10 pt-6 border-t border-slate-200 text-center">
           <p class="text-xs text-slate-500">¿Va a presentar una evaluación o diligenciar la encuesta de caracterización?</p>
@@ -306,6 +354,7 @@
             </div>
             <span id="hdrAvatar" class="w-9 h-9 rounded-full bg-blue-800 border border-white/20 flex items-center justify-center text-xs font-bold"></span>
           </div>
+          <a id="btnSoportePortal" data-soporte target="_blank" rel="noopener" href="#" class="hidden text-xs font-semibold border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/10 rounded-lg px-3 py-2 transition">Soporte</a>
           <button id="btnMiCuenta" class="hidden text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Mi cuenta</button>
           <button id="btnSalir" class="text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Salir</button>
         </div>
@@ -437,6 +486,13 @@
       // Datos institucionales en la interfaz
       // ---------------------------------------------------------------------
       document.querySelectorAll('[data-institucion]').forEach(el => el.textContent = CFG.NOMBRE_INSTITUCION);
+      document.querySelectorAll('[data-plataforma]').forEach(el => el.textContent = CFG.PLATAFORMA || 'SIGEAD');
+      document.title = `${CFG.PLATAFORMA || 'SIGEAD'} · ${CFG.NOMBRE_INSTITUCION}`;
+      // Soporte por WhatsApp
+      if (CFG.SOPORTE_WHATSAPP) {
+        const wa = 'https://wa.me/' + String(CFG.SOPORTE_WHATSAPP).replace(/\D/g, '') + '?text=' + encodeURIComponent(CFG.SOPORTE_MENSAJE || 'Hola, necesito ayuda con la plataforma.');
+        document.querySelectorAll('[data-soporte]').forEach(el => { el.href = wa; });
+      }
       document.querySelectorAll('[data-sigla]').forEach(el => el.textContent = CFG.SIGLA_INSTITUCION || '');
       document.querySelectorAll('[data-lema]').forEach(el => el.textContent = CFG.LEMA || '');
       document.querySelectorAll('[data-ciudad]').forEach(el => el.textContent = CFG.CIUDAD || '');
@@ -483,10 +539,12 @@
         document.getElementById('ayudaCuentas').classList.toggle('hidden', !cuentas);
         document.getElementById('btnIrRegistro').classList.toggle('hidden', !(cuentas && fam));
         const etiqueta = fam ? 'Su número de cédula' : 'Su número de documento';
-        document.getElementById('lblDocPropio').textContent = fam ? etiqueta : 'Su documento o correo';
-        document.getElementById('inDocPropio').placeholder = fam ? 'Sin puntos ni espacios' : 'Documento sin puntos, o su correo';
+        document.getElementById('lblDocPropio').textContent = fam ? 'Documento del estudiante' : 'Su documento o correo';
+        document.getElementById('inDocPropio').placeholder = fam ? 'Tarjeta de identidad o registro civil del estudiante' : 'Documento sin puntos, o su correo';
         document.getElementById('inDocPropio').inputMode = fam ? 'numeric' : 'text';
         document.getElementById('btnIrEmergencia').classList.toggle('hidden', !cuentas || fam);
+        // El soporte técnico es para el personal del colegio, no para las familias
+        document.querySelectorAll('#vistaLogin [data-soporte]').forEach(el => el.classList.toggle('hidden', fam || !CFG.SOPORTE_WHATSAPP));
         document.getElementById('lblAcDocumento').textContent = etiqueta;
         document.getElementById('inClave').placeholder = cuentas ? 'Su contraseña' : (fam ? 'Clave de familias' : '••••••••••');
         ocultarError();
@@ -498,17 +556,21 @@
         document.getElementById('formActivar').classList.toggle('hidden', panel !== 'activar');
         document.getElementById('panelRegistro').classList.toggle('hidden', panel !== 'registro');
         document.getElementById('formEmergencia').classList.toggle('hidden', panel !== 'emergencia');
+        document.getElementById('formOlvido').classList.toggle('hidden', panel !== 'olvido');
+        document.getElementById('formRestablecer').classList.toggle('hidden', panel !== 'restablecer');
         const textos = {
-          login: ['Iniciar sesión', 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          login: [`Bienvenido a ${CFG.PLATAFORMA || 'SIGEAD'}`, 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
           activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
           registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.'],
-          emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.']
+          emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.'],
+          olvido: ['¿Olvidó su contraseña?', 'Restablézcala desde su correo electrónico.'],
+          restablecer: ['Cree su contraseña nueva', 'Este enlace sirve una sola vez.']
         }[panel];
         document.getElementById('tituloAcceso').textContent = textos[0];
         document.getElementById('subtituloAcceso').textContent = textos[1];
         document.querySelectorAll('#vistaLogin [role=alert]').forEach(el => el.classList.add('hidden'));
         if (panel === 'registro') irPasoRegistro(1);
-        const foco = { login: 'inDocPropio', activar: 'acDocumento', registro: 'rgDocEst', emergencia: 'emCodigo' }[panel];
+        const foco = { login: 'inDocPropio', activar: 'acDocumento', registro: 'rgDocEst', emergencia: 'emCodigo', olvido: 'olDato', restablecer: 'rsClave' }[panel];
         if (MODO === 'cuentas' || panel !== 'login') setTimeout(() => document.getElementById(foco).focus(), 50);
       }
       document.getElementById('btnIrActivar').addEventListener('click', () => {
@@ -517,6 +579,42 @@
       });
       document.getElementById('btnIrRegistro').addEventListener('click', () => mostrarPanel('registro'));
       document.getElementById('btnIrEmergencia').addEventListener('click', () => mostrarPanel('emergencia'));
+      document.getElementById('btnIrOlvido').addEventListener('click', () => {
+        document.getElementById('olDato').value = document.getElementById('inDocPropio').value;
+        document.getElementById('olOk').classList.add('hidden');
+        mostrarPanel('olvido');
+      });
+      document.getElementById('formOlvido').addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('olError').classList.add('hidden');
+        document.getElementById('olOk').classList.add('hidden');
+        conBoton('btnOlvido', 'Enviando…', async () => {
+          try {
+            const dato = document.getElementById('olDato').value.trim();
+            if (!dato) throw new Error('Escriba su correo o documento.');
+            const r = await Suite.cuentas.solicitarRestablecer(dato);
+            const ok = document.getElementById('olOk');
+            ok.textContent = r.mensaje;
+            ok.classList.remove('hidden');
+          } catch (err) { errorEn('olError', err.message); }
+        });
+      });
+      // Enlace del correo: index.html?restablecer=TOKEN
+      const tokenRestablecer = params.get('restablecer');
+      document.getElementById('formRestablecer').addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('rsError').classList.add('hidden');
+        conBoton('btnRestablecer', 'Guardando…', async () => {
+          try {
+            const clave = document.getElementById('rsClave').value;
+            validarClaves(clave, document.getElementById('rsClave2').value);
+            await Suite.cuentas.restablecer(tokenRestablecer, clave);
+            history.replaceState(null, '', 'index.html');
+            Suite.aviso('Contraseña actualizada. ¡Bienvenido(a)!', 'exito');
+            entrarTrasLogin();
+          } catch (err) { errorEn('rsError', err.message); }
+        });
+      });
       document.querySelectorAll('[data-volver-login]').forEach(b => b.addEventListener('click', () => mostrarPanel('login')));
 
       const errorEn = (id, msg) => { const el = document.getElementById(id); el.textContent = msg; el.classList.remove('hidden'); };
@@ -614,10 +712,11 @@
             await Suite.cuentas.registrarFamilia({
               documentoEstudiante: rgEstudiante.documento, codigo: rgEstudiante.codigo,
               nombre, documento: cedula, telefono: document.getElementById('rgTelefono').value.trim(),
-              parentesco: document.getElementById('rgParentesco').value, clave
+              parentesco: document.getElementById('rgParentesco').value, clave,
+              correo: document.getElementById('rgCorreo').value.trim()
             });
             perfilSel = 'familia';
-            Suite.aviso('¡Bienvenido(a)! Su cuenta quedó creada. Desde ahora entre con su cédula y su contraseña.', 'exito');
+            Suite.aviso('¡Bienvenido(a)! Desde ahora entre con el documento del estudiante y su contraseña.', 'exito');
             entrarTrasLogin();
           } catch (err) { errorEn('rg2Error', err.message); }
         });
@@ -695,6 +794,12 @@
         pintarPerfiles();
         ajustarCampos();
         mostrarPanel(params.get('familia') === 'nueva' && MODO === 'cuentas' ? 'registro' : 'login');
+        if (MODO === 'cuentas' && params.get('restablecer')) {
+          mostrarPanel('restablecer');
+          Suite.cuentas.revisarRestablecer(params.get('restablecer'))
+            .then(d => { document.getElementById('rsSaludo').textContent = `Hola ${d.nombre}: escriba su contraseña nueva.`; })
+            .catch(err => { errorEn('rsError', err.message); document.getElementById('btnRestablecer').disabled = true; });
+        }
         if (MODO === 'cuentas' && params.get('familia') === 'nueva') { perfilSel = 'familia'; pintarPerfiles(); ajustarCampos(); }
         if (MODO !== 'cuentas') {
           Suite.docentes().then(lista => {
@@ -723,6 +828,7 @@
         document.getElementById('txtFecha').textContent = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
         document.getElementById('btnMiCuenta').classList.toggle('hidden', s.modo !== 'cuentas');
+        document.getElementById('btnSoportePortal').classList.toggle('hidden', s.rol === 'acudiente' || !CFG.SOPORTE_WHATSAPP);
         if (s.rol === 'acudiente') pintarTarjetaFamilia(s);
 
         renderModulos('');
@@ -785,16 +891,26 @@
         const s = Suite.sesion();
         abrirModal('Mi cuenta',
           `<p class="text-sm text-slate-600">${esc(s.nombre)} · ${esc(s.cargo || Suite.ROLES[s.rol].corto)} · Documento ${esc(s.documento || '')}</p>
-           <p class="text-sm font-semibold text-slate-800 pt-2">Cambiar contraseña</p>` +
+           <div><label for="mcCorreo" class="block text-sm font-semibold text-slate-700 mb-1.5">Correo para recuperar la contraseña</label>
+           <input id="mcCorreo" type="email" class="campo" value="${esc(s.correo || '')}" placeholder="nombre@correo.com" /></div>
+           <p class="text-sm font-semibold text-slate-800 pt-2">Cambiar contraseña <span class="font-normal text-slate-400">(opcional)</span></p>` +
           campoModal('mcActual', 'Contraseña actual', 'password', 'autocomplete="current-password"') +
           campoModal('mcNueva', 'Nueva contraseña', 'password', 'autocomplete="new-password" placeholder="Mínimo 6 caracteres"') +
           campoModal('mcNueva2', 'Repita la nueva contraseña', 'password', 'autocomplete="new-password"'),
-          'Cambiar contraseña',
+          'Guardar',
           async () => {
+            const correo = document.getElementById('mcCorreo').value.trim();
+            const s2 = Suite.sesion();
+            if (correo !== (s2.correo || '')) {
+              await Suite.cuentas.actualizarCorreo(correo);
+              Suite.aviso('Correo guardado.', 'exito');
+            }
             const nueva = document.getElementById('mcNueva').value;
-            validarClaves(nueva, document.getElementById('mcNueva2').value);
-            await Suite.cuentas.cambiarClave(document.getElementById('mcActual').value, nueva);
-            Suite.aviso('Contraseña actualizada.', 'exito');
+            if (nueva || document.getElementById('mcActual').value) {
+              validarClaves(nueva, document.getElementById('mcNueva2').value);
+              await Suite.cuentas.cambiarClave(document.getElementById('mcActual').value, nueva);
+              Suite.aviso('Contraseña actualizada.', 'exito');
+            }
           });
       });
       document.getElementById('btnAgregarHijo').addEventListener('click', () => {

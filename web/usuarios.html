@@ -106,7 +106,7 @@
       <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-sm text-blue-950 leading-relaxed">
         <strong>¿Cómo entran las familias?</strong> Cada estudiante tiene un <strong>código</strong>. Entréguelo impreso (en la matrícula o con el boletín)
         o por WhatsApp. El acudiente entra a la plataforma, elige <strong>Familias → "Soy familia nueva"</strong>, escribe el documento del
-        estudiante y el código, y crea su propia contraseña. Un mismo código sirve para hasta 4 acudientes del estudiante.
+        estudiante y el código, y crea su propia contraseña. Después entra con el <strong>documento del estudiante</strong> y esa contraseña. Un mismo código sirve para hasta 4 acudientes del estudiante.
       </div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="resumenFamilias"></div>
       <div class="bg-white border border-slate-200 rounded-2xl">
@@ -253,7 +253,7 @@
       function mensajeFamilia(f) {
         return `Familia de ${f.nombre} (curso ${f.curso}): para consultar notas, observador y comunicados del ${COLEGIO}:\n` +
           `1) Entre a ${urlPlataforma()}?familia=nueva\n2) Documento del estudiante: ${f.documento}\n3) Código: ${f.codigo}\n` +
-          `4) Escriba sus datos y cree su contraseña. Después entrará con su cédula.`;
+          `4) Escriba sus datos y cree su contraseña. Después entrará con el documento del estudiante y su contraseña.`;
       }
 
       function mostrarCodigo(titulo, sub, codigo, mensaje, telefono, htmlImpresion) {

@@ -15,6 +15,12 @@ window.SUITE_CONFIG = {
   SIGLA_INSTITUCION: 'CTC',
   LEMA: 'Virtud, Ciencia, Libertad',
   CIUDAD: 'Bogotá D.C.',
+  // Nombre de la plataforma (aparece en el inicio de sesión)
+  PLATAFORMA: 'SIGEAD',
+  // Soporte por WhatsApp (solo lo ve el personal del colegio, no las familias).
+  // Número con indicativo, solo dígitos. Si se deja vacío, el botón no aparece.
+  SOPORTE_WHATSAPP: '573124947855',
+  SOPORTE_MENSAJE: 'Hola, necesito ayuda con la plataforma SIGEAD.',
 
   // --- Datos académicos compartidos por todos los módulos --------------------
   ANIO_LECTIVO: 2026,

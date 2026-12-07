@@ -206,14 +206,55 @@ $$;
 
 create or replace function public.suite_login(p_colegio text, p_tipo text, p_documento text, p_clave text)
 returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
-declare u public.suite_usuarios%rowtype;
+declare
+  u public.suite_usuarios%rowtype;
+  v_doc text := trim(coalesce(p_documento, ''));
+  v_estudiante text;
+  v_hay boolean := false;
+  v_bloqueadas boolean := true;
 begin
-  if p_tipo = 'personal' and position('@' in coalesce(p_documento, '')) > 0 then
+  -- FAMILIAS: entran con el documento del estudiante (o con la cédula del acudiente) + su contraseña
+  if p_tipo = 'familia' then
+    for u in
+      select su.* from public.suite_usuarios su
+       where su.colegio_id = p_colegio and su.tipo = 'familia'
+         and (su.documento = v_doc
+              or su.id in (select f.usuario_id from public.suite_familia_estudiantes f
+                            where f.colegio_id = p_colegio and f.documento_estudiante = v_doc))
+       order by su.ultimo_ingreso desc nulls last
+    loop
+      v_hay := true;
+      continue when not u.activo or u.clave_hash is null;
+      continue when u.bloqueado_hasta is not null and u.bloqueado_hasta > now();
+      v_bloqueadas := false;
+      if u.clave_hash = crypt(p_clave, u.clave_hash) then
+        v_estudiante := case when u.documento = v_doc then null else v_doc end;
+        return public.suite_abrir_sesion(u.id) || jsonb_build_object('estudiante_actual', v_estudiante);
+      end if;
+    end loop;
+    if not v_hay then
+      return jsonb_build_object('error', 'Documento o contraseña incorrectos. Si es la primera vez, use "Soy familia nueva".');
+    end if;
+    -- Intento fallido: cuenta para todas las cuentas de ese estudiante
+    update public.suite_usuarios su
+       set intentos = su.intentos + 1,
+           bloqueado_hasta = case when su.intentos + 1 >= 5 then now() + interval '15 minutes' end
+     where su.colegio_id = p_colegio and su.tipo = 'familia'
+       and (su.documento = v_doc or su.id in (select f.usuario_id from public.suite_familia_estudiantes f
+                                               where f.colegio_id = p_colegio and f.documento_estudiante = v_doc));
+    if v_bloqueadas then
+      return jsonb_build_object('error', 'Demasiados intentos fallidos o cuenta desactivada. Espere 15 minutos o comuníquese con secretaría.');
+    end if;
+    return jsonb_build_object('error', 'Documento o contraseña incorrectos.');
+  end if;
+
+  -- PERSONAL: documento o correo
+  if position('@' in v_doc) > 0 then
     select * into u from public.suite_usuarios
-     where colegio_id = p_colegio and tipo = 'personal' and lower(correo) = lower(trim(p_documento));
+     where colegio_id = p_colegio and tipo = 'personal' and lower(correo) = lower(v_doc);
   else
     select * into u from public.suite_usuarios
-     where colegio_id = p_colegio and tipo = p_tipo and documento = trim(p_documento);
+     where colegio_id = p_colegio and tipo = 'personal' and documento = v_doc;
   end if;
   if not found then
     raise exception 'Documento o contraseña incorrectos.';
@@ -222,7 +263,7 @@ begin
     raise exception 'Esta cuenta está desactivada. Comuníquese con la secretaría del colegio.';
   end if;
   if u.bloqueado_hasta is not null and u.bloqueado_hasta > now() then
-    raise exception 'Demasiados intentos fallidos. Espere 15 minutos o pida un código nuevo en secretaría.';
+    raise exception 'Demasiados intentos fallidos. Espere 15 minutos o restablezca su contraseña.';
   end if;
   if u.clave_hash is null then
     raise exception 'Su cuenta aún no está activada. Use "Activar mi cuenta" con el código que le entregaron.';
@@ -307,9 +348,10 @@ begin
 end $$;
 
 -- Familias: crear la cuenta del acudiente y vincular al estudiante
+drop function if exists public.suite_familia_registrar(text, text, text, text, text, text, text, text);
 create or replace function public.suite_familia_registrar(
   p_colegio text, p_documento_estudiante text, p_codigo text,
-  p_nombre text, p_documento text, p_telefono text, p_parentesco text, p_clave text)
+  p_nombre text, p_documento text, p_telefono text, p_parentesco text, p_clave text, p_correo text default null)
 returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
 declare
   u public.suite_usuarios%rowtype;
@@ -335,12 +377,13 @@ begin
     if not u.activo then raise exception 'Esta cuenta está desactivada. Comuníquese con secretaría.'; end if;
     update public.suite_usuarios
        set clave_hash = coalesce(clave_hash, crypt(p_clave, gen_salt('bf', 10))),
-           telefono = coalesce(nullif(trim(p_telefono), ''), telefono)
+           telefono = coalesce(nullif(trim(p_telefono), ''), telefono),
+           correo = coalesce(nullif(lower(trim(p_correo)), ''), correo)
      where id = u.id;
   else
-    insert into public.suite_usuarios (colegio_id, tipo, rol, documento, nombre, telefono, parentesco, clave_hash, creado_por)
-    values (p_colegio, 'familia', 'acudiente', trim(p_documento), upper(trim(p_nombre)), trim(p_telefono),
-            p_parentesco, crypt(p_clave, gen_salt('bf', 10)), 'Registro de la familia')
+    insert into public.suite_usuarios (colegio_id, tipo, rol, cargo, documento, nombre, telefono, correo, parentesco, clave_hash, creado_por)
+    values (p_colegio, 'familia', 'acudiente', 'Acudiente', trim(p_documento), upper(trim(p_nombre)), trim(p_telefono),
+            nullif(lower(trim(p_correo)), ''), p_parentesco, crypt(p_clave, gen_salt('bf', 10)), 'Registro de la familia')
     returning * into u;
   end if;
 
@@ -639,18 +682,169 @@ begin
   return public.suite_abrir_sesion(u.id);
 end $$;
 
+-- ---------------------------------------------------------------------
+-- Restablecer la contraseña por correo electrónico
+--   La plataforma envía un enlace de un solo uso (vence en 30 minutos).
+--   El envío usa Brevo (gratis). Configuración: sección "CORREO" al final.
+-- ---------------------------------------------------------------------
+create table if not exists public.suite_correo_config (
+  colegio_id      text primary key,
+  proveedor       text not null default 'brevo',
+  api_key         text,
+  remitente       text,
+  remitente_nombre text,
+  url_plataforma  text
+);
+create table if not exists public.suite_restablecer (
+  token_hash text primary key,
+  usuario_id uuid not null references public.suite_usuarios (id) on delete cascade,
+  expira     timestamptz not null,
+  creado     timestamptz not null default now(),
+  usado      timestamptz
+);
+-- Registro de correos enviados (sin el enlace): sirve para revisar envíos
+create table if not exists public.suite_correos_enviados (
+  id          bigint generated by default as identity primary key,
+  colegio_id  text,
+  destino     text,
+  asunto      text,
+  estado      text,
+  detalle     text,
+  creado      timestamptz not null default now()
+);
+alter table public.suite_correo_config     enable row level security;
+alter table public.suite_restablecer       enable row level security;
+alter table public.suite_correos_enviados  enable row level security;
+revoke all on public.suite_correo_config, public.suite_restablecer, public.suite_correos_enviados from anon, authenticated;
+
+-- Envío por la API de Brevo usando pg_net (extensión de Supabase). Si no está, solo se registra.
+create or replace function public.suite_enviar_correo(p_colegio text, p_destino text, p_nombre text, p_asunto text, p_html text)
+returns text language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
+declare c public.suite_correo_config%rowtype;
+begin
+  select * into c from public.suite_correo_config where colegio_id = p_colegio;
+  if not found or coalesce(c.api_key, '') = '' or coalesce(c.remitente, '') = '' then
+    insert into public.suite_correos_enviados (colegio_id, destino, asunto, estado, detalle)
+    values (p_colegio, p_destino, p_asunto, 'sin_configurar', 'Falta configurar el servicio de correo');
+    return 'sin_configurar';
+  end if;
+  if to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then
+    insert into public.suite_correos_enviados (colegio_id, destino, asunto, estado, detalle)
+    values (p_colegio, p_destino, p_asunto, 'sin_pg_net', 'Active la extensión pg_net en Supabase');
+    return 'sin_pg_net';
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using 'https://api.brevo.com/v3/smtp/email',
+          jsonb_build_object('sender', jsonb_build_object('email', c.remitente, 'name', coalesce(c.remitente_nombre, 'SIGEAD')),
+                             'to', jsonb_build_array(jsonb_build_object('email', p_destino, 'name', coalesce(p_nombre, p_destino))),
+                             'subject', p_asunto, 'htmlContent', p_html),
+          jsonb_build_object('api-key', c.api_key, 'content-type', 'application/json', 'accept', 'application/json');
+  insert into public.suite_correos_enviados (colegio_id, destino, asunto, estado)
+  values (p_colegio, p_destino, p_asunto, 'enviado');
+  return 'enviado';
+end $$;
+
+-- Paso 1: la persona escribe su correo o documento. Siempre responde lo mismo (no revela si existe).
+create or replace function public.suite_solicitar_restablecer(p_colegio text, p_dato text)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
+declare
+  u public.suite_usuarios%rowtype;
+  c public.suite_correo_config%rowtype;
+  v_token text;
+  v_url text;
+  v_dato text := lower(trim(coalesce(p_dato, '')));
+  v_enviados integer := 0;
+  v_estado text;
+begin
+  select * into c from public.suite_correo_config where colegio_id = p_colegio;
+  if not found or coalesce(c.api_key, '') = '' then
+    return jsonb_build_object('error', 'El colegio aún no tiene activado el envío de correos. Pida un código nuevo en secretaría.');
+  end if;
+  for u in
+    select su.* from public.suite_usuarios su
+     where su.colegio_id = p_colegio and su.activo and coalesce(su.correo, '') <> ''
+       and (lower(su.correo) = v_dato or su.documento = v_dato
+            or su.id in (select f.usuario_id from public.suite_familia_estudiantes f
+                          where f.colegio_id = p_colegio and f.documento_estudiante = v_dato))
+  loop
+    -- máximo 3 solicitudes por hora por cuenta
+    continue when (select count(*) from public.suite_restablecer r
+                    where r.usuario_id = u.id and r.creado > now() - interval '1 hour') >= 3;
+    v_token := encode(gen_random_bytes(24), 'hex');
+    insert into public.suite_restablecer (token_hash, usuario_id, expira)
+    values (encode(digest(v_token, 'sha256'), 'hex'), u.id, now() + interval '30 minutes');
+    v_url := coalesce(nullif(c.url_plataforma, ''), '') || '/index.html?restablecer=' || v_token;
+    v_estado := public.suite_enviar_correo(p_colegio, u.correo, u.nombre, 'Restablecer su contraseña de SIGEAD',
+      '<div style="font-family:Arial,sans-serif;max-width:520px">' ||
+      '<h2 style="color:#10224a">Restablecer contraseña</h2>' ||
+      '<p>Hola ' || u.nombre || ', recibimos una solicitud para cambiar su contraseña de la plataforma.</p>' ||
+      '<p><a href="' || v_url || '" style="display:inline-block;background:#10224a;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Crear una contraseña nueva</a></p>' ||
+      '<p style="color:#64748b;font-size:13px">El enlace sirve una sola vez y vence en 30 minutos. Si usted no lo pidió, ignore este correo: su contraseña no cambia.</p></div>');
+    v_enviados := v_enviados + 1;
+  end loop;
+  delete from public.suite_restablecer where expira < now() - interval '1 day';
+  return jsonb_build_object('ok', true, 'mensaje',
+    'Si el dato corresponde a una cuenta con correo registrado, en unos minutos le llegará un enlace para crear una contraseña nueva. Revise también la carpeta de spam.');
+end $$;
+
+-- ¿El enlace sigue vigente? (para mostrar el nombre antes de cambiar la clave)
+create or replace function public.suite_revisar_restablecer(p_token text)
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce((select jsonb_build_object('nombre', u.nombre, 'tipo', u.tipo)
+     from public.suite_restablecer r join public.suite_usuarios u on u.id = r.usuario_id
+    where r.token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex')
+      and r.usado is null and r.expira > now() and u.activo),
+    jsonb_build_object('error', 'El enlace ya se usó o venció. Pida uno nuevo desde "¿Olvidó su contraseña?".'));
+$$;
+
+-- Paso 2: con el enlace, la persona crea la contraseña nueva y entra
+create or replace function public.suite_restablecer_clave(p_token text, p_clave text)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions, pg_temp as $$
+declare r public.suite_restablecer%rowtype;
+begin
+  select * into r from public.suite_restablecer
+   where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex') and usado is null and expira > now();
+  if not found then
+    return jsonb_build_object('error', 'El enlace ya se usó o venció. Pida uno nuevo desde "¿Olvidó su contraseña?".');
+  end if;
+  perform public.suite_validar_clave(p_clave);
+  update public.suite_restablecer set usado = now() where usuario_id = r.usuario_id and usado is null;
+  update public.suite_usuarios
+     set clave_hash = crypt(p_clave, gen_salt('bf', 10)), intentos = 0, bloqueado_hasta = null, codigo = null, codigo_expira = null
+   where id = r.usuario_id;
+  delete from public.suite_sesiones where usuario_id = r.usuario_id;
+  return public.suite_abrir_sesion(r.usuario_id);
+end $$;
+
+-- Cada persona puede registrar o cambiar su correo desde "Mi cuenta"
+create or replace function public.suite_actualizar_correo(p_correo text)
+returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare u public.suite_usuarios%rowtype; v text := nullif(lower(trim(coalesce(p_correo, ''))), '');
+begin
+  select * into u from public.suite_usuarios where id = public.suite_usuario_id();
+  if not found then raise exception 'Su sesión venció. Vuelva a ingresar.'; end if;
+  if v is not null and v !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Escriba un correo válido.'; end if;
+  if v is not null and u.tipo = 'personal' and exists (select 1 from public.suite_usuarios
+       where colegio_id = u.colegio_id and tipo = 'personal' and lower(correo) = v and id <> u.id) then
+    raise exception 'Ese correo ya está en otra cuenta del personal.';
+  end if;
+  update public.suite_usuarios set correo = v where id = u.id;
+end $$;
+
 -- Permisos de ejecución: las funciones internas y de instalación no se exponen
 revoke execute on function
   public.suite_crear_rector(text, text, text), public.suite_abrir_sesion(uuid),
   public.suite_datos_usuario(uuid), public.suite_generar_codigo(), public.suite_exigir_directivo(),
-  public.suite_validar_clave(text)
+  public.suite_validar_clave(text), public.suite_enviar_correo(text, text, text, text, text)
   from public, anon, authenticated;
 grant execute on function
   public.suite_usuario_id(), public.suite_rol(), public.suite_es_personal(), public.suite_mis_estudiantes(),
   public.suite_estado(text), public.suite_login(text, text, text, text),
   public.suite_activar(text, text, text, text, text),
   public.suite_familia_verificar(text, text, text),
-  public.suite_familia_registrar(text, text, text, text, text, text, text, text),
+  public.suite_familia_registrar(text, text, text, text, text, text, text, text, text),
+  public.suite_solicitar_restablecer(text, text), public.suite_revisar_restablecer(text),
+  public.suite_restablecer_clave(text, text), public.suite_actualizar_correo(text),
   public.suite_familia_agregar(text, text), public.suite_mi_sesion(), public.suite_cerrar_sesion(),
   public.suite_cambiar_clave(text, text),
   public.suite_admin_usuarios(), public.suite_admin_guardar_usuario(uuid, text, text, text, text, text, text),
@@ -752,6 +946,20 @@ notify pgrst, 'reload schema';
 --    Devuelve el código de activación. En la plataforma: "Activar mi cuenta".
 -- =====================================================================
 -- select public.suite_crear_rector('tomas-carrasquilla-ied', '12345678', 'Nombre del Rector(a)');
+
+-- =====================================================================
+-- 7. CORREO PARA RESTABLECER CONTRASEÑAS (Brevo, gratis 300 correos/día)
+--    1) Cree cuenta en https://www.brevo.com → verifique el correo remitente
+--       (Senders & IP → Senders → Add a sender).
+--    2) SMTP & API → API Keys → Generate a new API key.
+--    3) En Supabase → Database → Extensions: active "pg_net".
+--    4) Edite y ejecute:
+-- =====================================================================
+-- insert into public.suite_correo_config (colegio_id, api_key, remitente, remitente_nombre, url_plataforma)
+-- values ('tomas-carrasquilla-ied', 'xkeysib-...', 'correo.verificado@gmail.com', 'SIGEAD Tomás Carrasquilla',
+--         'https://institucioncamilonicolas.nicolasbetancourt444.workers.dev')
+-- on conflict (colegio_id) do update set api_key = excluded.api_key, remitente = excluded.remitente,
+--   remitente_nombre = excluded.remitente_nombre, url_plataforma = excluded.url_plataforma;
 
 -- =====================================================================
 -- REVERTIR (vuelve al acceso con contraseña por perfil)

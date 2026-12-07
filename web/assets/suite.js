@@ -340,6 +340,10 @@
   function guardarSesionCuentas(d) {
     if (!d || !d.token || !d.usuario) throw new Error('No fue posible iniciar sesión.');
     var ests = d.estudiantes || [];
+    // Si la familia entró con el documento de un hijo(a), ese queda seleccionado
+    if (d.estudiante_actual) {
+      ests = ests.slice().sort(function (a, b) { return (b.documento === d.estudiante_actual) - (a.documento === d.estudiante_actual); });
+    }
     return guardarSesion({
       modo: 'cuentas',
       token: d.token,
@@ -371,7 +375,8 @@
     registrarFamilia: function (d) {
       return llamar('suite_familia_registrar', {
         p_colegio: colegioId(), p_documento_estudiante: d.documentoEstudiante, p_codigo: d.codigo,
-        p_nombre: d.nombre, p_documento: d.documento, p_telefono: d.telefono, p_parentesco: d.parentesco, p_clave: d.clave
+        p_nombre: d.nombre, p_documento: d.documento, p_telefono: d.telefono, p_parentesco: d.parentesco, p_clave: d.clave,
+        p_correo: d.correo || null
       }).then(guardarSesionCuentas);
     },
     agregarEstudiante: function (documento, codigo) {
@@ -381,6 +386,21 @@
     recuperar: function (d) {
       return llamar('suite_recuperar_acceso', { p_colegio: colegioId(), p_codigo: String(d.codigo || '').trim(),
         p_documento: String(d.documento || '').trim(), p_nombre: d.nombre || '', p_clave: d.clave }).then(guardarSesionCuentas);
+    },
+    solicitarRestablecer: function (dato) {
+      return llamar('suite_solicitar_restablecer', { p_colegio: colegioId(), p_dato: String(dato || '').trim() });
+    },
+    revisarRestablecer: function (token) {
+      return llamar('suite_revisar_restablecer', { p_token: token });
+    },
+    restablecer: function (token, clave) {
+      return llamar('suite_restablecer_clave', { p_token: token, p_clave: clave }).then(guardarSesionCuentas);
+    },
+    actualizarCorreo: function (correo) {
+      return llamar('suite_actualizar_correo', { p_correo: correo }).then(function () {
+        var s = sesion();
+        if (s) { s.correo = String(correo || '').trim().toLowerCase(); localStorage.setItem(CLAVE_SESION, JSON.stringify(s)); }
+      });
     },
     cambiarClave: function (actual, nueva) {
       return llamar('suite_cambiar_clave', { p_actual: actual, p_nueva: nueva });

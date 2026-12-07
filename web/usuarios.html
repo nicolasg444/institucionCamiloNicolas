@@ -729,6 +729,7 @@
             document.querySelector('[data-tab="personal"]').classList.add('hidden');
             document.querySelectorAll('[data-solo-directivo]').forEach(el => el.classList.add('hidden'));
             document.querySelector('main h1').textContent = 'Estudiantes y accesos';
+            document.querySelector('main h1 + p').textContent = 'Cree estudiantes y entregue a sus familias el acceso a la plataforma. Las cuentas del personal las administra rectoría.';
             return cambiarTab('familias');
           }
           cambiarTab(new URLSearchParams(location.search).get('tab') === 'familias' ? 'familias' : 'personal');

@@ -146,7 +146,8 @@
         </div>
 
         <p id="avisoLogin" class="hidden mb-5 text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2.5"></p>
-        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Bienvenido a SIGEAD</h2>
+        <img id="logoNexoAula" src="assets/nexoaula-logo.png" alt="NexoAula · Soluciones educativas y analítica de datos" width="640" height="519" class="block w-56 sm:w-64 h-auto mx-auto mb-6" />
+        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Bienvenido a NexoAula</h2>
         <p id="subtituloAcceso" class="text-sm text-slate-500 mt-1">Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.</p>
 
         <form id="formLogin" class="mt-7 space-y-5" novalidate>
@@ -636,13 +637,14 @@
         document.getElementById('formOlvido').classList.toggle('hidden', panel !== 'olvido');
         document.getElementById('formRestablecer').classList.toggle('hidden', panel !== 'restablecer');
         const textos = {
-          login: [`Bienvenido a ${CFG.PLATAFORMA || 'SIGEAD'}`, 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          login: ['Bienvenido a NexoAula','Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
           activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
           registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.'],
           emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.'],
           olvido: ['¿Olvidó su contraseña?', 'Restablézcala desde su correo electrónico.'],
           restablecer: ['Cree su contraseña nueva', 'Este enlace sirve una sola vez.']
         }[panel];
+        document.getElementById('logoNexoAula').classList.toggle('hidden', panel !== 'login');
         document.getElementById('tituloAcceso').textContent = textos[0];
         document.getElementById('subtituloAcceso').textContent = textos[1];
         document.querySelectorAll('#vistaLogin [role=alert]').forEach(el => el.classList.add('hidden'));

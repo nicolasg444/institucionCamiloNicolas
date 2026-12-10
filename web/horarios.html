@@ -185,11 +185,11 @@
       <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h2 class="font-bold text-blue-950">Asignación académica por docente</h2>
-          <p class="text-xs text-slate-500">Elija un docente, asígnele materias y cursos con sus horas semanales. Luego genere el horario: cada clase aparecerá en el horario del docente, del curso y del aula.</p>
+          <p class="text-xs text-slate-500">Elija un docente, asígnele materias y cursos con sus horas semanales. Luego genere el horario: cada clase aparecerá en el horario del docente, del curso y del aula. <strong class="text-emerald-700">Todo queda sincronizado con la carga académica de Notas, la planilla y Evaluaciones.</strong></p>
         </div>
         <div class="flex flex-wrap gap-2 text-xs">
           <button onclick="sincronizarDocentesPlataforma(false)" class="bg-white border border-blue-300 text-blue-800 hover:bg-blue-50 px-3 py-2 rounded-lg font-semibold">🔄 Traer docentes de la plataforma</button>
-          <button onclick="importarCargaDeNotas()" class="bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 px-3 py-2 rounded-lg font-semibold">📚 Traer carga académica de Notas</button>
+          <button onclick="sincronizarConNotas(false)" class="bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 px-3 py-2 rounded-lg font-semibold" title="Notas y Horarios comparten la misma carga académica: lo que se asigna en uno aparece en el otro">🔄 Sincronizar con la carga de Notas</button>
           <div class="relative">
             <button onclick="document.getElementById('menu-excel').classList.toggle('hidden')" class="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 px-3 py-2 rounded-lg font-semibold">📥 Excel ▾</button>
             <div id="menu-excel" class="hidden absolute right-0 mt-1 w-60 bg-white border border-slate-200 rounded-xl shadow-lg z-30 p-1.5">
@@ -819,12 +819,14 @@ function editarGrupo(id, campo, valor) {
 function eliminarGrupo(id) {
   const g = grupo(id);
   const cargasG = state.cargas.filter(c => c.grupo_id === id).length;
-  if (!confirm(`¿Eliminar el curso ${g.nombre}?${cargasG ? ` Se quitarán también sus ${cargasG} asignaciones y su horario.` : ''}`)) return;
+  if (!confirm(`¿Eliminar el curso ${g.nombre}?${cargasG ? ` Se quitarán también sus ${cargasG} asignaciones y su horario, también de la carga académica de Notas.` : ''}`)) return;
+  const pares = paresDe(state.cargas.filter(c => c.grupo_id === id));
   state.grupos = state.grupos.filter(x => x.id !== id);
   state.cargas = state.cargas.filter(c => c.grupo_id !== id);
   state.horarios = state.horarios.filter(h => h.grupo_id !== id);
   state.notas = state.notas.filter(n => n.grupo_id !== id);
   guardar(); refrescarTodo();
+  quitarCargasDeNotas(pares);
 }
 
 async function importarDesdePlataforma() {
@@ -933,19 +935,22 @@ function agregarDocente() {
 function eliminarDocente(id) {
   const d = docente(id);
   const n = state.cargas.filter(c => c.docente_id === id).length;
-  if (!confirm(`¿Quitar a ${d.nombre} del módulo de horarios?${n ? ` Se borrarán sus ${n} asignaciones y sus clases ubicadas.` : ''}`)) return;
+  if (!confirm(`¿Quitar a ${d.nombre} del módulo de horarios?${n ? ` Se borrarán sus ${n} asignaciones y sus clases ubicadas, también de la carga académica de Notas.` : ''}`)) return;
+  const pares = paresDe(state.cargas.filter(c => c.docente_id === id));
   state.docentes = state.docentes.filter(x => x.id !== id);
   state.cargas = state.cargas.filter(c => c.docente_id !== id);
   state.horarios = state.horarios.filter(h => h.docente_id !== id);
   state.horas_extra = state.horas_extra.filter(e => e.docente_id !== id);
   if (docenteSel === id) docenteSel = null;
   guardar(); refrescarTodo();
+  quitarCargasDeNotas(pares);
 }
 
 function editarDocente(id, campo, valor) {
   const d = docente(id); if (!d) return;
   d[campo] = campo === 'tope_horas_semanales' ? (parseInt(valor, 10) || 22) : String(valor).trim();
   guardar(); refrescarTodo();
+  if (campo === 'nombre') enviarCargasANotas(state.cargas.filter(c => c.docente_id === id));
 }
 
 function seleccionarDocente(id) { docenteSel = id; renderAsignacion(); }
@@ -967,15 +972,17 @@ function asignarCarga() {
   if (!cursos.length) return toast('Marque al menos un curso', 'warn');
   if (!horas || horas < 1) return toast('Indique las horas semanales', 'warn');
   const asig = obtenerOCrearAsignatura(materia);
-  let nuevas = 0; const ocupadas = [];
+  let nuevas = 0; const ocupadas = []; const creadas = [];
   cursos.forEach(grupo_id => {
     const existente = state.cargas.find(c => c.asignatura_id === asig.id && c.grupo_id === grupo_id);
     if (existente) { ocupadas.push(`${grupo(grupo_id).nombre} (${docente(existente.docente_id)?.nombre || 'otro docente'})`); return; }
-    state.cargas.push({ id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id, horas_semanales: horas,
-      modalidad_bloque: bloque.modalidad_bloque, tamano_bloque: bloque.tamano_bloque, aula_preferida_id: aulaPref });
+    const nueva = { id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id, horas_semanales: horas,
+      modalidad_bloque: bloque.modalidad_bloque, tamano_bloque: bloque.tamano_bloque, aula_preferida_id: aulaPref };
+    state.cargas.push(nueva); creadas.push(nueva);
     nuevas++;
   });
   guardar(); refrescarTodo();
+  enviarCargasANotas(creadas);
   if (nuevas) toast(`${materia} asignada a ${d.nombre} en ${nuevas} curso(s). Genere el horario para ubicar las clases.`, 'ok');
   if (ocupadas.length) toast(`${materia} ya estaba asignada en: ${ocupadas.join(', ')}`, 'warn');
 }
@@ -1003,14 +1010,17 @@ function editarCarga(id, campo, valor) {
     });
   }
   guardar(); refrescarTodo();
+  if (campo === 'docente_id' || campo === 'horas_semanales') enviarCargasANotas([c]);
 }
 
 function eliminarCarga(id) {
   const c = carga(id);
   if (!confirm(`¿Quitar ${asignatura(c.asignatura_id)?.nombre} del curso ${grupo(c.grupo_id)?.nombre}? También se quitará del horario.`)) return;
+  const pares = paresDe([c]);
   state.cargas = state.cargas.filter(x => x.id !== id);
   state.horarios = state.horarios.filter(h => h.carga_id !== id);
   guardar(); refrescarTodo();
+  quitarCargasDeNotas(pares);
 }
 
 const claveBloque = c => c.modalidad_bloque === 'horas_sueltas' || Number(c.tamano_bloque) <= 1 ? 'horas_sueltas-1'
@@ -1164,33 +1174,148 @@ function renderPanelDocente() {
 
 function renderAsignacion() { renderListaDocentes(); renderPanelDocente(); }
 
-// Trae la carga académica registrada en Notas
-async function importarCargaDeNotas() {
-  const jornada = state.jornadas[0];
-  if (!jornada) return toast('Cree primero una jornada', 'warn');
-  if (!conectarSupabase()) return toast('Sin conexión con la base de datos', 'err');
-  const { data, error } = await supabaseClient.from('notas_carga_academica').select('*')
-    .eq('colegio_id', window.getColegioId()).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO);
-  if (error) return toast('No se pudo leer la carga académica: ' + error.message, 'err');
-  if (!data || !data.length) return toast('Aún no hay carga académica en Notas.', 'warn');
-  let nG = 0, nD = 0, nC = 0;
-  data.forEach(c => {
-    if (!c.curso || !c.asignatura) return;
-    let g = state.grupos.find(x => norm(x.nombre) === norm(c.curso));
-    if (!g) { g = { id: uid(), nombre: String(c.curso), jornada_id: jornada.id, aula_fija_id: null }; state.grupos.push(g); nG++; }
-    let d = state.docentes.find(x => norm(x.nombre) === norm(c.docente_nombre || 'Sin asignar'));
-    if (!d) { d = { id: uid(), nombre: c.docente_nombre || 'Sin asignar', especialidad: c.area || '', tope_horas_semanales: 22, restricciones: {} }; state.docentes.push(d); nD++; }
-    const asig = obtenerOCrearAsignatura(c.asignatura);
-    if (!state.cargas.some(x => x.asignatura_id === asig.id && x.grupo_id === g.id)) {
-      const horas = parseInt(c.intensidad_horaria, 10) || 2;
-      state.cargas.push({ id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id: g.id, horas_semanales: horas,
-        modalidad_bloque: horas >= 2 ? 'hibrido' : 'horas_sueltas', tamano_bloque: horas >= 2 ? 2 : 1, aula_preferida_id: null });
-      nC++;
-    }
-  });
-  guardar(); refrescarTodo();
-  toast(`Traídos: ${nC} asignaciones, ${nG} cursos y ${nD} docentes nuevos`, 'ok');
+// =============================================================================
+// SINCRONIZACIÓN CON LA CARGA ACADÉMICA DE NOTAS (fuente única de la plataforma)
+//  - Lo que coordinación asigna en Notas aparece aquí (docente, materia, curso, horas).
+//  - Lo que se asigna o cambia aquí se escribe en Notas, así llega a la planilla
+//    de notas, a Evaluaciones y a "Mis materias" del docente.
+//  - c.en_notas = true marca las asignaciones que ya existen en Notas: si alguien
+//    las quita en Notas, también se quitan aquí.
+// =============================================================================
+const claveCarga = (curso, materia) => norm(curso) + '|' + norm(materia);
+
+function filaNotasDeCarga(c) {
+  const g = grupo(c.grupo_id), a = asignatura(c.asignatura_id), d = docente(c.docente_id);
+  if (!g || !a || !d || /sin asignar/i.test(d.nombre)) return null;
+  return {
+    colegio_id: window.getColegioId(),
+    anio: window.SUITE_CONFIG.ANIO_LECTIVO,
+    curso: g.nombre,
+    asignatura: a.nombre,
+    area: c.area || d.especialidad || a.nombre,
+    grado: Suite.etiquetaGrado(g.nombre) || '',
+    docente_nombre: d.nombre,
+    intensidad_horaria: horasCarga(c),
+    origen: 'coordinacion',
+    registrada_por: Suite.nombreUsuario()
+  };
 }
+
+async function enviarCargasANotas(cargas) {
+  if (!esDirectivo() || !conectarSupabase()) return;
+  const lista = cargas.filter(Boolean);
+  const filas = lista.map(filaNotasDeCarga).filter(Boolean);
+  if (!filas.length) return;
+  let { error } = await supabaseClient.from('notas_carga_academica').upsert(filas, { onConflict: 'colegio_id,anio,curso,asignatura' });
+  if (error && error.code === 'PGRST204') {
+    filas.forEach(f => { delete f.origen; delete f.registrada_por; });
+    ({ error } = await supabaseClient.from('notas_carga_academica').upsert(filas, { onConflict: 'colegio_id,anio,curso,asignatura' }));
+  }
+  if (error) { toast('No se pudo actualizar la carga académica en Notas: ' + error.message, 'err'); return; }
+  lista.forEach(c => { if (filaNotasDeCarga(c)) c.en_notas = true; });
+  guardar();
+}
+
+// pares: [{ curso, materia }] tomados ANTES de borrar la asignación
+async function quitarCargasDeNotas(pares) {
+  if (!esDirectivo() || !conectarSupabase() || !pares.length) return;
+  for (const p of pares) {
+    const { error } = await supabaseClient.from('notas_carga_academica').delete()
+      .eq('colegio_id', window.getColegioId()).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO)
+      .eq('curso', p.curso).eq('asignatura', p.materia);
+    if (error) { toast('No se pudo quitar de la carga académica en Notas: ' + error.message, 'err'); return; }
+  }
+}
+const paresDe = cargas => cargas.map(c => ({ curso: grupo(c.grupo_id)?.nombre, materia: asignatura(c.asignatura_id)?.nombre })).filter(p => p.curso && p.materia);
+
+let sincronizandoNotas = false;
+async function sincronizarConNotas(silencioso) {
+  if (!esDirectivo() || sincronizandoNotas) return;
+  if (!conectarSupabase()) { if (!silencioso) toast('Sin conexión con la base de datos', 'err'); return; }
+  const jornada = state.jornadas[0];
+  if (!jornada) { if (!silencioso) toast('Cree primero una jornada', 'warn'); return; }
+  sincronizandoNotas = true;
+  try {
+    const { data, error } = await supabaseClient.from('notas_carga_academica').select('*')
+      .eq('colegio_id', window.getColegioId()).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO);
+    if (error) { toast('No se pudo leer la carga académica de Notas: ' + error.message, 'err'); return; }
+    const filas = (data || []).filter(c => c.curso && c.asignatura);
+    const enNotas = new Map(filas.map(f => [claveCarga(f.curso, f.asignatura), f]));
+    let nuevas = 0, cambiadas = 0, quitadas = 0, nG = 0, nD = 0;
+
+    // 1) Notas -> Horarios
+    filas.forEach(f => {
+      const nomDoc = String(f.docente_nombre || '').trim();
+      let g = state.grupos.find(x => norm(x.nombre) === norm(f.curso));
+      if (!g) { g = { id: uid(), nombre: String(f.curso).trim(), jornada_id: jornada.id, aula_fija_id: null }; state.grupos.push(g); nG++; }
+      let d = nomDoc ? state.docentes.find(x => norm(x.nombre) === norm(nomDoc)) : null;
+      if (!d && nomDoc) { d = { id: uid(), nombre: nomDoc, especialidad: f.area || '', tope_horas_semanales: 22, restricciones: {}, documento: null }; state.docentes.push(d); nD++; }
+      if (!d) return;
+      const asig = obtenerOCrearAsignatura(String(f.asignatura).trim());
+      const horas = parseInt(f.intensidad_horaria, 10) || 2;
+      let c = state.cargas.find(x => x.asignatura_id === asig.id && x.grupo_id === g.id);
+      if (!c) {
+        state.cargas.push({ id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id: g.id, horas_semanales: horas,
+          modalidad_bloque: horas >= 2 ? 'hibrido' : 'horas_sueltas', tamano_bloque: horas >= 2 ? 2 : 1, aula_preferida_id: null,
+          area: f.area || '', en_notas: true });
+        nuevas++;
+        return;
+      }
+      let cambio = false;
+      if (c.docente_id !== d.id) {
+        // Cambió el docente en Notas: sus clases ubicadas pasan al nuevo docente si está libre
+        c.docente_id = d.id;
+        state.horarios = state.horarios.filter(h => {
+          if (h.carga_id !== c.id) return true;
+          if (docenteOcupado(d.id, h.dia_semana, h.franja_id, h.id)) return false;
+          h.docente_id = d.id; return true;
+        });
+        cambio = true;
+      }
+      if (horasCarga(c) !== horas) {
+        c.horas_semanales = horas;
+        const sobrantes = state.horarios.filter(x => x.carga_id === c.id).slice(horas);
+        if (sobrantes.length) state.horarios = state.horarios.filter(x => !sobrantes.includes(x));
+        cambio = true;
+      }
+      if (f.area && c.area !== f.area) c.area = f.area;
+      c.en_notas = true;
+      if (cambio) cambiadas++;
+    });
+
+    // 2) Horarios -> Notas (y lo que se quitó en Notas se quita aquí)
+    const pendientes = [];
+    state.cargas.slice().forEach(c => {
+      const g = grupo(c.grupo_id), a = asignatura(c.asignatura_id);
+      if (!g || !a) return;
+      if (enNotas.has(claveCarga(g.nombre, a.nombre))) return;
+      if (c.en_notas) {
+        state.cargas = state.cargas.filter(x => x.id !== c.id);
+        state.horarios = state.horarios.filter(h => h.carga_id !== c.id);
+        quitadas++;
+      } else {
+        pendientes.push(c);
+      }
+    });
+
+    guardar(); refrescarTodo();
+    if (pendientes.length) await enviarCargasANotas(pendientes);
+
+    const partes = [];
+    if (nuevas) partes.push(`${nuevas} asignación(es) nuevas desde Notas`);
+    if (cambiadas) partes.push(`${cambiadas} actualizada(s)`);
+    if (quitadas) partes.push(`${quitadas} quitada(s) porque ya no están en Notas`);
+    if (pendientes.length) partes.push(`${pendientes.length} enviada(s) a Notas`);
+    if (nG) partes.push(`${nG} curso(s) nuevos`);
+    if (nD) partes.push(`${nD} docente(s) nuevos`);
+    if (partes.length) toast('Sincronizado con Notas: ' + partes.join(' · '), 'ok');
+    else if (!silencioso) toast('Todo está al día con la carga académica de Notas', 'info');
+  } finally {
+    sincronizandoNotas = false;
+  }
+}
+// Compatibilidad con el botón anterior
+const importarCargaDeNotas = () => sincronizarConNotas(false);
 
 function descargarPlantillaExcel() {
   const datos = [
@@ -1214,7 +1339,7 @@ function importarDesdeExcel(event) {
       const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
       const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
       if (!filas.length) return toast('El archivo está vacío', 'warn');
-      let creadas = 0;
+      let creadas = 0; const nuevasExcel = [];
       filas.forEach(row => {
         const nomDoc = String(row.Docente || '').trim(), nomMat = String(row.Asignatura || '').trim(), nomGrp = String(row.Grupo || '').trim();
         if (!nomDoc || !nomMat || !nomGrp) return;
@@ -1232,12 +1357,14 @@ function importarDesdeExcel(event) {
         const asig = obtenerOCrearAsignatura(nomMat);
         if (state.cargas.some(x => x.asignatura_id === asig.id && x.grupo_id === g.id)) return;
         const mod = ['bloque_estricto', 'horas_sueltas', 'hibrido'].includes(String(row.Modalidad || '').trim()) ? String(row.Modalidad).trim() : 'hibrido';
-        state.cargas.push({ id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id: g.id, horas_semanales: parseInt(row.Horas_Semanales, 10) || 2,
-          modalidad_bloque: mod, tamano_bloque: parseInt(row.Tamano_Bloque, 10) || 2, aula_preferida_id: aulaId });
+        const nuevaX = { id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id: g.id, horas_semanales: parseInt(row.Horas_Semanales, 10) || 2,
+          modalidad_bloque: mod, tamano_bloque: parseInt(row.Tamano_Bloque, 10) || 2, aula_preferida_id: aulaId };
+        state.cargas.push(nuevaX); nuevasExcel.push(nuevaX);
         creadas++;
       });
       event.target.value = '';
       guardar(); refrescarTodo();
+      enviarCargasANotas(nuevasExcel);
       toast(`Importación lista: ${creadas} asignaciones nuevas`, 'ok');
     } catch (err) { toast('Error leyendo el Excel: ' + err.message, 'err'); }
   };
@@ -1786,6 +1913,7 @@ function crearClaseAqui() {
   }
   state.horarios.push({ id: uid(), carga_id: c.id, dia_semana: dia, franja_id: franjaId, docente_id: docId, grupo_id: grupoId, aula_id: aulaId || null });
   guardar(); cerrarModal('modal-manual'); refrescarTodo();
+  enviarCargasANotas([c]);
   const faltan = horasCarga(c) - ubicadasCarga(c);
   toast(`${asig.nombre} · ${g.nombre} puesta el ${dia} a la ${f.etiqueta}${faltan > 0 ? `. Faltan ${faltan} h por ubicar (a mano o con el generador).` : '.'}`, 'ok');
 }
@@ -1987,7 +2115,7 @@ async function iniciarHorarios(rol) {
   if (!esDirectivo() && miDocenteId) document.getElementById('hdr-titulo').textContent = 'Mi horario';
   cambiarTab('tablero');
 
-  if (esDirectivo()) sincronizarDocentesPlataforma(true);
+  if (esDirectivo()) { await sincronizarDocentesPlataforma(true); await sincronizarConNotas(true); }
 }
 </script>
   <script>

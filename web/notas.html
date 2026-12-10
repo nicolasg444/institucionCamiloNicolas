@@ -92,60 +92,81 @@
           </div>
         </div>
 
-        <form id="formCarga" onsubmit="guardarCarga(event)" class="space-y-3">
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Área Académica *</label>
-              <input type="text" id="caArea" required list="listaAreas" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Asignatura *</label>
-              <input type="text" id="caAsignatura" required list="listaAsignaturas" placeholder="Ej. Estadística / Aritmética" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
-            </div>
+        <form id="formCarga" onsubmit="guardarCarga(event)" class="space-y-4">
+          <!-- Paso 1: docente -->
+          <div id="pasoDocenteCarga">
+            <label for="caDocenteSel" class="block font-bold text-slate-600 mb-1"><span class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-blue-800 text-white text-[10px] mr-1">1</span>Docente *</label>
+            <select id="caDocenteSel" onchange="cambiarDocenteCarga()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white font-semibold">
+              <option value="">Cargando docentes…</option>
+            </select>
+            <input type="text" id="caDocente" placeholder="Nombre completo del docente nuevo" class="hidden mt-2 w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold read-only:bg-slate-100" />
+            <p id="resumenDocenteCarga" class="hidden mt-1.5 text-[11px] text-blue-900 bg-blue-50 border border-blue-100 rounded-lg px-2.5 py-1.5"></p>
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Grado *</label>
-              <select id="caGrado" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-white font-semibold">
-                <option value="Jardín">Jardín</option>
-                <option value="Transición">Transición</option>
-                <option value="Primero (1°)">Primero (1°)</option>
-                <option value="Segundo (2°)">Segundo (2°)</option>
-                <option value="Tercero (3°)">Tercero (3°)</option>
-                <option value="Cuarto (4°)">Cuarto (4°)</option>
-                <option value="Quinto (5°)">Quinto (5°)</option>
-                <option value="Sexto (6°)">Sexto (6°)</option>
-                <option value="Séptimo (7°)" selected>Séptimo (7°)</option>
-                <option value="Octavo (8°)">Octavo (8°)</option>
-                <option value="Noveno (9°)">Noveno (9°)</option>
-                <option value="Décimo (10°)">Décimo (10°)</option>
-                <option value="Undécimo (11°)">Undécimo (11°)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Curso *</label>
-              <input type="text" id="caCurso" required placeholder="Ej. 703" list="listaCursosDir" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-bold text-blue-950" />
-              <datalist id="listaCursosDir"></datalist>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">IHS (Horas)</label>
-              <input type="number" id="caIhs" value="4" min="1" max="15" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-center" />
-            </div>
-          </div>
-
+          <!-- Paso 2: materia -->
           <div>
-            <label class="block font-bold text-slate-600 mb-1">Docente Asignado *</label>
-            <input type="text" id="caDocente" required list="listaDocentesCarga" placeholder="Nombre completo del docente" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold read-only:bg-slate-100" />
+            <p class="font-bold text-slate-600 mb-1"><span class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-blue-800 text-white text-[10px] mr-1">2</span>Materia que dicta</p>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="caAsignatura" class="block text-[11px] font-semibold text-slate-500 mb-0.5">Asignatura *</label>
+                <input type="text" id="caAsignatura" required list="listaAsignaturas" oninput="sugerirAreaCarga()" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+              </div>
+              <div>
+                <label for="caArea" class="block text-[11px] font-semibold text-slate-500 mb-0.5">Área *</label>
+                <input type="text" id="caArea" required list="listaAreas" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 font-semibold" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <div>
+                <label for="caIhs" class="block text-[11px] font-semibold text-slate-500 mb-0.5">Horas semanales (IHS) por curso</label>
+                <input type="number" id="caIhs" value="4" min="1" max="15" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-center font-semibold" />
+              </div>
+              <div>
+                <label for="caGrado" class="block text-[11px] font-semibold text-slate-500 mb-0.5">Grado (si el curso no lo indica)</label>
+                <select id="caGrado" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-white font-semibold">
+                  <option value="Jardín">Jardín</option>
+                  <option value="Transición">Transición</option>
+                  <option value="Primero (1°)">Primero (1°)</option>
+                  <option value="Segundo (2°)">Segundo (2°)</option>
+                  <option value="Tercero (3°)">Tercero (3°)</option>
+                  <option value="Cuarto (4°)">Cuarto (4°)</option>
+                  <option value="Quinto (5°)">Quinto (5°)</option>
+                  <option value="Sexto (6°)">Sexto (6°)</option>
+                  <option value="Séptimo (7°)" selected>Séptimo (7°)</option>
+                  <option value="Octavo (8°)">Octavo (8°)</option>
+                  <option value="Noveno (9°)">Noveno (9°)</option>
+                  <option value="Décimo (10°)">Décimo (10°)</option>
+                  <option value="Undécimo (11°)">Undécimo (11°)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Paso 3: cursos -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <p class="font-bold text-slate-600"><span class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-blue-800 text-white text-[10px] mr-1">3</span>Cursos donde la dicta *</p>
+              <span class="flex gap-2 text-[11px]">
+                <button type="button" onclick="marcarCursosCarga(true)" class="text-blue-700 font-semibold hover:underline">Todos</button>
+                <button type="button" onclick="marcarCursosCarga(false)" class="text-slate-500 font-semibold hover:underline">Ninguno</button>
+              </span>
+            </div>
+            <div id="caCursos" class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg p-2 bg-slate-50/60"></div>
+            <div class="flex gap-2 mt-2">
+              <input type="text" id="caCursoOtro" placeholder="¿Otro curso? Ej. 705" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCursoOtroCarga();}" />
+              <button type="button" onclick="agregarCursoOtroCarga()" class="bg-white border border-slate-300 hover:bg-slate-100 rounded-lg px-3 font-bold text-slate-700">+ Agregar</button>
+            </div>
             <datalist id="listaDocentesCarga"></datalist>
             <datalist id="listaAreas"></datalist>
             <datalist id="listaAsignaturas"></datalist>
+            <datalist id="listaCursosDir"></datalist>
             <p id="ayudaMaterias" class="hidden mt-2 text-[11px] text-slate-500">Elija la materia de la lista para que quede igual en boletines y estadísticas. Si no existe, escríbala: coordinación la verá marcada como <strong>agregada por el docente</strong>.</p>
           </div>
 
           <button type="submit" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg transition">
-            Guardar Asignación Académica
+            Guardar asignación
           </button>
+          <p class="text-[11px] text-slate-500 text-center">Se sincroniza sola con <strong>Horarios</strong>, la <strong>planilla de notas</strong> y <strong>Evaluaciones</strong>.</p>
         </form>
       </div>
 
@@ -156,8 +177,13 @@
             <h3 id="tituloTablaCarga" class="text-base font-bold text-blue-900">Carga Académica Activa del Año</h3>
             <p id="textoTablaCarga" class="text-slate-500">Estas asignaciones alimentan automáticamente los selectores de los docentes</p>
           </div>
-          <input type="text" id="filtroCargaTxt" onkeyup="renderTablaCarga()" placeholder="Filtrar área, curso o docente..."
-            class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+          <div class="flex flex-wrap gap-2">
+            <select id="filtroDocenteCarga" onchange="renderTablaCarga()" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white font-semibold max-w-[220px]">
+              <option value="">Todos los docentes</option>
+            </select>
+            <input type="text" id="filtroCargaTxt" onkeyup="renderTablaCarga()" placeholder="Buscar materia o curso..."
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+          </div>
         </div>
 
         <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
@@ -483,23 +509,128 @@
       document.getElementById('textoTablaCarga').textContent = 'Las que asignó coordinación y las que usted agregó';
       document.getElementById('ayudaMaterias').classList.remove('hidden');
       document.querySelector('#formCarga button[type=submit]').textContent = 'Agregar a mis materias';
+      document.getElementById('caDocenteSel').classList.add('hidden');
       const doc = document.getElementById('caDocente');
+      doc.classList.remove('hidden');
       doc.value = MI_NOMBRE();
       doc.readOnly = true;
+      document.getElementById('filtroDocenteCarga').classList.add('hidden');
+    }
+
+    // ---- Formulario de carga: docente -> materia -> varios cursos a la vez
+    let cursosExtraCarga = [];
+    const ordenNat = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' });
+
+    function docenteFormCarga() {
+      if (currentRole === 'docente') return MI_NOMBRE();
+      const sel = document.getElementById('caDocenteSel').value;
+      return sel === '__otro' ? document.getElementById('caDocente').value.trim() : sel;
+    }
+
+    function cambiarDocenteCarga() {
+      const sel = document.getElementById('caDocenteSel').value;
+      const otro = document.getElementById('caDocente');
+      otro.classList.toggle('hidden', sel !== '__otro');
+      if (sel === '__otro') otro.focus();
+      const nombre = docenteFormCarga();
+      const resumen = document.getElementById('resumenDocenteCarga');
+      const suya = cargaAcademica.filter(c => mismoNombre(c.docente_nombre, nombre));
+      if (nombre && sel !== '__otro') {
+        const horas = suya.reduce((t, c) => t + (parseInt(c.intensidad_horaria, 10) || 0), 0);
+        const materias = new Set(suya.map(c => c.asignatura.toUpperCase())).size;
+        resumen.innerHTML = suya.length
+          ? `Ya tiene <strong>${materias} materia(s)</strong> en <strong>${suya.length} curso(s)</strong> · <strong>${horas} h</strong> semanales. Agregue otra materia o más cursos.`
+          : 'Aún no tiene materias asignadas. Agregue la primera.';
+        resumen.classList.remove('hidden');
+        document.getElementById('filtroDocenteCarga').value = nombre;
+      } else {
+        resumen.classList.add('hidden');
+        document.getElementById('filtroDocenteCarga').value = '';
+      }
+      renderCursosCarga();
+      renderTablaCarga();
+    }
+
+    function sugerirAreaCarga() {
+      const asig = document.getElementById('caAsignatura').value.trim();
+      const area = document.getElementById('caArea');
+      const previa = cargaAcademica.find(c => mismoNombre(c.asignatura, asig));
+      if (previa && !area.value.trim()) area.value = previa.area;
+      if (previa && previa.intensidad_horaria) document.getElementById('caIhs').value = previa.intensidad_horaria;
+      renderCursosCarga();
+    }
+
+    function cursosDisponiblesCarga() {
+      return [...new Set([
+        ...directorioEstudiantes.map(e => e.curso),
+        ...cargaAcademica.map(c => c.curso),
+        ...cursosExtraCarga
+      ].filter(Boolean).map(c => String(c).trim()))].sort(ordenNat);
+    }
+
+    // Casillas de cursos: muestra quién dicta ya esa materia en cada curso
+    function renderCursosCarga() {
+      const cont = document.getElementById('caCursos');
+      if (!cont) return;
+      const marcados = new Set([...cont.querySelectorAll('input:checked')].map(x => x.value));
+      const asig = document.getElementById('caAsignatura').value.trim();
+      const nombre = docenteFormCarga();
+      const cursos = cursosDisponiblesCarga();
+      if (!cursos.length) {
+        cont.innerHTML = '<p class="text-[11px] text-slate-400 p-1">No hay cursos todavía. Escriba uno abajo y pulse "+ Agregar".</p>';
+        return;
+      }
+      const esc = Suite.esc;
+      cont.innerHTML = `<div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">${cursos.map(curso => {
+        const ya = asig && cargaAcademica.find(c => c.curso === curso && mismoNombre(c.asignatura, asig));
+        const mia = ya && mismoNombre(ya.docente_nombre, nombre);
+        const titulo = ya ? (mia ? 'Ya la tiene asignada' : `La dicta ${ya.docente_nombre}`) : '';
+        return `<label title="${esc(titulo)}" class="flex items-center gap-1.5 rounded-md border px-2 py-1 cursor-pointer ${mia ? 'bg-emerald-50 border-emerald-300' : ya ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200 hover:border-blue-300'}">
+          <input type="checkbox" value="${esc(curso)}" ${marcados.has(curso) || mia ? 'checked' : ''} class="accent-blue-700">
+          <span class="font-bold text-blue-950">${esc(curso)}</span>
+          ${mia ? '<span class="text-emerald-700 text-[10px]">✓</span>' : ya ? '<span class="text-amber-700 text-[10px]">●</span>' : ''}
+        </label>`;
+      }).join('')}</div>
+      ${asig ? '<p class="text-[10px] text-slate-500 mt-1.5"><span class="text-emerald-700">✓</span> ya la tiene este docente · <span class="text-amber-700">●</span> la dicta otro docente (pase el mouse para ver quién)</p>' : ''}`;
+    }
+
+    function marcarCursosCarga(todos) {
+      document.querySelectorAll('#caCursos input').forEach(x => { x.checked = todos; });
+    }
+
+    function agregarCursoOtroCarga() {
+      const inp = document.getElementById('caCursoOtro');
+      const curso = inp.value.trim();
+      if (!curso) return;
+      if (!cursosExtraCarga.includes(curso)) cursosExtraCarga.push(curso);
+      renderCursosCarga();
+      const chk = [...document.querySelectorAll('#caCursos input')].find(x => x.value === curso);
+      if (chk) chk.checked = true;
+      inp.value = '';
     }
     // Catálogo de áreas, materias y docentes para escribir igual en todo el colegio
     async function actualizarCatalogos() {
       const unicos = arr => [...new Set(arr.filter(Boolean).map(x => String(x).trim()))].sort((a, b) => a.localeCompare(b, 'es'));
       document.getElementById('listaAreas').innerHTML = unicos(cargaAcademica.map(c => c.area)).map(a => `<option value="${Suite.esc(a)}">`).join('');
       document.getElementById('listaAsignaturas').innerHTML = unicos(cargaAcademica.map(c => c.asignatura)).map(a => `<option value="${Suite.esc(a)}">`).join('');
+      renderCursosCarga();
       if (currentRole !== 'coordinacion') return;
-      let nombres = [];
-      const s = Suite.sesion();
-      if (s && s.modo === 'cuentas') {
-        try { nombres = (await Suite.llamar('suite_admin_usuarios')).filter(u => u.tipo === 'personal' && u.activo).map(u => u.nombre); } catch (e) { /* sin permisos */ }
-      }
-      if (!nombres.length) nombres = await Suite.docentes();
-      document.getElementById('listaDocentesCarga').innerHTML = unicos(nombres).map(n => `<option value="${Suite.esc(n)}">`).join('');
+      // Solo docentes (sin rectoría ni orientación): cuentas con perfil docente + quienes ya tienen carga
+      let docentes = [];
+      try { docentes = await Suite.docentesPlataforma(); } catch (e) { /* sin conexión */ }
+      const nombres = unicos([...docentes.map(d => d.nombre), ...cargaAcademica.map(c => c.docente_nombre).filter(n => !/sin asignar/i.test(n || ''))]);
+      const sel = document.getElementById('caDocenteSel');
+      const previo = sel.value;
+      const horasDe = n => cargaAcademica.filter(c => mismoNombre(c.docente_nombre, n)).reduce((t, c) => t + (parseInt(c.intensidad_horaria, 10) || 0), 0);
+      sel.innerHTML = `<option value="">— Elija el docente —</option>` +
+        nombres.map(n => { const h = horasDe(n); return `<option value="${Suite.esc(n)}">${Suite.esc(n)}${h ? ` · ${h} h` : ''}</option>`; }).join('') +
+        `<option value="__otro">+ Otro docente (escribir nombre)</option>`;
+      if (previo && [...sel.options].some(o => o.value === previo)) sel.value = previo;
+      const filtro = document.getElementById('filtroDocenteCarga');
+      const fPrevio = filtro.value;
+      filtro.innerHTML = '<option value="">Todos los docentes</option>' + nombres.map(n => `<option value="${Suite.esc(n)}">${Suite.esc(n)}</option>`).join('');
+      if (fPrevio && nombres.includes(fPrevio)) filtro.value = fPrevio;
+      if (sel.value) cambiarDocenteCarga();
     }
     // En la planilla cada docente ve solo su carga (con cuentas individuales)
     function cargaVisible() {
@@ -567,55 +698,86 @@
     // =========================================================================
     async function guardarCarga(e) {
       e.preventDefault();
-      const nueva = {
+      const docenteNombre = docenteFormCarga();
+      const area = document.getElementById('caArea').value.trim();
+      let asignaturaTxt = document.getElementById('caAsignatura').value.trim();
+      // Misma escritura en todo el colegio: si la materia ya existe, se usa tal como está
+      const existente = cargaAcademica.find(c => mismoNombre(c.asignatura, asignaturaTxt));
+      if (existente) asignaturaTxt = existente.asignatura;
+      const ihs = parseInt(document.getElementById('caIhs').value, 10) || 4;
+      const cursos = [...document.querySelectorAll('#caCursos input:checked')].map(x => x.value);
+
+      if (!docenteNombre) { alert('Elija el docente.'); document.getElementById('caDocenteSel').focus(); return; }
+      if (!asignaturaTxt || !area) { alert('Escriba la asignatura y el área.'); return; }
+      if (!cursos.length) { alert('Marque al menos un curso donde el docente dicta esta materia.'); return; }
+
+      // Cursos donde la materia ya la dicta otro docente
+      const deOtro = cursos.map(curso => cargaAcademica.find(c => c.curso === curso && mismoNombre(c.asignatura, asignaturaTxt) && !mismoNombre(c.docente_nombre, docenteNombre))).filter(Boolean);
+      let cursosFinales = cursos;
+      if (deOtro.length) {
+        const lista = deOtro.map(c => `• ${c.curso}: ${c.docente_nombre}`).join('\n');
+        if (currentRole === 'docente') {
+          alert(`${asignaturaTxt} ya está asignada a otro docente en:\n${lista}\n\nEsos cursos no se agregan. Si debe cambiarse, pídalo a coordinación.`);
+          cursosFinales = cursos.filter(cu => !deOtro.some(c => c.curso === cu));
+        } else if (!confirm(`${asignaturaTxt} ya la dicta otro docente en:\n${lista}\n\n¿Pasar esos cursos a ${docenteNombre}?`)) {
+          cursosFinales = cursos.filter(cu => !deOtro.some(c => c.curso === cu));
+        }
+      }
+      if (currentRole === 'docente') {
+        const sinEst = cursosFinales.filter(cu => !directorioEstudiantes.some(e => e.curso === cu));
+        if (sinEst.length && !confirm(`No hay estudiantes en: ${sinEst.join(', ')}. ¿Guardar de todas formas?`)) return;
+      }
+      if (!cursosFinales.length) return;
+
+      const gradoManual = document.getElementById('caGrado').value;
+      const lote = cursosFinales.map(curso => ({
         colegio_id: COLEGIO_ID,
         anio: window.SUITE_CONFIG.ANIO_LECTIVO,
-        area: document.getElementById('caArea').value.trim(),
-        asignatura: document.getElementById('caAsignatura').value.trim(),
-        grado: document.getElementById('caGrado').value,
-        curso: document.getElementById('caCurso').value.trim(),
-        docente_nombre: document.getElementById('caDocente').value.trim(),
-        intensidad_horaria: parseInt(document.getElementById('caIhs').value, 10) || 4
-      };
-      if (currentRole === 'docente') {
-        nueva.docente_nombre = MI_NOMBRE();
-        nueva.origen = 'docente';
-        nueva.registrada_por = MI_NOMBRE();
-        const ocupada = cargaAcademica.find(c => c.curso === nueva.curso && mismoNombre(c.asignatura, nueva.asignatura) && !mismoNombre(c.docente_nombre, nueva.docente_nombre));
-        if (ocupada) { alert(`${nueva.asignatura} en el curso ${nueva.curso} ya está asignada a ${ocupada.docente_nombre}.\nSi debe cambiarse, pídalo a coordinación.`); return; }
-        if (!directorioEstudiantes.some(e => e.curso === nueva.curso) && !confirm(`No hay estudiantes en el curso ${nueva.curso}. ¿Guardar de todas formas?`)) return;
-      } else {
-        nueva.origen = 'coordinacion';
-        nueva.registrada_por = Suite.nombreUsuario();
-      }
+        area,
+        asignatura: asignaturaTxt,
+        grado: Suite.etiquetaGrado(curso) || gradoManual,
+        curso,
+        docente_nombre: docenteNombre,
+        intensidad_horaria: ihs,
+        origen: currentRole === 'docente' ? 'docente' : 'coordinacion',
+        registrada_por: Suite.nombreUsuario()
+      }));
 
       if (useCloud) {
         let { error } = await supabaseClient
           .from('notas_carga_academica')
-          .upsert([nueva], { onConflict: 'colegio_id,anio,curso,asignatura' });
+          .upsert(lote, { onConflict: 'colegio_id,anio,curso,asignatura' });
         if (error && error.code === 'PGRST204') {
           // La base aún no tiene las columnas nuevas (falta ejecutar 01_tablas_y_sincronizacion.sql)
-          delete nueva.origen; delete nueva.registrada_por;
-          ({ error } = await supabaseClient.from('notas_carga_academica').upsert([nueva], { onConflict: 'colegio_id,anio,curso,asignatura' }));
+          lote.forEach(r => { delete r.origen; delete r.registrada_por; });
+          ({ error } = await supabaseClient.from('notas_carga_academica').upsert(lote, { onConflict: 'colegio_id,anio,curso,asignatura' }));
         }
         if (error) { alert('Error guardando carga: ' + error.message); return; }
-        if (currentRole === 'docente') Suite.aviso(`${nueva.asignatura} (${nueva.curso}) agregada a sus materias.`, 'ok');
         await cargarDatosGlobales();
       } else {
-        nueva.id = 'ca-' + Date.now();
-        cargaAcademica = cargaAcademica.filter(c => !(c.curso === nueva.curso && c.asignatura.toLowerCase() === nueva.asignatura.toLowerCase()));
-        cargaAcademica.push(nueva);
+        lote.forEach((reg, i) => {
+          reg.id = 'ca-' + Date.now() + '-' + i;
+          cargaAcademica = cargaAcademica.filter(c => !(c.curso === reg.curso && c.asignatura.toLowerCase() === reg.asignatura.toLowerCase()));
+          cargaAcademica.push(reg);
+        });
         renderTablaCarga();
         poblarSelectorAreas();
       }
-      document.getElementById('caCurso').value = '';
-      document.getElementById('caCurso').focus();
+      Suite.aviso(`${asignaturaTxt} asignada a ${docenteNombre} en ${lote.length} curso(s): ${cursosFinales.join(', ')}.`, 'exito');
+      // Listo para la siguiente materia del mismo docente
+      document.getElementById('caAsignatura').value = '';
+      document.getElementById('caArea').value = '';
+      cursosExtraCarga = [];
+      marcarCursosCarga(false);
+      if (currentRole === 'coordinacion') cambiarDocenteCarga(); else renderCursosCarga();
+      document.getElementById('caAsignatura').focus();
     }
 
     async function eliminarCarga(id) {
       if (!confirm('¿Eliminar esta asignación académica?')) return;
       if (useCloud) {
-        await supabaseClient.from('notas_carga_academica').delete().eq('id', id);
+        const { error } = await supabaseClient.from('notas_carga_academica').delete().eq('id', id);
+        if (error) { alert('No se pudo eliminar: ' + error.message); return; }
         await cargarDatosGlobales();
       } else {
         cargaAcademica = cargaAcademica.filter(c => c.id !== id);
@@ -650,11 +812,12 @@
           anio: window.SUITE_CONFIG.ANIO_LECTIVO,
           area: String(r.area || 'Área').trim(),
           asignatura: String(r.asignatura || r.area || 'Asignatura').trim(),
-          grado: String(r.grado || 'Séptimo (7°)').trim(),
+          grado: String(r.grado || Suite.etiquetaGrado(r.curso) || 'Séptimo (7°)').trim(),
           curso: String(r.curso || '').trim(),
           docente_nombre: String(r.docente || '').trim(),
           intensidad_horaria: Number(r.ihs || 4)
-        }));
+        })).filter(r => r.curso && r.docente_nombre);
+        if (!lote.length) { alert('El archivo no tiene filas con curso y docente.'); return; }
 
         if (useCloud) {
           const clean = lote.map(({ id, ...rest }) => rest);
@@ -679,13 +842,17 @@
 
     function renderTablaCarga() {
       const q = (document.getElementById('filtroCargaTxt')?.value || '').toLowerCase();
-      const base = currentRole === 'docente' ? cargaAcademica.filter(c => mismoNombre(c.docente_nombre, MI_NOMBRE())) : cargaAcademica;
+      const fDoc = currentRole === 'coordinacion' ? (document.getElementById('filtroDocenteCarga')?.value || '') : '';
+      const base = currentRole === 'docente'
+        ? cargaAcademica.filter(c => mismoNombre(c.docente_nombre, MI_NOMBRE()))
+        : cargaAcademica.filter(c => !fDoc || mismoNombre(c.docente_nombre, fDoc));
+      const txt = v => String(v || '').toLowerCase();
       const lista = base.filter(c =>
-        c.area.toLowerCase().includes(q) ||
-        c.asignatura.toLowerCase().includes(q) ||
-        c.curso.toLowerCase().includes(q) ||
-        c.docente_nombre.toLowerCase().includes(q)
-      );
+        txt(c.area).includes(q) ||
+        txt(c.asignatura).includes(q) ||
+        txt(c.curso).includes(q) ||
+        txt(c.docente_nombre).includes(q)
+      ).sort((a, b) => txt(a.docente_nombre).localeCompare(txt(b.docente_nombre), 'es') || txt(a.asignatura).localeCompare(txt(b.asignatura), 'es') || ordenNat(a.curso, b.curso));
 
       const tbody = document.getElementById('tablaCargaBody');
       if (!lista.length) {
@@ -695,7 +862,25 @@
 
       const esc = Suite.esc;
       const puedeEliminar = c => currentRole === 'coordinacion' || (c.origen === 'docente' && mismoNombre(c.docente_nombre, MI_NOMBRE()));
-      tbody.innerHTML = lista.map(c => `
+      // Agrupado por docente: su carga completa y el total de horas
+      const grupos = [];
+      lista.forEach(c => {
+        const g = grupos[grupos.length - 1];
+        if (g && mismoNombre(g.docente, c.docente_nombre)) g.filas.push(c); else grupos.push({ docente: c.docente_nombre, filas: [c] });
+      });
+      const encabezado = g => {
+        const total = cargaAcademica.filter(c => mismoNombre(c.docente_nombre, g.docente));
+        const horas = total.reduce((t, c) => t + (parseInt(c.intensidad_horaria, 10) || 0), 0);
+        const materias = new Set(total.map(c => txt(c.asignatura))).size;
+        const btn = currentRole === 'coordinacion'
+          ? `<button onclick="asignarADocente(this.dataset.doc)" data-doc="${esc(g.docente)}" class="text-blue-700 hover:underline font-bold normal-case">+ Asignar más</button>` : '';
+        return `<tr class="bg-blue-50/70 border-t-2 border-blue-100"><td colspan="5" class="px-2.5 py-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-blue-950">👩‍🏫 ${esc(g.docente || 'Sin docente')}</span>
+            <span class="text-[11px] text-slate-600">${materias} materia(s) · ${total.length} curso(s) · <strong class="text-blue-900">${horas} h/semana</strong> ${btn}</span>
+          </div></td></tr>`;
+      };
+      tbody.innerHTML = grupos.map(g => encabezado(g) + g.filas.map(c => `
         <tr class="hover:bg-slate-50">
           <td class="p-2.5">
             <p class="font-bold text-blue-950">${esc(c.asignatura)}</p>
@@ -712,7 +897,17 @@
             ${puedeEliminar(c) ? `<button onclick="eliminarCarga('${esc(c.id)}')" class="text-red-600 hover:underline font-bold">Eliminar</button>` : '<span class="text-[11px] text-slate-400">Asignada por coordinación</span>'}
           </td>
         </tr>
-      `).join('');
+      `).join('')).join('');
+    }
+
+    // Desde la tabla: preparar el formulario para asignarle otra materia a ese docente
+    function asignarADocente(nombre) {
+      const sel = document.getElementById('caDocenteSel');
+      if (![...sel.options].some(o => o.value === nombre)) sel.insertAdjacentHTML('beforeend', `<option value="${Suite.esc(nombre)}">${Suite.esc(nombre)}</option>`);
+      sel.value = nombre;
+      cambiarDocenteCarga();
+      document.getElementById('caAsignatura').focus();
+      document.getElementById('formCarga').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     // =========================================================================

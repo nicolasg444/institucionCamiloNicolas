@@ -2585,6 +2585,88 @@
       };
     }
 
+    // =========================================================================
+    // CATÁLOGO DESDE LA CARGA ACADÉMICA (Notas): asignaturas, grados y cursos
+    // Las materias que coordinación crea en la carga académica aparecen aquí solas.
+    // =========================================================================
+    let cargaEval = [];
+    const normEval = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+    const ordenEval = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" });
+    const gradoEval = c => {
+      const m = /\((\d+)°\)/.exec(c.grado || "");
+      if (m) return m[1] + "°";
+      if (/transici/i.test(c.grado || "")) return "Transición";
+      if (/jard/i.test(c.grado || "")) return "Jardín";
+      const g = window.Suite ? Suite.gradoDeCurso(c.curso) : "";
+      return g ? g + "°" : "";
+    };
+    function cargaPropiaEval() {
+      if (!docenteActual || docenteActual.rol === "admin") return cargaEval;
+      const mia = cargaEval.filter(c => normEval(c.docente_nombre) === normEval(docenteActual.nombre));
+      return mia.length ? mia : cargaEval;
+    }
+
+    async function cargarCatalogoEvaluaciones() {
+      try {
+        const colegio = encodeURIComponent((window.getColegioId && window.getColegioId()) || (window.Suite && Suite.colegioId()) || "");
+        const anio = encodeURIComponent((window.SUITE_CONFIG || {}).ANIO_LECTIVO || "");
+        const filas = await supabaseFetch(`notas_carga_academica?colegio_id=eq.${colegio}&anio=eq.${anio}&select=asignatura,area,grado,curso,docente_nombre`);
+        cargaEval = Array.isArray(filas) ? filas : [];
+      } catch (e) { cargaEval = []; }
+      const sel = document.getElementById("cr-asignatura");
+      const previo = sel.value;
+      const propias = [...new Set(cargaPropiaEval().map(c => String(c.asignatura || "").trim()).filter(Boolean))].sort(ordenEval);
+      if (!propias.length) return; // sin carga académica: se conserva la lista base
+      const otras = [...new Set(cargaEval.map(c => String(c.asignatura || "").trim()).filter(Boolean))]
+        .filter(a => !propias.some(p => normEval(p) === normEval(a))).sort(ordenEval);
+      const esDoc = docenteActual && docenteActual.rol !== "admin";
+      sel.innerHTML = '<option value="">-- Seleccionar --</option>' +
+        (esDoc && otras.length ? '<optgroup label="Mis asignaturas">' : "") +
+        propias.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("") +
+        (esDoc && otras.length ? "</optgroup>" : "") +
+        (otras.length ? '<optgroup label="Otras del colegio">' + otras.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("") + "</optgroup>" : "") +
+        '<option value="Otra">Otra</option>';
+      if (previo && [...sel.options].some(o => o.value === previo)) sel.value = previo;
+      actualizarGradosEval();
+    }
+
+    function filasEval(asig, grado) {
+      const base = cargaPropiaEval().filter(c => !asig || normEval(c.asignatura) === normEval(asig));
+      const filas = base.length ? base : cargaEval.filter(c => !asig || normEval(c.asignatura) === normEval(asig));
+      return filas.filter(c => !grado || gradoEval(c) === grado);
+    }
+
+    function actualizarGradosEval() {
+      if (!cargaEval.length) return;
+      const sel = document.getElementById("cr-grado");
+      const previo = sel.value;
+      const grados = [...new Set(filasEval(document.getElementById("cr-asignatura").value).map(gradoEval).filter(Boolean))].sort(ordenEval);
+      const lista = grados.length ? grados : ["6°", "7°", "8°", "9°", "10°", "11°"];
+      sel.innerHTML = '<option value="">-- Seleccionar --</option>' + lista.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+      if (previo && lista.includes(previo)) sel.value = previo;
+      else if (lista.length === 1) sel.value = lista[0];
+      sugerirCursosEval();
+    }
+
+    // Llena "Cursos habilitados" con los cursos donde se dicta la materia en ese grado
+    let cursosAutoEval = "";
+    function sugerirCursosEval() {
+      const inp = document.getElementById("cr-cursos");
+      const asig = document.getElementById("cr-asignatura").value;
+      const grado = document.getElementById("cr-grado").value;
+      if (!asig || !grado || !cargaEval.length) return;
+      if (inp.value.trim() && inp.value !== cursosAutoEval) return; // lo escribió el docente: no se toca
+      const cursos = [...new Set(filasEval(asig, grado).map(c => String(c.curso).trim()))].sort(ordenEval);
+      cursosAutoEval = cursos.join(", ");
+      inp.value = cursosAutoEval;
+    }
+
+    function conectarCatalogoEval() {
+      document.getElementById("cr-asignatura")?.addEventListener("change", actualizarGradosEval);
+      document.getElementById("cr-grado")?.addEventListener("change", sugerirCursosEval);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", conectarCatalogoEval); else conectarCatalogoEval();
+
     function abrirLoginDocente() {
       if (docenteActual) {
         mostrarVista("vista-docente");
@@ -2611,6 +2693,7 @@
       actualizarAlertaClaveSupabase();
       mostrarVista("vista-docente");
       limpiarFormularioCrear(true);
+      cargarCatalogoEvaluaciones();
       cambiarTabDocente("crear");
       mostrarToast(`Bienvenido(a), ${docente.nombre}.`, "ok");
     }

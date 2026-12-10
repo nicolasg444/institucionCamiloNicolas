@@ -43,8 +43,8 @@
       titulo: 'Usuarios y accesos', descripcion: 'Cuentas del personal, estudiantes con acceso para sus familias y contraseñas.',
       roles: ['directivo'] },
     { codigo: 'HOR', archivo: 'horarios.html', grupo: GRUPOS[0], icono: 'clock',
-      titulo: 'Horarios', descripcion: 'Asignación académica, franjas por curso y disponibilidad docente.',
-      roles: ['directivo'] },
+      titulo: 'Horarios', descripcion: 'Asignación académica, franjas por curso y disponibilidad docente. Los docentes consultan su horario.',
+      roles: ['directivo', 'docente'] },
     { codigo: 'CAR', archivo: 'cartera.html', grupo: GRUPOS[0], icono: 'wallet',
       titulo: 'Cartera y pagos', descripcion: 'Estados de cuenta, mensualidades y registro de pagos.',
       roles: ['directivo', 'acudiente'] },
@@ -180,6 +180,47 @@
     var c = String(curso || '').replace(/\D/g, '');
     if (c.length >= 3) return String(parseInt(c.slice(0, c.length - 2), 10));
     return c || '';
+  }
+
+  /** Nombre del grado como lo usa la carga académica: '703' -> 'Séptimo (7°)'. '' si no se deduce. */
+  var NOMBRES_GRADO = ['Transición', 'Primero (1°)', 'Segundo (2°)', 'Tercero (3°)', 'Cuarto (4°)', 'Quinto (5°)',
+    'Sexto (6°)', 'Séptimo (7°)', 'Octavo (8°)', 'Noveno (9°)', 'Décimo (10°)', 'Undécimo (11°)'];
+  function etiquetaGrado(curso) {
+    var c = String(curso || '').replace(/\D/g, '');
+    if (c.length < 3) return '';
+    var n = parseInt(c.slice(0, c.length - 2), 10);
+    return (n >= 0 && n <= 11) ? NOMBRES_GRADO[n] : '';
+  }
+
+  /**
+   * Carga académica del año (Notas): la fuente única de asignaturas, cursos y docentes
+   * que usan Notas, Horarios y Evaluaciones.
+   */
+  function cargaAcademica() {
+    var cliente = db();
+    if (!cliente) return Promise.resolve([]);
+    return cliente.from('notas_carga_academica').select('*')
+      .eq('colegio_id', colegioId()).eq('anio', CFG.ANIO_LECTIVO)
+      .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+  }
+
+  /**
+   * Docentes de la plataforma: cuentas con perfil docente (solo las ve un directivo)
+   * más los nombres que ya tienen carga académica. Sin rectoría ni orientación.
+   */
+  function docentesPlataforma() {
+    var s = sesion();
+    var cuentas = (s && s.modo === 'cuentas')
+      ? llamar('suite_admin_usuarios').then(function (us) {
+          return (us || []).filter(function (u) { return u.tipo === 'personal' && u.rol === 'docente' && u.activo !== false; });
+        }).catch(function () { return []; })
+      : Promise.resolve([]);
+    return Promise.all([cuentas, docentes()]).then(function (rs) {
+      var set = {};
+      rs[0].forEach(function (u) { var n = normalizarTexto(u.nombre); if (n) set[n.toUpperCase()] = { nombre: n, documento: u.documento || null, cuenta: true }; });
+      rs[1].forEach(function (n) { if (n && !/sin asignar/i.test(n) && !set[n.toUpperCase()]) set[n.toUpperCase()] = { nombre: n, documento: null, cuenta: false }; });
+      return Object.keys(set).sort(function (a, b) { return a.localeCompare(b, 'es'); }).map(function (k) { return set[k]; });
+    });
   }
 
   var cacheEstudiantes = null;
@@ -748,6 +789,10 @@
     cursos: cursos,
     docentes: docentes,
     gradoDeCurso: gradoDeCurso,
+    etiquetaGrado: etiquetaGrado,
+    NOMBRES_GRADO: NOMBRES_GRADO,
+    cargaAcademica: cargaAcademica,
+    docentesPlataforma: docentesPlataforma,
     aviso: aviso,
     esc: esc,
     nombreUsuario: function () { var s = sesion(); return s ? s.nombre : ''; },

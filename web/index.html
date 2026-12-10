@@ -113,7 +113,7 @@
       <div class="flex items-center gap-4">
         <div class="escudo flex items-center justify-center text-[#0b1733] font-extrabold text-sm" data-sigla></div>
         <div>
-          <p class="text-xs uppercase tracking-[.2em] text-amber-300 font-semibold"><span data-plataforma>SIGEAD</span> · Plataforma institucional</p>
+          <p class="text-xs uppercase tracking-[.2em] text-amber-300 font-semibold"><span data-plataforma>NexoAula</span> · Plataforma institucional</p>
           <h1 class="text-xl font-bold" data-institucion></h1>
         </div>
       </div>
@@ -140,7 +140,7 @@
         <div class="lg:hidden flex items-center gap-3 mb-8">
           <div class="escudo !w-11 !h-12 flex items-center justify-center text-[#0b1733] font-extrabold text-[10px]" data-sigla></div>
           <div>
-            <p class="text-[11px] uppercase tracking-[.18em] text-slate-500 font-semibold"><span data-plataforma>SIGEAD</span> · Plataforma institucional</p>
+            <p class="text-[11px] uppercase tracking-[.18em] text-slate-500 font-semibold"><span data-plataforma>NexoAula</span> · Plataforma institucional</p>
             <h1 class="text-base font-bold text-slate-900" data-institucion></h1>
           </div>
         </div>
@@ -563,8 +563,8 @@
       // Datos institucionales en la interfaz
       // ---------------------------------------------------------------------
       document.querySelectorAll('[data-institucion]').forEach(el => el.textContent = CFG.NOMBRE_INSTITUCION);
-      document.querySelectorAll('[data-plataforma]').forEach(el => el.textContent = CFG.PLATAFORMA || 'SIGEAD');
-      document.title = `${CFG.PLATAFORMA || 'SIGEAD'} · ${CFG.NOMBRE_INSTITUCION}`;
+      document.querySelectorAll('[data-plataforma]').forEach(el => el.textContent = CFG.PLATAFORMA || 'NexoAula');
+      document.title = `${CFG.PLATAFORMA || 'NexoAula'} · ${CFG.NOMBRE_INSTITUCION}`;
       // Soporte por WhatsApp
       if (CFG.SOPORTE_WHATSAPP) {
         const wa = 'https://wa.me/' + String(CFG.SOPORTE_WHATSAPP).replace(/\D/g, '') + '?text=' + encodeURIComponent(CFG.SOPORTE_MENSAJE || 'Hola, necesito ayuda con la plataforma.');
@@ -637,7 +637,7 @@
         document.getElementById('formOlvido').classList.toggle('hidden', panel !== 'olvido');
         document.getElementById('formRestablecer').classList.toggle('hidden', panel !== 'restablecer');
         const textos = {
-          login: ['Bienvenido a NexoAula','Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          login: ['Bienvenido a NexoAula', 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
           activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
           registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.'],
           emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.'],

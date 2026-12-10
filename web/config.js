@@ -16,11 +16,11 @@ window.SUITE_CONFIG = {
   LEMA: 'Virtud, Ciencia, Libertad',
   CIUDAD: 'Bogotá D.C.',
   // Nombre de la plataforma (aparece en el inicio de sesión)
-  PLATAFORMA: 'SIGEAD',
+  PLATAFORMA: 'NexoAula',
   // Soporte por WhatsApp (solo lo ve el personal del colegio, no las familias).
   // Número con indicativo, solo dígitos. Si se deja vacío, el botón no aparece.
   SOPORTE_WHATSAPP: '573124947855',
-  SOPORTE_MENSAJE: 'Hola, necesito ayuda con la plataforma SIGEAD.',
+  SOPORTE_MENSAJE: 'Hola, necesito ayuda con la plataforma NexoAula.',
 
   // --- Datos académicos compartidos por todos los módulos --------------------
   ANIO_LECTIVO: 2026,

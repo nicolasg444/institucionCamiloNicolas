@@ -519,6 +519,8 @@
           supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true })
         ]);
 
+        const fallo = cRes.error || aRes.error || dirRes.error;
+        if (fallo) Suite.aviso('No se pudieron cargar todos los datos de convivencia: ' + fallo.message, 'error');
         casos = cRes.data || [];
         actas = aRes.data || [];
         directorioEstudiantes = (dirRes.data || []).map(e => ({
@@ -538,6 +540,7 @@
         casos = [...DEMO_CASOS];
         actas = [...DEMO_ACTAS];
       }
+      sugerirCodigos();
       renderCasos();
       actualizarSelectActas();
     }
@@ -591,17 +594,55 @@
         hash_integridad: null
       };
 
+      // Un expediente nunca se sobrescribe: si el código ya existe se pide otro.
+      if (casos.some(c => (c.codigo_caso || '').toUpperCase() === nuevo.codigo_caso.toUpperCase())) {
+        alert(`Ya existe un caso con el código ${nuevo.codigo_caso}. Use otro código (se sugiere ${siguienteCodigo(casos.map(c => c.codigo_caso), 'CEC', 3)}).`);
+        return;
+      }
+
       if (useCloud) {
-        const { error } = await supabaseClient.from('ley1620_casos').upsert([nuevo], { onConflict: 'colegio_id,codigo_caso' });
+        const previo = await supabaseClient.from('ley1620_casos').select('id')
+          .eq('colegio_id', COLEGIO_ID).eq('codigo_caso', nuevo.codigo_caso).limit(1);
+        if (previo.error) { alert('Error guardando caso: ' + previo.error.message); return; }
+        if (previo.data && previo.data.length) {
+          await cargarDatos();
+          alert(`Ya existe un caso con el código ${nuevo.codigo_caso}. Se sugirió un código nuevo; revíselo y guarde de nuevo.`);
+          return;
+        }
+        const { error } = await supabaseClient.from('ley1620_casos').insert([nuevo]);
         if (error) { alert('Error guardando caso: ' + error.message); return; }
+        document.getElementById('formCaso').reset();
         await cargarDatos();
       } else {
         nuevo.id = 'caso-' + Date.now();
         casos.unshift(nuevo);
+        document.getElementById('formCaso').reset();
         renderCasos();
+        sugerirCodigos();
       }
-      document.getElementById('formCaso').reset();
       document.getElementById('cFecha').valueAsDate = new Date();
+      Suite.aviso(`Caso ${nuevo.codigo_caso} abierto en la ruta de atención.`, 'exito');
+    }
+
+    // Numeración automática: CEC-2026-001, CEC-2026-002… y ACTA-CEC-2026-01…
+    function siguienteCodigo(codigos, prefijo, digitos) {
+      const anio = new Date().getFullYear();
+      const re = new RegExp(`^${prefijo}-${anio}-(\\d+)$`, 'i');
+      const max = codigos.reduce((m, c) => {
+        const r = re.exec(String(c || '').trim());
+        return r ? Math.max(m, parseInt(r[1], 10)) : m;
+      }, 0);
+      return `${prefijo}-${anio}-${String(max + 1).padStart(digitos, '0')}`;
+    }
+
+    function sugerirCodigos() {
+      const inCaso = document.getElementById('cCodigo');
+      const inActa = document.getElementById('aNumero');
+      const codCaso = siguienteCodigo(casos.map(c => c.codigo_caso), 'CEC', 3);
+      const codActa = siguienteCodigo(actas.map(a => a.numero_acta), 'ACTA-CEC', 2);
+      // defaultValue: al limpiar el formulario se conserva el código sugerido
+      inCaso.defaultValue = codCaso; inCaso.value = codCaso;
+      inActa.defaultValue = codActa; inActa.value = codActa;
     }
 
     function abrirModalFirmas(id) {
@@ -659,7 +700,8 @@
       const updatedPasos = { ...caso.pasos_protocolo, [pasoKey]: !caso.pasos_protocolo[pasoKey] };
 
       if (useCloud) {
-        await supabaseClient.from('ley1620_casos').update({ pasos_protocolo: updatedPasos }).eq('id', id);
+        const { error } = await supabaseClient.from('ley1620_casos').update({ pasos_protocolo: updatedPasos }).eq('id', id);
+        if (error) { alert('No se pudo actualizar el paso del protocolo: ' + error.message); return; }
         await cargarDatos();
       } else {
         caso.pasos_protocolo = updatedPasos;
@@ -687,7 +729,8 @@
       const hash = await calcularHashSHA256(cadenaCanonical);
 
       if (useCloud) {
-        await supabaseClient.from('ley1620_casos').update({ estado_caso: 'Cerrado y Sellado', hash_integridad: hash }).eq('id', id);
+        const { error } = await supabaseClient.from('ley1620_casos').update({ estado_caso: 'Cerrado y Sellado', hash_integridad: hash }).eq('id', id);
+        if (error) { alert('No se pudo sellar el caso: ' + error.message); return; }
         await cargarDatos();
       } else {
         caso.estado_caso = 'Cerrado y Sellado';
@@ -822,17 +865,34 @@
 
       payload.hash_acta = await calcularHashSHA256(JSON.stringify(payload));
 
+      // Un acta firmada nunca se sobrescribe: si el número ya existe se pide otro.
+      if (actas.some(a => (a.numero_acta || '').toUpperCase() === payload.numero_acta.toUpperCase())) {
+        alert(`Ya existe el acta ${payload.numero_acta}. Use otro número (se sugiere ${siguienteCodigo(actas.map(a => a.numero_acta), 'ACTA-CEC', 2)}).`);
+        return;
+      }
+
       if (useCloud) {
-        const { error } = await supabaseClient.from('ley1620_actas_comite').upsert([payload], { onConflict: 'colegio_id,numero_acta' });
+        const previo = await supabaseClient.from('ley1620_actas_comite').select('id')
+          .eq('colegio_id', COLEGIO_ID).eq('numero_acta', payload.numero_acta).limit(1);
+        if (previo.error) { alert('Error guardando acta: ' + previo.error.message); return; }
+        if (previo.data && previo.data.length) {
+          await cargarDatos();
+          alert(`Ya existe el acta ${payload.numero_acta}. Se sugirió un número nuevo; revíselo y guarde de nuevo.`);
+          return;
+        }
+        const { error } = await supabaseClient.from('ley1620_actas_comite').insert([payload]);
         if (error) { alert('Error guardando acta: ' + error.message); return; }
+        document.getElementById('formActa').reset();
         await cargarDatos();
       } else {
         payload.id = 'acta-' + Date.now();
         actas.unshift(payload);
+        document.getElementById('formActa').reset();
         actualizarSelectActas();
+        sugerirCodigos();
       }
+      Suite.aviso(`Acta ${payload.numero_acta} guardada.`, 'exito');
 
-      document.getElementById('formActa').reset();
       pads.rectoria.clear();
       pads.orientacion.clear();
       pads.coordinacion.clear();

@@ -279,6 +279,8 @@ select pg_temp.suite_unico('notas_carga_uq',                       'notas_carga_
 select pg_temp.suite_unico('notas_calificaciones_uq',              'notas_calificaciones',      'colegio_id, anio, curso, periodo, asignatura, documento_estudiante');
 select pg_temp.suite_unico('sigae_asistencia_uq',                  'sigae_asistencia',          'colegio_id, fecha, curso, asignatura, bloque, documento_estudiante');
 select pg_temp.suite_unico('obs_directores_colegio_grupo_uq',      'obs_directores_grupo',      'colegio_id, grupo');
+select pg_temp.suite_unico('ley1620_casos_codigo_uq',              'ley1620_casos',             'colegio_id, codigo_caso');
+select pg_temp.suite_unico('ley1620_actas_numero_uq',              'ley1620_actas_comite',      'colegio_id, numero_acta');
 
 -- ---------------------------------------------------------------------
 -- 4. SINCRONIZACIÓN AUTOMÁTICA ENTRE COLUMNAS Y MÓDULOS

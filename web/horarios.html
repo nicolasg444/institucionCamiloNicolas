@@ -385,14 +385,21 @@
       <div id="modal-opciones" class="space-y-2"></div>
       <details id="crear-aqui" class="bg-blue-50/70 border border-blue-200 rounded-lg p-3">
         <summary class="text-xs font-bold text-blue-900 cursor-pointer">＋ Crear una clase nueva en este espacio</summary>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-xs">
-          <div class="sm:col-span-2">
-            <label class="block font-semibold text-slate-600 mb-1">Docente</label>
-            <select id="ca-docente" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs">
+          <p class="sm:col-span-2 text-[11px] text-blue-900">Si el curso, el área, la materia o el docente no existen, se crean aquí mismo y quedan en la <strong>carga académica de Notas</strong>.</p>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">1. Curso</label>
+            <select id="ca-curso" onchange="document.getElementById('ca-curso-nuevo').classList.toggle('hidden', this.value !== '__nuevo'); if (this.value === '__nuevo') document.getElementById('ca-curso-nuevo').focus()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
+            <input id="ca-curso-nuevo" placeholder="Número del curso, ej. 703" class="hidden mt-1.5 w-full border border-blue-300 rounded-lg px-2.5 py-2 bg-white" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-600 mb-1">Materia</label>
-            <input id="ca-materia" list="ca-lista-materias" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
+            <label class="block font-semibold text-slate-600 mb-1">2. Área</label>
+            <input id="ca-area" list="ca-lista-areas" placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
+            <datalist id="ca-lista-areas"></datalist>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">3. Materia</label>
+            <input id="ca-materia" list="ca-lista-materias" oninput="autollenarArea('ca-materia', 'ca-area')" onchange="autollenarArea('ca-materia', 'ca-area')" placeholder="Ej. Geometría" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
             <datalist id="ca-lista-materias"></datalist>
           </div>
           <div>
@@ -400,9 +407,9 @@
             <input id="ca-horas" type="number" min="1" max="20" value="4" title="Total semanal de esta materia en el curso. Aquí se pone 1 hora; las demás las puede ubicar a mano o con el generador." class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-600 mb-1">Curso</label>
-            <select id="ca-curso" onchange="document.getElementById('ca-curso-nuevo').classList.toggle('hidden', this.value !== '__nuevo')" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
-            <input id="ca-curso-nuevo" placeholder="Nombre del curso, ej. 703" class="hidden mt-1.5 w-full border border-blue-300 rounded-lg px-2.5 py-2 bg-white" />
+            <label class="block font-semibold text-slate-600 mb-1">4. Docente</label>
+            <select id="ca-docente" onchange="document.getElementById('ca-docente-nuevo').classList.toggle('hidden', this.value !== '__nuevo'); if (this.value === '__nuevo') document.getElementById('ca-docente-nuevo').focus()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white"></select>
+            <input id="ca-docente-nuevo" list="lista-personal" placeholder="Nombre completo del docente" class="hidden mt-1.5 w-full border border-blue-300 rounded-lg px-2.5 py-2 bg-white" />
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Aula</label>
@@ -955,6 +962,23 @@ function editarDocente(id, campo, valor) {
 
 function seleccionarDocente(id) { docenteSel = id; renderAsignacion(); }
 
+// Área de una materia: la guardada en la materia o en cualquiera de sus asignaciones
+function areaDeMateria(nombre) {
+  const a = state.asignaturas.find(x => norm(x.nombre) === norm(nombre));
+  if (!a) return '';
+  if (a.area) return a.area;
+  const c = state.cargas.find(x => x.asignatura_id === a.id && x.area);
+  return c ? c.area : '';
+}
+function areasConocidas() {
+  return [...new Set([...state.asignaturas.map(a => a.area), ...state.cargas.map(c => c.area)].filter(Boolean).map(a => String(a).trim()))].sort(ordenNatural);
+}
+function autollenarArea(idMateria, idArea) {
+  const area = areaDeMateria(document.getElementById(idMateria)?.value || '');
+  const inp = document.getElementById(idArea);
+  if (inp && area && !inp.value.trim()) inp.value = area;
+}
+
 function obtenerOCrearAsignatura(nombre) {
   let a = state.asignaturas.find(x => norm(x.nombre) === norm(nombre));
   if (!a) { a = { id: uid(), nombre, color_hex: PALETA[state.asignaturas.length % PALETA.length] }; state.asignaturas.push(a); }
@@ -968,15 +992,18 @@ function asignarCarga() {
   const horas = parseInt(document.getElementById('as-horas').value, 10);
   const bloque = BLOQUES[document.getElementById('as-bloque').value] || BLOQUES['hibrido-2'];
   const aulaPref = document.getElementById('as-aula').value || null;
+  const area = (document.getElementById('as-area')?.value || '').trim();
   if (!materia) return toast('Escriba la materia', 'warn');
+  if (!area) return toast('Escriba el área de la materia (ej. Matemáticas)', 'warn');
   if (!cursos.length) return toast('Marque al menos un curso', 'warn');
   if (!horas || horas < 1) return toast('Indique las horas semanales', 'warn');
   const asig = obtenerOCrearAsignatura(materia);
+  if (!asig.area) asig.area = area;
   let nuevas = 0; const ocupadas = []; const creadas = [];
   cursos.forEach(grupo_id => {
     const existente = state.cargas.find(c => c.asignatura_id === asig.id && c.grupo_id === grupo_id);
     if (existente) { ocupadas.push(`${grupo(grupo_id).nombre} (${docente(existente.docente_id)?.nombre || 'otro docente'})`); return; }
-    const nueva = { id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id, horas_semanales: horas,
+    const nueva = { id: uid(), docente_id: d.id, asignatura_id: asig.id, grupo_id, horas_semanales: horas, area,
       modalidad_bloque: bloque.modalidad_bloque, tamano_bloque: bloque.tamano_bloque, aula_preferida_id: aulaPref };
     state.cargas.push(nueva); creadas.push(nueva);
     nuevas++;
@@ -1128,10 +1155,15 @@ function renderPanelDocente() {
       <h4 class="font-bold text-blue-950 text-sm">+ Asignar materia</h4>
       ${!state.grupos.length ? `<div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-lg p-3 text-xs font-semibold">Primero agregue los cursos en <button onclick="cambiarTab('espacios')" class="underline">Cursos y aulas</button>.</div>` : `
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-        <div class="md:col-span-2">
+        <div>
           <label class="block font-semibold text-slate-600 mb-1">Materia</label>
-          <input id="as-materia" list="lista-materias" placeholder="Ej. Matemáticas" value="${esc(d.especialidad || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
+          <input id="as-materia" list="lista-materias" oninput="autollenarArea('as-materia', 'as-area')" onchange="autollenarArea('as-materia', 'as-area')" placeholder="Ej. Matemáticas" value="${esc(d.especialidad || '')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
           <datalist id="lista-materias">${materiasSugeridas.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Área</label>
+          <input id="as-area" list="lista-areas" placeholder="Ej. Matemáticas" value="${esc(areaDeMateria(d.especialidad || ''))}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
+          <datalist id="lista-areas">${areasConocidas().map(m => `<option value="${esc(m)}">`).join('')}</datalist>
         </div>
         <div>
           <label class="block font-semibold text-slate-600 mb-1">Horas por semana (cada curso)</label>
@@ -1192,7 +1224,7 @@ function filaNotasDeCarga(c) {
     anio: window.SUITE_CONFIG.ANIO_LECTIVO,
     curso: g.nombre,
     asignatura: a.nombre,
-    area: c.area || d.especialidad || a.nombre,
+    area: c.area || a.area || d.especialidad || a.nombre,
     grado: Suite.etiquetaGrado(g.nombre) || '',
     docente_nombre: d.nombre,
     intensidad_horaria: horasCarga(c),
@@ -1252,6 +1284,7 @@ async function sincronizarConNotas(silencioso) {
       if (!d && nomDoc) { d = { id: uid(), nombre: nomDoc, especialidad: f.area || '', tope_horas_semanales: 22, restricciones: {}, documento: null }; state.docentes.push(d); nD++; }
       if (!d) return;
       const asig = obtenerOCrearAsignatura(String(f.asignatura).trim());
+      if (f.area && !asig.area) asig.area = f.area;
       const horas = parseInt(f.intensidad_horaria, 10) || 2;
       let c = state.cargas.find(x => x.asignatura_id === asig.id && x.grupo_id === g.id);
       if (!c) {
@@ -1756,7 +1789,7 @@ function renderTablero() {
     return;
   }
   const esMio = vista.modo === 'docente' && vista.entidad === miDocenteId;
-  titulo.textContent = `${esMio ? 'Mi horario' : 'Horario: ' + nombreEntidad(vista.modo, vista.entidad)} — ${j.nombre}`;
+  titulo.textContent = esMio ? 'Mi horario' : 'Horario: ' + nombreEntidad(vista.modo, vista.entidad);
   const { html, ord, ext } = construirTabla(vista.modo, vista.entidad, j, true);
   if (!esDirectivo()) {
     document.getElementById('ayuda-tablero').textContent = miDocenteId
@@ -1831,13 +1864,19 @@ function prepararCrearAqui(f, abierto) {
   selDoc.innerHTML = [...state.docentes].sort((a, b) => ordenNatural(a.nombre, b.nombre)).map(d => {
     const ocupado = docenteOcupado(d.id, dia, f.id) || docenteTieneHoraExtra(d.id, dia, f.id);
     return `<option value="${d.id}" ${ocupado ? 'disabled' : ''}>${esc(d.nombre)}${ocupado ? ' (ocupado a esta hora)' : docenteBloqueado(d.id, dia, f.id) ? ' (marcado no disponible)' : ''}</option>`;
-  }).join('') || '<option value="">— No hay docentes: agréguelos en Asignación docente —</option>';
+  }).join('') + '<option value="__nuevo">＋ Nuevo docente…</option>';
   if (vista.modo === 'docente') selDoc.value = vista.entidad;
+  else if (!state.docentes.length) selDoc.value = '__nuevo';
   selDoc.disabled = vista.modo === 'docente';
+  document.getElementById('ca-docente-nuevo').value = '';
+  document.getElementById('ca-docente-nuevo').classList.toggle('hidden', selDoc.value !== '__nuevo');
 
   document.getElementById('ca-lista-materias').innerHTML = [...new Set(state.asignaturas.map(a => a.nombre))].sort(ordenNatural).map(m => `<option value="${esc(m)}">`).join('');
+  document.getElementById('ca-lista-areas').innerHTML = areasConocidas().map(a => `<option value="${esc(a)}">`).join('');
   const d = docente(selDoc.value);
   document.getElementById('ca-materia').value = d && d.especialidad ? d.especialidad : '';
+  document.getElementById('ca-area').value = '';
+  autollenarArea('ca-materia', 'ca-area');
 
   const selCurso = document.getElementById('ca-curso');
   const cursos = state.grupos.filter(g => g.jornada_id === f.jornada_id).sort((a, b) => ordenNatural(a.nombre, b.nombre));
@@ -1866,18 +1905,33 @@ function prepararCrearAqui(f, abierto) {
 function crearClaseAqui() {
   const { dia, franjaId } = contextoModal;
   const f = franja(franjaId);
-  const docId = document.getElementById('ca-docente').value;
+  let docId = document.getElementById('ca-docente').value;
   const materia = document.getElementById('ca-materia').value.trim();
+  const area = document.getElementById('ca-area').value.trim();
   const horas = Math.max(1, parseInt(document.getElementById('ca-horas').value, 10) || 1);
   let grupoId = document.getElementById('ca-curso').value;
   let aulaId = document.getElementById('ca-aula').value;
-  if (!docId) return toast('Primero agregue docentes en "Asignación docente"', 'warn');
-  if (!materia) return toast('Escriba la materia', 'warn');
+  if (grupoId === '__nuevo' && !document.getElementById('ca-curso-nuevo').value.trim()) return toast('1. Escriba el número del curso nuevo', 'warn');
+  if (!area) return toast('2. Escriba el área (ej. Matemáticas)', 'warn');
+  if (!materia) return toast('3. Escriba la materia', 'warn');
+  if (docId === '__nuevo') {
+    const nomDoc = document.getElementById('ca-docente-nuevo').value.trim();
+    if (!nomDoc) return toast('4. Escriba el nombre del docente nuevo', 'warn');
+    let dn = state.docentes.find(x => norm(x.nombre) === norm(nomDoc));
+    if (!dn) {
+      const cuenta = personalPlataforma.find(u => norm(u.nombre) === norm(nomDoc));
+      dn = { id: uid(), nombre: cuenta ? cuenta.nombre : nomDoc, especialidad: area, tope_horas_semanales: 22, restricciones: {}, documento: cuenta ? cuenta.documento : null };
+      state.docentes.push(dn);
+    }
+    docId = dn.id;
+  }
+  if (!docId) return toast('4. Elija el docente', 'warn');
 
   // Curso nuevo
   if (grupoId === '__nuevo') {
     const nombre = document.getElementById('ca-curso-nuevo').value.trim();
     if (!nombre) return toast('Escriba el nombre del curso nuevo', 'warn');
+    if (!/\d/.test(nombre) && !confirm(`¿"${nombre}" es un curso? Los cursos suelen escribirse con su número (ej. 703). Si es una materia, escríbala en "3. Materia".\n\n¿Crear el curso "${nombre}" de todas formas?`)) return;
     let g = state.grupos.find(x => norm(x.nombre) === norm(nombre));
     if (g && g.jornada_id !== f.jornada_id) return toast(`El curso ${g.nombre} ya existe en otra jornada`, 'warn');
     if (!g) { g = { id: uid(), nombre, jornada_id: f.jornada_id, aula_fija_id: null }; state.grupos.push(g); }
@@ -1902,10 +1956,12 @@ function crearClaseAqui() {
 
   // Asignación: se reutiliza si ya existe la materia en ese curso
   const asig = obtenerOCrearAsignatura(materia);
+  if (!asig.area) asig.area = area;
   let c = state.cargas.find(x => x.asignatura_id === asig.id && x.grupo_id === grupoId);
   if (c && c.docente_id !== docId) return toast(`${asig.nombre} en ${g.nombre} ya la dicta ${docente(c.docente_id)?.nombre}`, 'warn');
+  if (c) c.area = area;
   if (!c) {
-    c = { id: uid(), docente_id: docId, asignatura_id: asig.id, grupo_id: grupoId, horas_semanales: horas,
+    c = { id: uid(), docente_id: docId, asignatura_id: asig.id, grupo_id: grupoId, horas_semanales: horas, area,
       modalidad_bloque: horas >= 2 ? 'hibrido' : 'horas_sueltas', tamano_bloque: horas >= 2 ? 2 : 1, aula_preferida_id: aulaId && aulaId !== g?.aula_fija_id ? aulaId : null };
     state.cargas.push(c);
   } else if (ubicadasCarga(c) >= horasCarga(c)) {

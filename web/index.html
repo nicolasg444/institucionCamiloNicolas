@@ -119,12 +119,12 @@
       </div>
 
       <div class="max-w-lg">
-        <h2 class="entrada text-4xl xl:text-5xl font-extrabold leading-tight tracking-tight">Toda la gestión escolar <span class="text-amber-300">en un solo lugar.</span></h2>
-        <p class="entrada entrada-2 mt-4 text-slate-300 leading-relaxed">
+        <h2 id="marcaTitulo" class="entrada text-4xl xl:text-5xl font-extrabold leading-tight tracking-tight">Toda la gestión escolar <span class="text-amber-300">en un solo lugar.</span></h2>
+        <p id="marcaTexto" class="entrada entrada-2 mt-4 text-slate-300 leading-relaxed">
           Matrícula, notas, asistencia, convivencia, inclusión y comunicación con las familias,
           conectados a una misma base de datos y con un único inicio de sesión.
         </p>
-        <ul class="entrada entrada-3 mt-8 space-y-3 text-sm text-slate-200">
+        <ul id="marcaLista" class="entrada entrada-3 mt-8 space-y-3 text-sm text-slate-200">
           <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Un directorio de estudiantes compartido por todos los módulos</li>
           <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Permisos por perfil: directivos, orientación, docentes y familias</li>
           <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Acceso desde computador o celular, sin instalar nada</li>
@@ -151,7 +151,7 @@
         <p id="subtituloAcceso" class="text-sm text-slate-500 mt-1">Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.</p>
 
         <form id="formLogin" class="mt-7 space-y-5" novalidate>
-          <fieldset>
+          <fieldset id="grupoPerfiles">
             <legend class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Perfil</legend>
             <div id="perfiles" role="radiogroup" class="grid grid-cols-2 gap-2.5"></div>
           </fieldset>
@@ -578,11 +578,27 @@
       const destinoValido = /^[a-z0-9]+\.html(\?.*)?$/i.test(destino) ? destino : '';
 
       // ---------------------------------------------------------------------
+      // APP DE FAMILIAS (index.html?app=familias): enlace del QR y de la app instalada.
+      // Solo muestra el ingreso de familias: nada del personal del colegio.
+      // ---------------------------------------------------------------------
+      const APP_FAMILIAS = params.get('app') === 'familias';
+      if (APP_FAMILIAS) {
+        document.querySelector('link[rel="manifest"]')?.setAttribute('href', 'manifest-familias.json');
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+        const marca = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+        marca('marcaTitulo', 'Su colegio, <span class="text-amber-300">en su celular.</span>');
+        marca('marcaTexto', 'Comunicados, notas, asistencia y mensajes a los docentes de su hijo(a), en un solo lugar.');
+        marca('marcaLista', ['Comunicados y citaciones al instante', 'Notas, asistencia y observaciones de su hijo(a)', 'Escríbale al docente que necesite']
+          .map(t => `<li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>${t}</li>`).join(''));
+      }
+
+      // ---------------------------------------------------------------------
       // INICIO DE SESIÓN
       // ---------------------------------------------------------------------
       let perfilSel = 'docente';
       function normalizarPerfil() {
         const guardado = localStorage.getItem('suite_ultimo_perfil') || '';
+        if (APP_FAMILIAS) { perfilSel = MODO === 'cuentas' ? 'familia' : 'acudiente'; return; }
         if (MODO === 'cuentas') perfilSel = (guardado === 'familia' || guardado === 'acudiente') ? 'familia' : 'personal';
         else perfilSel = PERFILES.some(p => p.id === guardado) ? guardado : 'docente';
       }
@@ -596,6 +612,7 @@
             <span class="min-w-0"><span class="block text-sm font-bold">${p.titulo}</span>
             <span class="perfil-sub block text-[11px] text-slate-500 leading-snug mt-0.5">${p.sub}</span></span>
           </button>`).join('');
+        document.getElementById('grupoPerfiles').classList.toggle('hidden', APP_FAMILIAS);
         document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
           perfilSel = b.dataset.perfil;
           pintarPerfiles();
@@ -632,7 +649,7 @@
         document.getElementById('formOlvido').classList.toggle('hidden', panel !== 'olvido');
         document.getElementById('formRestablecer').classList.toggle('hidden', panel !== 'restablecer');
         const textos = {
-          login: ['Bienvenido a NexoAula', 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          login: ['Bienvenido a NexoAula', APP_FAMILIAS ? 'Portal de familias: ingrese con el documento del estudiante y su contraseña.' : 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
           activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
           registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.'],
           emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.'],
@@ -1180,7 +1197,13 @@
         document.getElementById('cargandoInicio').remove();
         const s = Suite.sesion();
         if (s && MODO === 'cuentas' && s.modo !== 'cuentas') localStorage.removeItem('suite_sesion_v1');
-        Suite.sesion() ? mostrarPortal() : mostrarLogin();
+        const actual = Suite.sesion();
+        // En la app de familias no se abre el portal del personal aunque haya una sesión abierta en el equipo
+        if (actual && APP_FAMILIAS && actual.rol !== 'acudiente') {
+          sessionStorage.setItem('suite_aviso_login', `Este equipo tiene abierta la sesión de ${actual.nombre} (personal del colegio). Para entrar como familia, ingrese con los datos de la familia.`);
+          mostrarLogin();
+        } else if (actual) mostrarPortal();
+        else mostrarLogin();
       });
     })();
   </script>

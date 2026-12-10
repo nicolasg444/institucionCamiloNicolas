@@ -68,7 +68,7 @@
       titulo: 'Evaluaciones y evaluaciones tipo Saber', descripcion: 'Pruebas por competencias en línea con resultados automáticos.',
       roles: ['directivo', 'docente'] },
     { codigo: 'EST', archivo: 'analizador.html', grupo: GRUPOS[1], icono: 'chart',
-      titulo: 'Analítica académica', descripcion: 'Consolidados P1–P4, promedios, dispersión y riesgo por curso.',
+      titulo: 'Analítica académica', descripcion: 'Consolidados por periodo, promedios, riesgo por curso e informe académico.',
       roles: ['directivo', 'orientacion', 'docente'] },
     { codigo: 'COM', archivo: 'comisiones.html', grupo: GRUPOS[1], icono: 'team',
       titulo: 'Comisiones de evaluación', descripcion: 'Análisis por curso, planes de mejoramiento y actas (Decreto 1290).',
@@ -552,7 +552,8 @@
     var s = sesion();
     var fin = function () {
       localStorage.removeItem(CLAVE_SESION);
-      location.href = PORTAL;
+      // Las familias vuelven a su propio ingreso (app de familias), no al del personal
+      location.href = (s && s.rol === 'acudiente') ? PORTAL + '?app=familias' : PORTAL;
     };
     var cliente = db();
     if (s && s.modo === 'cuentas' && cliente) {

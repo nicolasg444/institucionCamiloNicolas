@@ -14,6 +14,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -44,6 +45,10 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <button type="button" onclick="abrirQRFamilias()" id="btnAppFamilias" class="hidden text-xs bg-white text-blue-900 hover:bg-blue-50 font-bold px-3 py-1.5 rounded-lg items-center gap-1.5 transition shadow-sm">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+          <span>App para familias (QR)</span>
+        </button>
         <button type="button" onclick="solicitarPermisoNotificaciones()" id="btnNotif" class="text-xs bg-blue-800 hover:bg-blue-700 border border-blue-600 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
           <i data-lucide="bell-ring" class="w-4 h-4 text-amber-400"></i>
           <span>Activar Alertas</span>
@@ -63,6 +68,42 @@
     <button type="button" onclick="document.getElementById('toastNotificacion').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
   </div>
 
+  <!-- APP PARA FAMILIAS: CÓDIGO QR -->
+  <div id="modalQRFamilias" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4" onclick="if (event.target === this) cerrarQRFamilias()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-100">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-blue-700">App para familias</p>
+          <h3 class="text-lg font-extrabold text-slate-900 leading-tight">Código QR para descargar la app</h3>
+          <p class="text-xs text-slate-500 mt-1">Las familias lo escanean con la cámara del celular, instalan la app y entran solo a su portal de familias.</p>
+        </div>
+        <button type="button" onclick="cerrarQRFamilias()" class="text-slate-400 hover:text-slate-700 text-xl leading-none font-bold" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="mx-auto w-60 h-60 p-3 bg-white rounded-2xl border-2 border-slate-200 flex items-center justify-center">
+          <div id="qrFamilias" class="w-full h-full [&>svg]:w-full [&>svg]:h-full"></div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center gap-2">
+          <span id="enlaceFamilias" class="flex-1 min-w-0 truncate font-mono text-[11px] text-slate-700"></span>
+          <button type="button" onclick="copiarEnlacePadres()" class="shrink-0 text-xs font-bold text-blue-700 hover:underline">Copiar</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="imprimirAficheFamilias()" class="bg-blue-800 hover:bg-blue-900 text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5 shadow">
+            <i data-lucide="printer" class="w-4 h-4"></i> Imprimir afiche
+          </button>
+          <button type="button" onclick="descargarQRFamilias()" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> Descargar imagen
+          </button>
+        </div>
+        <ol class="text-[11px] text-slate-600 space-y-1 list-decimal pl-4">
+          <li>Imprima el afiche y péguelo en la entrada, la cartelera o el salón; o envíe la imagen por WhatsApp.</li>
+          <li>La familia escanea el código y toca <strong>“Instalar la app”</strong>.</li>
+          <li>Entra con el documento del estudiante. Solo verá lo de su hijo(a): nunca los módulos del personal.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
   <!-- CONTENEDOR PRINCIPAL -->
   <main class="flex-1 max-w-6xl w-full mx-auto p-4 flex flex-col justify-center">
 
@@ -75,8 +116,8 @@
           <h2 id="tituloDocenteActivo" class="text-lg font-extrabold text-slate-900">Docente</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="copiarEnlacePadres()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-800 px-3 py-1.5 rounded-xl font-bold border border-blue-200">
-            📲 Copiar enlace para familias
+          <button type="button" onclick="abrirQRFamilias()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-800 px-3 py-1.5 rounded-xl font-bold border border-blue-200 flex items-center gap-1.5">
+            <i data-lucide="qr-code" class="w-4 h-4"></i> App para familias (QR)
           </button>
           <div id="indicadorHorarioDocente" class="text-xs px-3 py-1.5 rounded-xl font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
             🟢 Horario Laboral Activo (06:30 - 14:30)
@@ -167,15 +208,27 @@
 
       <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
-          <i data-lucide="message-square" class="w-4 h-4 text-blue-700"></i> Escribir al Docente
+          <i data-lucide="message-square" class="w-4 h-4 text-blue-700"></i> Escribir a un docente
         </h3>
         <div id="avisoDesconexionAcudiente" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-xl text-xs">
           🌙 <b>Modo Desconexión Laboral Activo:</b> Tu mensaje quedará guardado y será entregado al docente mañana a las 6:30 a. m.
         </div>
+        <div>
+          <label for="selDocentePadre" class="block text-xs font-bold text-slate-600 mb-1">¿A quién le escribe?</label>
+          <select id="selDocentePadre" onchange="actualizarAyudaDocentePadre()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-semibold"></select>
+          <p id="ayudaDocentePadre" class="text-[11px] text-slate-500 mt-1"></p>
+        </div>
         <textarea id="txtMensajePadre" rows="3" placeholder="Escriba su inquietud o excusa médica aquí..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
-        <button type="button" onclick="enviarMensajePadreSupabase()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl text-xs shadow transition">
-          Enviar Mensaje Oficial al Docente
+        <button type="button" id="btnEnviarMensajePadre" onclick="enviarMensajePadreSupabase()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl text-xs shadow transition">
+          Enviar mensaje
         </button>
+      </div>
+
+      <div id="bloqueMisMensajes" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
+          <i data-lucide="send" class="w-4 h-4 text-indigo-600"></i> Mensajes enviados
+        </h3>
+        <div id="listaMisMensajes" class="space-y-2"></div>
       </div>
     </section>
 
@@ -228,6 +281,11 @@
     let estudiantes = [];
     let comunicados = [];
     let mensajesPadres = [];
+    let cargaAcademica = [];
+    let directoresGrupo = [];
+    const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const DESTINO_GENERICO = 'Director de Grupo / Docente';
+    const esDestinoGenerico = d => !d || normTxt(d) === normTxt(DESTINO_GENERICO);
     let usuarioActual = null;
     let horarioLaboralActivo = true;
     let staffVisible = false;
@@ -265,10 +323,115 @@
       }
     }
 
+    // ---------------------------------------------------------------------
+    // APP PARA FAMILIAS: enlace + código QR (abre familias.html: instalar y
+    // entrar solo al portal de familias, nunca a los módulos del personal)
+    // ---------------------------------------------------------------------
+    function enlaceAppFamilias() {
+      return new URL('familias.html', window.location.href).href.split('?')[0].split('#')[0];
+    }
+
+    function crearQR(texto) {
+      const qr = qrcode(0, 'M');
+      qr.addData(texto);
+      qr.make();
+      return qr;
+    }
+
+    function abrirQRFamilias() {
+      const enlace = enlaceAppFamilias();
+      document.getElementById('enlaceFamilias').textContent = enlace;
+      const cont = document.getElementById('qrFamilias');
+      if (typeof qrcode !== 'function') {
+        cont.innerHTML = '<p class="text-xs text-slate-500 text-center">No se pudo cargar el generador de QR. Revise la conexión a internet.</p>';
+      } else {
+        cont.innerHTML = crearQR(enlace).createSvgTag({ cellSize: 6, margin: 0, scalable: true, alt: 'Código QR de la app para familias' });
+      }
+      const modal = document.getElementById('modalQRFamilias');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function cerrarQRFamilias() {
+      const modal = document.getElementById('modalQRFamilias');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
     function copiarEnlacePadres() {
-      const enlace = new URL('index.html', window.location.href).href;
-      navigator.clipboard?.writeText(enlace);
-      alert(`Enlace para familias copiado:\n\n${enlace}\n\nLas familias ingresan con el perfil "Familias", el documento del estudiante y la clave de familias.`);
+      const enlace = enlaceAppFamilias();
+      const listo = () => Suite.aviso('Enlace de la app para familias copiado.', 'exito');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(enlace).then(listo, () => prompt('Copie el enlace:', enlace));
+      else prompt('Copie el enlace:', enlace);
+    }
+
+    // Imagen PNG del QR (alta resolución, con margen blanco) para WhatsApp o impresión
+    function descargarQRFamilias() {
+      if (typeof qrcode !== 'function') return alert('No se pudo cargar el generador de QR.');
+      const qr = crearQR(enlaceAppFamilias());
+      const n = qr.getModuleCount();
+      const margen = 4, celda = Math.floor(1200 / (n + margen * 2));
+      const lado = celda * (n + margen * 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = lado;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lado, lado);
+      ctx.fillStyle = '#0b1733';
+      for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) {
+        if (qr.isDark(f, c)) ctx.fillRect((c + margen) * celda, (f + margen) * celda, celda, celda);
+      }
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'QR-app-familias.png';
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    // Afiche tamaño carta listo para imprimir y pegar en el colegio
+    function imprimirAficheFamilias() {
+      if (typeof qrcode !== 'function') return alert('No se pudo cargar el generador de QR.');
+      const enlace = enlaceAppFamilias();
+      const svg = crearQR(enlace).createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+      const logo = new URL('assets/nexoaula-logo.png', window.location.href).href;
+      const cfg = window.SUITE_CONFIG || {};
+      const e = Suite.esc;
+      const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>App para familias · ${e(cfg.NOMBRE_INSTITUCION || '')}</title>
+<style>
+  @page { size: letter portrait; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .afiche { border: 3px solid #10224a; border-radius: 22px; padding: 26px 34px 22px; text-align: center; min-height: 245mm; display: flex; flex-direction: column; align-items: center; }
+  .colegio { font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #1d4ed8; margin: 6px 0 0; }
+  h1 { font-size: 38px; line-height: 1.1; margin: 14px 0 6px; color: #10224a; }
+  .sub { font-size: 17px; color: #334155; margin: 0 0 18px; }
+  .qr { width: 92mm; height: 92mm; padding: 5mm; border: 2px solid #cbd5e1; border-radius: 16px; }
+  .qr svg { width: 100%; height: 100%; }
+  .qr svg rect, .qr svg path { fill: #0b1733; }
+  ol { text-align: left; font-size: 16px; line-height: 1.45; margin: 20px auto 0; padding-left: 24px; max-width: 150mm; }
+  ol li { margin-bottom: 6px; }
+  .enlace { margin-top: auto; padding-top: 14px; font-size: 12px; color: #64748b; word-break: break-all; }
+  .logo { width: 62mm; height: auto; }
+</style></head><body><div class="afiche">
+  <img class="logo" src="${e(logo)}" alt="NexoAula">
+  <p class="colegio">${e(cfg.NOMBRE_INSTITUCION || '')}</p>
+  <h1>Descargue la app<br>de familias</h1>
+  <p class="sub">Comunicados del colegio, notas, asistencia y mensajes a los docentes.</p>
+  <div class="qr">${svg}</div>
+  <ol>
+    <li>Abra la <strong>cámara</strong> de su celular y apunte a este código.</li>
+    <li>Toque el enlace y luego <strong>“Instalar la app”</strong>.</li>
+    <li>Ingrese con el <strong>documento del estudiante</strong> y su contraseña.</li>
+  </ol>
+  <p class="enlace">${e(enlace)}</p>
+</div></body></html>`;
+      const marco = document.createElement('iframe');
+      marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+      document.body.appendChild(marco);
+      const doc = marco.contentWindow.document;
+      doc.open(); doc.write(html); doc.close();
+      const imprimir = () => { marco.contentWindow.focus(); marco.contentWindow.print(); setTimeout(() => marco.remove(), 60000); };
+      const img = doc.querySelector('img');
+      if (img && !img.complete) { img.onload = imprimir; img.onerror = imprimir; } else setTimeout(imprimir, 150);
     }
 
     function inicializarSupabase() {
@@ -286,12 +449,17 @@
     async function cargarDatosDesdeSupabase() {
       if (!supabaseClient) return;
 
-      const [coreRes, estRes, comRes, msgRes] = await Promise.all([
+      const [coreRes, estRes, comRes, msgRes, cargaRes, dirRes] = await Promise.all([
         supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
         supabaseClient.from('estudiantes').select('*').order('curso'),
         supabaseClient.from('comunicados').select('*').order('id', { ascending: false }),
-        supabaseClient.from('mensajes_padres').select('*').order('id', { ascending: false })
+        supabaseClient.from('mensajes_padres').select('*').order('id', { ascending: false }),
+        supabaseClient.from('notas_carga_academica').select('curso, asignatura, docente_nombre')
+          .eq('colegio_id', COLEGIO_ID).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO),
+        supabaseClient.from('obs_directores_grupo').select('grupo, docente_nombre').eq('colegio_id', COLEGIO_ID)
       ]);
+      if (cargaRes.data) cargaAcademica = cargaRes.data;
+      if (dirRes.data) directoresGrupo = dirRes.data;
 
       const mapaEst = new Map();
 
@@ -374,8 +542,15 @@
       refrescarVistas();
     }
 
+    function mostrarBotonAppFamilias() {
+      const b = document.getElementById('btnAppFamilias');
+      b.classList.remove('hidden');
+      b.classList.add('inline-flex');
+    }
+
     function iniciarSesionDocente(nombre) {
       usuarioActual = { rol: 'docente', nombre };
+      mostrarBotonAppFamilias();
       document.getElementById('tituloDocenteActivo').textContent = nombre;
       mostrarVistaRol('vistaDocente');
       actualizarSelectEstudiantesDocente();
@@ -384,6 +559,7 @@
 
     function iniciarSesionAdmin() {
       usuarioActual = { rol: 'admin' };
+      mostrarBotonAppFamilias();
       mostrarVistaRol('vistaAdmin');
       refrescarVistas();
     }
@@ -455,30 +631,79 @@
       await cargarDatosDesdeSupabase();
     }
 
+    // Docentes del curso del estudiante: carga académica + director(a) de grupo
+    function docentesDelCurso(curso) {
+      const mapa = new Map();
+      const agregar = (nombre, extra) => {
+        const n = String(nombre || '').trim();
+        if (!n || /sin asignar/i.test(n)) return;
+        const k = normTxt(n);
+        if (!mapa.has(k)) mapa.set(k, { nombre: n, materias: [], director: false });
+        const d = mapa.get(k);
+        if (extra.materia && !d.materias.some(m => normTxt(m) === normTxt(extra.materia))) d.materias.push(String(extra.materia).trim());
+        if (extra.director) d.director = true;
+      };
+      directoresGrupo.filter(d => String(d.grupo).trim() === String(curso).trim()).forEach(d => agregar(d.docente_nombre, { director: true }));
+      cargaAcademica.filter(c => String(c.curso).trim() === String(curso).trim()).forEach(c => agregar(c.docente_nombre, { materia: c.asignatura }));
+      return [...mapa.values()].sort((a, b) => (b.director - a.director) || a.nombre.localeCompare(b.nombre, 'es'));
+    }
+
+    function poblarDocentesPadre() {
+      const sel = document.getElementById('selDocentePadre');
+      if (!sel || !usuarioActual || usuarioActual.rol !== 'acudiente') return;
+      const previo = sel.value;
+      const lista = docentesDelCurso(usuarioActual.datos.curso);
+      sel.innerHTML = lista.length
+        ? '<option value="">— Elija el docente —</option>' + lista.map(d =>
+            `<option value="${Suite.esc(d.nombre)}">${Suite.esc(d.nombre)}${d.director ? ' · Director(a) de grupo' : ''}${d.materias.length ? ' — ' + Suite.esc(d.materias.join(', ')) : ''}</option>`).join('')
+        : `<option value="">Director(a) de grupo / docentes del curso ${Suite.esc(usuarioActual.datos.curso || '')}</option>`;
+      if (previo && [...sel.options].some(o => o.value === previo)) sel.value = previo;
+      actualizarAyudaDocentePadre();
+    }
+
+    function actualizarAyudaDocentePadre() {
+      const sel = document.getElementById('selDocentePadre');
+      const ayuda = document.getElementById('ayudaDocentePadre');
+      if (!sel || !ayuda) return;
+      const hayLista = sel.options.length > 1;
+      ayuda.textContent = !hayLista
+        ? 'Su mensaje llegará al director(a) de grupo y a los docentes del curso.'
+        : sel.value ? `Su mensaje le llegará solo a ${sel.value}.` : 'Elija al director(a) de grupo o al docente de la materia.';
+    }
+
     async function enviarMensajePadreSupabase() {
       const texto = document.getElementById('txtMensajePadre').value.trim();
-      if (!texto) return alert('Escribe tu mensaje antes de enviarlo.');
+      const sel = document.getElementById('selDocentePadre');
+      const hayLista = sel && sel.options.length > 1;
+      if (hayLista && !sel.value) { sel.focus(); return alert('Elija a qué docente le escribe.'); }
+      if (!texto) return alert('Escriba su mensaje antes de enviarlo.');
       const est = usuarioActual.datos;
+      const destino = hayLista ? sel.value : DESTINO_GENERICO;
 
       const nuevoMsg = {
         codigo_estudiante: est.codigo,
         estudiante: est.estudiante,
         curso: est.curso,
         acudiente: est.acudiente,
-        docente_destino: 'Director de Grupo / Docente',
+        docente_destino: destino,
         texto,
         hora_envio: new Date().toLocaleString('es-CO'),
         en_cola_desconexion: !horarioLaboralActivo,
         estado_entrega: horarioLaboralActivo ? 'Entregado en horario laboral' : 'Retenido por Desconexión Laboral (Entrega 06:30 a.m.)'
       };
 
-      await supabaseClient.from('mensajes_padres').insert([nuevoMsg]);
+      const btn = document.getElementById('btnEnviarMensajePadre');
+      btn.disabled = true;
+      const { error } = await supabaseClient.from('mensajes_padres').insert([nuevoMsg]);
+      btn.disabled = false;
+      if (error) return alert('No se pudo enviar el mensaje: ' + error.message);
       await cargarDatosDesdeSupabase();
 
       document.getElementById('txtMensajePadre').value = '';
+      const quien = destino === DESTINO_GENERICO ? 'al director(a) de grupo y docentes del curso' : 'a ' + destino;
       alert(horarioLaboralActivo
-        ? 'Mensaje enviado oficialmente al docente.'
-        : 'Mensaje registrado. Por derecho a la desconexión laboral, el docente recibirá la notificación a las 6:30 a. m. del siguiente día hábil.');
+        ? `Mensaje enviado ${quien}.`
+        : `Mensaje registrado para ${destino === DESTINO_GENERICO ? 'el director(a) de grupo' : destino}. Por derecho a la desconexión laboral, lo recibirá a las 6:30 a. m. del siguiente día hábil.`);
     }
 
     function descargarPlantillaExcel() {
@@ -520,6 +745,18 @@
       reader.readAsArrayBuffer(archivo);
     }
 
+    // Mensajes que ve cada docente: los dirigidos a él/ella y los generales de sus cursos
+    function mensajesParaMi() {
+      if (!usuarioActual || usuarioActual.rol !== 'docente') return mensajesPadres;
+      const yo = normTxt(usuarioActual.nombre);
+      const misCursos = new Set([
+        ...cargaAcademica.filter(c => normTxt(c.docente_nombre) === yo).map(c => String(c.curso).trim()),
+        ...directoresGrupo.filter(d => normTxt(d.docente_nombre) === yo).map(d => String(d.grupo).trim())
+      ]);
+      return mensajesPadres.filter(m => normTxt(m.docente_destino) === yo ||
+        (esDestinoGenerico(m.docente_destino) && (!misCursos.size || misCursos.has(String(m.curso).trim()))));
+    }
+
     function refrescarVistas() {
       const tbody = document.getElementById('tablaEstudiantesAdmin');
       if (tbody) {
@@ -558,16 +795,18 @@
 
       const contMsg = document.getElementById('listaMensajesPadresDocente');
       if (contMsg) {
-        contMsg.innerHTML = mensajesPadres.length === 0
-          ? `<p class="text-xs text-slate-400 text-center py-4">No hay mensajes de acudientes.</p>`
-          : mensajesPadres.map(m => `
+        const bandeja = mensajesParaMi();
+        contMsg.innerHTML = bandeja.length === 0
+          ? `<p class="text-xs text-slate-400 text-center py-4">No hay mensajes de acudientes para usted.</p>`
+          : bandeja.map(m => `
               <div class="p-3 rounded-xl border ${m.en_cola_desconexion ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'} text-xs space-y-1">
                 <div class="flex justify-between font-bold">
                   <span>${Suite.esc(m.acudiente)} (Acudiente de ${Suite.esc(m.estudiante)} - ${Suite.esc(m.curso)})</span>
                   <span class="text-[10px] text-slate-500">${m.hora_envio}</span>
                 </div>
+                <p class="text-[10px] font-semibold text-indigo-700">Para: ${Suite.esc(esDestinoGenerico(m.docente_destino) ? 'Director(a) de grupo / docentes del curso' : m.docente_destino)}</p>
                 <p class="text-slate-700">${Suite.esc(m.texto)}</p>
-                <p class="text-[10px] font-semibold ${m.en_cola_desconexion ? 'text-amber-700' : 'text-emerald-700'}">${m.estado_entrega}</p>
+                <p class="text-[10px] font-semibold ${m.en_cola_desconexion ? 'text-amber-700' : 'text-emerald-700'}">${Suite.esc(m.estado_entrega)}</p>
               </div>
             `).join('');
       }
@@ -576,6 +815,17 @@
         const est = usuarioActual.datos;
         document.getElementById('nombreEstudianteActivo').textContent = est.estudiante;
         document.getElementById('detallesAcudienteActivo').textContent = `Acudiente: ${est.acudiente} • Curso ${est.curso} • Doc: ${est.codigo}`;
+        poblarDocentesPadre();
+        const enviados = mensajesPadres.filter(m => String(m.codigo_estudiante) === String(est.codigo)).slice(0, 10);
+        document.getElementById('bloqueMisMensajes').classList.toggle('hidden', !enviados.length);
+        document.getElementById('listaMisMensajes').innerHTML = enviados.map(m => `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1">
+            <div class="flex justify-between gap-2">
+              <span class="font-bold text-indigo-800">Para: ${Suite.esc(esDestinoGenerico(m.docente_destino) ? 'Director(a) de grupo' : m.docente_destino)}</span>
+              <span class="text-[10px] text-slate-500 shrink-0">${Suite.esc(m.hora_envio || '')}</span>
+            </div>
+            <p class="text-slate-700">${Suite.esc(m.texto)}</p>
+          </div>`).join('');
 
         const misCom = comunicados.filter(c =>
           String(c.curso) === String(est.curso) &&

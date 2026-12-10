@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Analizador Estadístico de Consolidados de Notas (P1-P4) | Colegio Tomás Carrasquilla (IED)</title>
+  <title>Analítica académica e informe académico | Colegio Tomás Carrasquilla (IED)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -110,7 +110,7 @@
           Bienvenido al Aplicativo de Análisis Estadístico Académico
         </h1>
         <p class="text-blue-200 text-sm sm:text-base font-medium">
-          Paso 1 de 3 • Selección de perfil institucional (Cálculo y Boletines con Promedio Acumulado P1–P4)
+          Paso 1 de 3 • Selección de perfil institucional (cálculo de promedios e informe académico)
         </p>
       </div>
 
@@ -120,7 +120,7 @@
           🎓
         </div>
         <div class="text-sm sm:text-base text-blue-50 leading-relaxed">
-          Para avanzar, elige tu estamento de ingreso: al dar clic en tu perfil se solicitará la contraseña asignada (o el PIN estudiantil para acudientes). El sistema calcula y muestra el <strong>Promedio Acumulado (P1–P4)</strong> y los boletines completos con los <strong>4 períodos (P1, P2, P3 y P4)</strong>.
+          Para avanzar, elige tu estamento de ingreso: al dar clic en tu perfil se solicitará la contraseña asignada (o el PIN estudiantil para acudientes). El sistema calcula y muestra el <strong>Promedio Acumulado (P1–P4)</strong> y el <strong>informe académico</strong> de cada estudiante.
         </div>
       </div>
 
@@ -184,7 +184,7 @@
               <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-white text-blue-900">Clave Única Docente</span>
             </div>
             <p class="text-xs sm:text-sm text-blue-100 mt-1">
-              Consulta de consolidados P1–P4 por asignatura y curso, análisis gráfico, detección de riesgo y boletines individuales.
+              Consulta de consolidados por asignatura y curso, análisis gráfico, detección de riesgo e informes académicos individuales.
             </p>
             <span class="inline-block mt-3 text-xs font-semibold text-blue-200 underline group-hover:text-white">
               Ingresar con contraseña de Docentes →
@@ -203,7 +203,7 @@
               <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-300 text-slate-950">Consulta con PIN</span>
             </div>
             <p class="text-xs sm:text-sm text-blue-100 mt-1">
-              Acceso privado mediante el PIN único del estudiante para visualizar e imprimir el Boletín Académico P1, P2, P3, P4 y Acumulado.
+              Acceso privado mediante el PIN único del estudiante para visualizar e imprimir el informe académico del estudiante.
             </p>
             <span class="inline-block mt-3 text-xs font-semibold text-blue-200 underline group-hover:text-white">
               Ingresar con PIN del estudiante →
@@ -292,7 +292,7 @@
             ¿Qué quiere analizar?
           </h2>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Elija una sección para ver estadísticas por periodo (P1–P4), riesgo por asignatura y boletines individuales.
+            Elija una sección para ver estadísticas por periodo, riesgo por asignatura e informes académicos individuales.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
@@ -422,12 +422,12 @@
             <div class="flex items-center justify-between mb-3">
               <span class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl font-bold shadow">🎓</span>
               <span id="hubBadgeEstudiantes" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                Boletín P1, P2, P3, P4
+                Informe académico
               </span>
             </div>
-            <h3 class="text-lg font-extrabold text-blue-950">5. Consulta Individual y Boletín (P1–P4)</h3>
+            <h3 class="text-lg font-extrabold text-blue-950">5. Informe académico</h3>
             <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-              Boletín académico individual completo con calificaciones de los 4 períodos (P1, P2, P3, P4), Promedio Acumulado (P1–P4), gráfico individual e impresión.
+              Informe académico individual con las calificaciones de cada período, promedio acumulado, gráfico e impresión.
             </p>
           </div>
           <div class="mt-4 pt-3 border-t border-blue-100 flex items-center justify-between text-xs font-bold text-blue-700">
@@ -483,7 +483,7 @@
             <span>⚙</span> Escala SIEE
           </button>
           <button type="button" id="btnPrintCurrentView" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
-            <span>🖨</span> Imprimir Informe / Boletín
+            <span>🖨</span> Imprimir informe académico
           </button>
           <button type="button" id="btnExportStatsExcel" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
             <span>📄</span> Exportar Estadísticos (.xlsx)
@@ -532,7 +532,7 @@
           4. Riesgo SIEE
         </button>
         <button type="button" data-tab="tab-estudiantes" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-900 hover:bg-blue-100">
-          5. Boletín (P1–P4)
+          5. Informe académico
         </button>
         <button type="button" data-tab="tab-acudientes" class="nav-tab-btn hidden">Acudientes</button>
         <button type="button" id="navBtnCodigos" data-tab="tab-codigos" class="nav-tab-btn hidden">Códigos</button>
@@ -555,7 +555,7 @@
               Arrastra aquí cualquier consolidado Excel (<span class="text-blue-700">.xls, .xlsx o .csv</span>) con los 4 períodos (P1, P2, P3, P4)
             </h2>
             <p class="text-xs text-slate-600 mt-0.5">
-              Reconoce automáticamente archivos multi-hoja de Apoyo Escolar / SED o tablas planas con <strong>P1, P2, P3 y P4</strong>, calcula el <strong>Promedio Acumulado (P1–P4)</strong> y actualiza todos los boletines.
+              Reconoce automáticamente archivos multi-hoja de Apoyo Escolar / SED o tablas planas con <strong>P1, P2, P3 y P4</strong>, calcula el <strong>Promedio Acumulado</strong> y actualiza todos los informes académicos.
             </p>
             <div class="mt-2 flex flex-wrap items-center gap-2">
               <span id="activeFileBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -989,7 +989,7 @@
               Matriz Nominal de Promoción y Riesgo Académico (Períodos P1, P2, P3, P4 y Promedio Acumulado P1–P4)
             </h3>
             <p id="riskTableSubtitle" class="text-xs text-slate-600">
-              Haz clic en el botón <strong>"📄 Ver Boletín P1–P4"</strong> de cualquier estudiante para abrir su boletín individual con los 4 períodos.
+              Haz clic en <strong>"📄 Ver informe académico"</strong> de cualquier estudiante para abrir su informe individual.
             </p>
           </div>
           <span id="riskTableCountBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 shrink-0">
@@ -1012,7 +1012,7 @@
                 <th class="py-3 px-3 font-bold">Asignaturas Pendientes (Nota P1–P4)</th>
                 <th class="py-3 px-2 text-center font-bold">Fallas</th>
                 <th class="py-3 px-3 text-center font-bold">Estado SIEE (P1–P4)</th>
-                <th class="py-3 px-3 text-center font-bold no-print">Boletín</th>
+                <th class="py-3 px-3 text-center font-bold no-print">Informe</th>
               </tr>
             </thead>
             <tbody id="riskTableBody" class="divide-y divide-blue-100 text-slate-800"></tbody>
@@ -1041,7 +1041,7 @@
           </div>
           <div>
             <label for="studentSelectDropdown" class="block text-[11px] font-extrabold uppercase tracking-wider text-blue-800 mb-1">
-              SELECCIONAR ESTUDIANTE PARA VER BOLETÍN (P1–P4)
+              SELECCIONAR ESTUDIANTE PARA VER SU INFORME ACADÉMICO
             </label>
             <select
               id="studentSelectDropdown"
@@ -1057,7 +1057,7 @@
             Siguiente ▶
           </button>
           <button type="button" id="btnPrintStudentBoletin" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow flex items-center gap-1.5">
-            <span>🖨️</span> Imprimir Boletín (P1–P4)
+            <span>🖨️</span> Imprimir informe académico
           </button>
         </div>
       </div>
@@ -1076,7 +1076,7 @@
                   SECRETARÍA DE EDUCACIÓN DEL DISTRITO • COLEGIO TOMÁS CARRASQUILLA (IED)
                 </div>
                 <h2 class="text-lg sm:text-2xl font-extrabold text-white mt-0.5">
-                  BOLETÍN INFORMATIVO DE RENDIMIENTO ACADÉMICO (PERÍODOS P1 – P2 – P3 – P4)
+                  INFORME ACADÉMICO
                 </h2>
                 <p id="boletinSubtitleMeta" class="text-xs text-blue-100 mt-0.5">
                   Sede: 1_TOMÁS CARRASQUILLA • Jornada: ÚNICA • Año Lectivo: 2026 • Informe Consolidado de los 4 Períodos (P1–P4)
@@ -1184,13 +1184,13 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-900">
-              PORTAL DE PADRES DE FAMILIA Y ACUDIENTES • BOLETÍN P1–P4
+              PORTAL DE PADRES DE FAMILIA Y ACUDIENTES • INFORME ACADÉMICO
             </span>
             <h2 class="text-lg sm:text-xl font-extrabold text-blue-950 mt-1">
-              Consulta del Boletín Académico Familiar (Períodos P1, P2, P3, P4 y Promedio Acumulado P1–P4)
+              Consulta del informe académico del estudiante
             </h2>
             <p class="text-xs text-slate-600">
-              Ingresa el PIN único del estudiante para visualizar su boletín completo con los cuatro períodos y el Promedio Acumulado (P1–P4).
+              Ingresa el PIN único del estudiante para visualizar su informe académico completo.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -1201,7 +1201,7 @@
               class="px-3.5 py-2.5 rounded-xl border-2 border-blue-300 focus:border-blue-600 focus:outline-none text-xs sm:text-sm font-mono font-bold text-slate-900"
             />
             <button type="button" id="btnVerifyParentPin" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow">
-              Consultar Boletín P1–P4
+              Consultar informe académico
             </button>
             <button type="button" id="btnPrintParentBoletin" class="px-3.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs sm:text-sm shadow">
               🖨️ Imprimir
@@ -1224,7 +1224,7 @@
               Directorio Institucional de PINs de Acudientes y Resumen P1–P4
             </h3>
             <p class="text-xs text-slate-600">
-              Haz clic en <strong>"Ver Boletín Familiar P1–P4"</strong> en cualquier fila para cargar inmediatamente el boletín de ese acudiente.
+              Haz clic en <strong>"Ver informe académico"</strong> en cualquier fila para cargar inmediatamente el informe de ese estudiante.
             </p>
           </div>
           <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
@@ -1300,7 +1300,7 @@
               🔑 Directorio Oficial de Códigos y PINs de Estudiantes (Acceso Acudientes)
             </h2>
             <p class="text-xs text-slate-600">
-              Genera y entrega a cada padre de familia o acudiente su <strong>Código / PIN único</strong> para consultar de forma privada el Boletín P1–P4.
+              Genera y entrega a cada padre de familia o acudiente su <strong>Código / PIN único</strong> para consultar de forma privada el informe académico.
             </p>
           </div>
           <span id="codigosCountBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">
@@ -1398,14 +1398,14 @@
       docente: {
         title: 'Ingreso de Docente (Contraseña Única)',
         badge: 'DOCENTE INSTITUCIONAL',
-        subtitle: 'Introduce la contraseña única de Docentes para analizar cursos, gráficos y boletines P1–P4.',
+        subtitle: 'Introduce la contraseña única de Docentes para analizar cursos, gráficos e informes académicos.',
         password: null,
         label: 'Docente'
       },
       acudiente: {
         title: 'Ingreso de Acudientes o Padres de Familia',
         badge: 'PORTAL FAMILIAR POR PIN',
-        subtitle: 'Introduce el PIN único del estudiante para abrir directamente su Boletín P1–P4.',
+        subtitle: 'Introduce el PIN único del estudiante para abrir directamente su informe académico.',
         password: null,
         label: 'Acudiente / Familia'
       }
@@ -2313,7 +2313,7 @@
       document.getElementById('hubBadgeResumen').textContent = `${appState.subjects.length} Asignaturas • Prom. P1–P4: ${avgP1P4.toFixed(2)}`;
       document.getElementById('hubBadgeCursos').textContent = `${appState.courses.length} Cursos (${appState.courses.join(', ')})`;
       document.getElementById('hubBadgeRiesgo').textContent = `${highCount} Críticos • ${cleanCount} Limpios`;
-      document.getElementById('hubBadgeEstudiantes').textContent = `${allStudents.length} Boletines P1–P4`;
+      document.getElementById('hubBadgeEstudiantes').textContent = `${allStudents.length} informes académicos`;
     }
 
     function renderSection1Resumen() {
@@ -2801,7 +2801,7 @@
             <th class="py-3 px-2.5 text-center font-bold">Meta / PM</th>
             <th class="py-3 px-2 text-center font-bold">Fallas (AU)</th>
             <th class="py-3 px-3 text-center font-bold">Estado en ${subjObj.name}</th>
-            <th class="py-3 px-3 text-center font-bold no-print">Boletín</th>
+            <th class="py-3 px-3 text-center font-bold no-print">Informe</th>
           </tr>
         `;
 
@@ -2840,7 +2840,7 @@
             <td class="py-2.5 px-3 text-center">${badgeHtml}</td>
             <td class="py-2.5 px-3 text-center no-print">
               <button type="button" data-open-student="${r.student.id}" class="open-boletin-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow">
-                📄 Ver Boletín P1–P4
+                📄 Ver informe académico
               </button>
             </td>
           `;
@@ -2858,7 +2858,7 @@
       document.getElementById('riskCardCleanDesc').innerHTML = 'Estudiantes con <strong>0 asignaturas reprobadas</strong> en el Promedio Acumulado (P1–P4).';
 
       document.getElementById('riskTableTitle').textContent = 'Matriz Nominal de Promoción y Riesgo Académico (Períodos P1, P2, P3, P4 y Promedio Acumulado P1–P4)';
-      document.getElementById('riskTableSubtitle').textContent = 'Haz clic en el botón "📄 Ver Boletín P1–P4" de cualquier estudiante para abrir su boletín individual con los 4 períodos.';
+      document.getElementById('riskTableSubtitle').textContent = 'Haz clic en "📄 Ver informe académico" de cualquier estudiante para abrir su informe individual.';
 
       thead.innerHTML = `
         <tr class="bg-blue-950 text-white uppercase tracking-wider text-[11px]">
@@ -2873,7 +2873,7 @@
           <th class="py-3 px-3 font-bold">Asignaturas Pendientes (Nota P1–P4)</th>
           <th class="py-3 px-2 text-center font-bold">Fallas</th>
           <th class="py-3 px-3 text-center font-bold">Estado SIEE (P1–P4)</th>
-          <th class="py-3 px-3 text-center font-bold no-print">Boletín</th>
+          <th class="py-3 px-3 text-center font-bold no-print">Informe</th>
         </tr>
       `;
 
@@ -2930,7 +2930,7 @@
           <td class="py-2.5 px-3 text-center">${badgeHtml}</td>
           <td class="py-2.5 px-3 text-center no-print">
             <button type="button" data-open-student="${student.id}" class="open-boletin-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow">
-              📄 Ver Boletín P1–P4
+              📄 Ver informe académico
             </button>
           </td>
         `;
@@ -3186,7 +3186,7 @@
         document.getElementById('parentPortalReportContainer').innerHTML = `
           <div class="border-b border-blue-200 pb-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div class="text-xs font-bold uppercase text-blue-700">Colegio Tomás Carrasquilla (IED) • Boletín Familiar Oficial</div>
+              <div class="text-xs font-bold uppercase text-blue-700">Colegio Tomás Carrasquilla (IED) • Informe académico</div>
               <h3 class="text-xl font-extrabold text-blue-950 mt-0.5">${student.name}</h3>
               <p class="text-xs text-slate-600">
                 Curso: <strong>${student.course}</strong> • Código: <strong>#${student.code}</strong> • PIN Familiar: <strong class="font-mono text-blue-800">${student.pin}</strong>
@@ -3263,7 +3263,7 @@
             <td class="py-2 px-3 text-center">${getSieeBadgeHtml(sum.avgP1P4)}</td>
             <td class="py-2 px-3 text-center">
               <button type="button" data-select-pin="${st.pin}" class="select-pin-row-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]">
-                Ver Boletín Familiar P1–P4
+                Ver informe académico
               </button>
             </td>
           `;
@@ -3308,7 +3308,7 @@
               📋 Copiar PIN
             </button>
             <button type="button" data-open-student="${st.id}" class="codigos-boletin-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow">
-              📄 Ver Boletín
+              📄 Ver informe
             </button>
           </td>
         `;
@@ -3426,7 +3426,7 @@
         'tab-graficos': '2. Análisis Gráfico Avanzado (7 Visualizaciones P1–P4)',
         'tab-cursos': '3. Comparativa por Cursos y Asignaturas (P1–P4)',
         'tab-riesgo': '4. Detección de Riesgo y Promoción Anual SIEE (P1–P4)',
-        'tab-estudiantes': '5. Consulta Individual y Boletín del Estudiante (P1–P4)',
+        'tab-estudiantes': '5. Informe académico del estudiante',
         'tab-acudientes': '6. Portal de Acudientes y Generador de PINs (P1–P4)',
         'tab-codigos': '7. Códigos y PINs de Estudiantes (Administrador, Directivo y Docentes)'
       };
@@ -3498,7 +3498,7 @@
             document.getElementById('licenseLockScreen').classList.add('hidden');
             document.getElementById('hubActiveRoleLabel').textContent = `Perfil: Acudiente (${matchedStudent.name})`;
             activateSectionTab('tab-acudientes');
-            showToast(`Bienvenido al Boletín Familiar P1–P4 de ${matchedStudent.name}`);
+            showToast(`Informe académico de ${matchedStudent.name}`);
             return;
           }
           errEl.classList.remove('hidden');

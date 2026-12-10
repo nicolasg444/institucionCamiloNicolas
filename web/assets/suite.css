@@ -72,6 +72,19 @@ html.suite-cargando body { visibility: hidden; }
 }
 .suite-barra__salir:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .4); color: #fff; }
 
+.suite-barra__soporte {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  color: #a7f3d0; text-decoration: none; font-weight: 600; font-size: 12px;
+  padding: 6px 11px; border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, .35); background: rgba(16, 185, 129, .1);
+  transition: background .15s, border-color .15s, color .15s;
+}
+.suite-barra__soporte:hover { background: rgba(16, 185, 129, .2); border-color: rgba(110, 231, 183, .6); color: #ecfdf5; }
+
+@media (max-width: 900px) {
+  .suite-barra__soporte span { display: none; }
+  .suite-barra__soporte { padding: 6px 8px; }
+}
 @media (max-width: 640px) {
   .suite-barra__nombre, .suite-barra__marca { display: none; }
   .suite-barra__titulo { font-size: 12px; }

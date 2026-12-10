@@ -589,6 +589,14 @@
         '</span>' +
         '<button type="button" class="suite-barra__salir" data-suite-salir>Salir</button>'
       : '<a class="suite-barra__salir" href="' + PORTAL + '?volver=' + encodeURIComponent(paginaActual() + location.search) + '">Iniciar sesión</a>';
+    // Línea de soporte por WhatsApp: solo personal del colegio (no familias ni estudiantes)
+    var soporte = (s && s.rol !== 'acudiente' && CFG.SOPORTE_WHATSAPP)
+      ? '<a class="suite-barra__soporte" target="_blank" rel="noopener" title="Escribir a la línea de soporte por WhatsApp" href="https://wa.me/' +
+          esc(String(CFG.SOPORTE_WHATSAPP).replace(/D/g, '')) + '?text=' +
+          esc(encodeURIComponent((CFG.SOPORTE_MENSAJE || 'Hola, necesito ayuda con la plataforma.') + (modulo ? ' (Módulo: ' + modulo.titulo + ')' : ''))) + '">' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.9zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>' +
+          '<span>Línea de soporte</span></a>'
+      : '';
     barra.innerHTML =
       '<div class="suite-barra__izq">' +
         (s ? '<a class="suite-barra__volver" href="' + PORTAL + '" title="Volver al portal">' +
@@ -597,7 +605,7 @@
         '<span class="suite-barra__marca">' + esc(CFG.SIGLA_INSTITUCION || 'SE') + '</span>' +
         '<span class="suite-barra__titulo">' + esc(modulo ? modulo.titulo : 'Suite Escolar') + '</span>' +
       '</div>' +
-      '<div class="suite-barra__der">' + usuario + '</div>';
+      '<div class="suite-barra__der">' + soporte + usuario + '</div>';
     document.body.insertBefore(barra, document.body.firstChild);
     var btn = barra.querySelector('[data-suite-salir]');
     if (btn) btn.addEventListener('click', cerrarSesion);

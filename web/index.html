@@ -229,7 +229,7 @@
               <input id="acClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
             </div>
             <div>
-              <label for="acClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+              <label for="acClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar contraseña</label>
               <input id="acClave2" type="password" autocomplete="new-password" class="campo" />
             </div>
           </div>
@@ -264,7 +264,7 @@
               <input id="rsClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
             </div>
             <div>
-              <label for="rsClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+              <label for="rsClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar contraseña</label>
               <input id="rsClave2" type="password" autocomplete="new-password" class="campo" />
             </div>
           </div>
@@ -297,7 +297,7 @@
               <input id="emClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
             </div>
             <div>
-              <label for="emClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+              <label for="emClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar contraseña</label>
               <input id="emClave2" type="password" autocomplete="new-password" class="campo" />
             </div>
           </div>
@@ -369,7 +369,7 @@
                 <input id="rgClave" type="password" autocomplete="new-password" class="campo" placeholder="Mínimo 6 caracteres" />
               </div>
               <div>
-                <label for="rgClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Repítala</label>
+                <label for="rgClave2" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar contraseña</label>
                 <input id="rgClave2" type="password" autocomplete="new-password" class="campo" />
               </div>
             </div>
@@ -378,12 +378,6 @@
             <button type="button" id="btnRgAtras" class="w-full text-sm font-semibold text-slate-600 hover:text-slate-900">← No es mi hijo(a), volver</button>
           </form>
         </div>
-
-        <a data-soporte target="_blank" rel="noopener" href="#"
-           class="hidden mt-6 w-full flex items-center justify-center gap-2 border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold py-2.5 rounded-xl transition">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.9zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
-          Soporte por WhatsApp
-        </a>
 
         <div class="mt-10 pt-6 border-t border-slate-200 text-center">
           <p class="text-xs text-slate-500">¿Va a presentar una evaluación o diligenciar la encuesta de caracterización?</p>
@@ -417,7 +411,10 @@
             </div>
             <span id="hdrAvatar" class="w-9 h-9 rounded-full bg-blue-800 border border-white/20 flex items-center justify-center text-xs font-bold"></span>
           </div>
-          <a id="btnSoportePortal" data-soporte target="_blank" rel="noopener" href="#" class="whitespace-nowrap hidden text-xs font-semibold border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/10 rounded-lg px-3 py-2 transition">Soporte</a>
+          <a id="btnSoportePortal" data-soporte target="_blank" rel="noopener" href="#" title="Escribir a la línea de soporte por WhatsApp" class="whitespace-nowrap hidden items-center gap-1.5 text-xs font-semibold border border-emerald-400/40 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/20 hover:border-emerald-300/60 rounded-lg px-3 py-2 transition">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.9zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
+            <span class="hidden sm:inline">Línea de soporte</span>
+          </a>
           <button id="btnMiCuenta" class="whitespace-nowrap hidden text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Mi cuenta</button>
           <button id="btnSalir" class="whitespace-nowrap text-xs font-semibold border border-white/20 hover:bg-white/10 rounded-lg px-3 py-2 transition">Salir</button>
         </div>
@@ -565,7 +562,7 @@
       document.querySelectorAll('[data-institucion]').forEach(el => el.textContent = CFG.NOMBRE_INSTITUCION);
       document.querySelectorAll('[data-plataforma]').forEach(el => el.textContent = CFG.PLATAFORMA || 'NexoAula');
       document.title = `${CFG.PLATAFORMA || 'NexoAula'} · ${CFG.NOMBRE_INSTITUCION}`;
-      // Soporte por WhatsApp
+      // Línea de soporte (WhatsApp): solo se muestra al personal, ya con sesión iniciada
       if (CFG.SOPORTE_WHATSAPP) {
         const wa = 'https://wa.me/' + String(CFG.SOPORTE_WHATSAPP).replace(/\D/g, '') + '?text=' + encodeURIComponent(CFG.SOPORTE_MENSAJE || 'Hola, necesito ayuda con la plataforma.');
         document.querySelectorAll('[data-soporte]').forEach(el => { el.href = wa; });
@@ -621,8 +618,6 @@
         document.getElementById('inDocPropio').placeholder = fam ? 'Tarjeta de identidad o registro civil del estudiante' : 'Documento sin puntos, o su correo';
         document.getElementById('inDocPropio').inputMode = fam ? 'numeric' : 'text';
         document.getElementById('btnIrEmergencia').classList.toggle('hidden', !cuentas || fam);
-        // El soporte técnico es para el personal del colegio, no para las familias
-        document.querySelectorAll('#vistaLogin [data-soporte]').forEach(el => el.classList.toggle('hidden', fam || !CFG.SOPORTE_WHATSAPP));
         document.getElementById('lblAcDocumento').textContent = etiqueta;
         document.getElementById('inClave').placeholder = cuentas ? 'Su contraseña' : (fam ? 'Clave de familias' : '••••••••••');
         ocultarError();
@@ -907,7 +902,10 @@
         document.getElementById('txtFecha').textContent = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
         document.getElementById('btnMiCuenta').classList.toggle('hidden', s.modo !== 'cuentas');
-        document.getElementById('btnSoportePortal').classList.toggle('hidden', s.rol === 'acudiente' || !CFG.SOPORTE_WHATSAPP);
+        // Línea de soporte: solo personal del colegio (no familias ni estudiantes)
+        const conSoporte = s.rol !== 'acudiente' && Boolean(CFG.SOPORTE_WHATSAPP);
+        document.getElementById('btnSoportePortal').classList.toggle('hidden', !conSoporte);
+        document.getElementById('btnSoportePortal').classList.toggle('inline-flex', conSoporte);
         if (s.rol === 'acudiente') pintarTarjetaFamilia(s);
 
         renderModulos('');
@@ -1011,7 +1009,7 @@
            <p class="text-sm font-semibold text-slate-800 pt-2">Cambiar contraseña <span class="font-normal text-slate-400">(opcional)</span></p>` +
           campoModal('mcActual', 'Contraseña actual', 'password', 'autocomplete="current-password"') +
           campoModal('mcNueva', 'Nueva contraseña', 'password', 'autocomplete="new-password" placeholder="Mínimo 6 caracteres"') +
-          campoModal('mcNueva2', 'Repita la nueva contraseña', 'password', 'autocomplete="new-password"'),
+          campoModal('mcNueva2', 'Confirmar contraseña nueva', 'password', 'autocomplete="new-password"'),
           'Guardar',
           async () => {
             const correo = document.getElementById('mcCorreo').value.trim();

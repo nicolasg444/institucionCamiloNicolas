@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Plataforma de Evaluaciones — Colegio Tomás Carrasquilla I.E.D.</title>
+  <title>Plataforma de Evaluaciones — Colegio Casa Blanca</title>
   <style>
     :root {
       --blue-950: #0f2557;
@@ -748,9 +748,9 @@
   <header class="topbar no-print">
     <div class="topbar-inner">
       <div class="brand" id="brand-home">
-        <div class="brand-shield">CTC</div>
+        <div class="brand-shield">CCB</div>
         <div>
-          <h1>Colegio Tomás Carrasquilla I.E.D.</h1>
+          <h1>Colegio Casa Blanca</h1>
           <p>Plataforma Dinámica de Evaluaciones Académicas · Bogotá D.C.</p>
         </div>
       </div>
@@ -879,7 +879,7 @@
           <div>
             <span class="badge badge-blue">Comprobante de Evaluación</span>
             <h2 id="res-titulo" class="mt-2">Evaluación Finalizada</h2>
-            <p id="res-subtitulo" class="muted">Colegio Tomás Carrasquilla I.E.D.</p>
+            <p id="res-subtitulo" class="muted">Colegio Casa Blanca</p>
           </div>
           <button type="button" id="btn-imprimir-res" class="btn btn-outline btn-sm no-print">🖨️ Imprimir</button>
         </div>
@@ -2838,7 +2838,7 @@
         ? tiposSel.map(t => `- ${t}: ${esquemas[t] || ""}`).join("\n")
         : "- Usa recurso_visual: null o cualquiera de los tipos soportados si aporta valor pedagógico.";
 
-      promptActual = `Actúa como un experto evaluador docente del Colegio Tomás Carrasquilla I.E.D. (Bogotá, Colombia).
+      promptActual = `Actúa como un experto evaluador docente del Colegio Casa Blanca (Bogotá, Colombia).
 Genera ÚNICAMENTE un objeto JSON válido (sin texto adicional, sin explicaciones fuera del JSON y sin bloques markdown) para una evaluación con estos parámetros:
 
 - Título: ${titulo}
@@ -2861,7 +2861,7 @@ ESQUEMA JSON ESTRICTO:
 {
   "meta": {
     "titulo": "${titulo}",
-    "institucion": "Colegio Tomás Carrasquilla I.E.D.",
+    "institucion": "Colegio Casa Blanca",
     "asignatura": "${asignatura}",
     "grado": "${grado}",
     "cursos_habilitados": ${JSON.stringify(cursos.length ? cursos : ["701", "702", "703", "704"])},
@@ -3017,7 +3017,7 @@ ${bloqueRecursos}`;
       const ejemplo = {
         meta: {
           titulo: "Evaluación Integral de Taxonomía Matemática",
-          institucion: "Colegio Tomás Carrasquilla I.E.D.",
+          institucion: "Colegio Casa Blanca",
           asignatura: "Matemáticas",
           grado: "9°",
           cursos_habilitados: ["901", "902", "903"],
@@ -3070,8 +3070,8 @@ ${bloqueRecursos}`;
               {
                 tipo: "lectura",
                 titulo: "Salida Pedagógica Local",
-                texto: "El grupo de noveno saldrá desde el Colegio Tomás Carrasquilla haciendo una parada intermedia en la Biblioteca antes de llegar al Parque Principal.",
-                fuente: "Guía de Campo CTC 2026"
+                texto: "El grupo de noveno saldrá desde el Colegio Casa Blanca haciendo una parada intermedia en la Biblioteca antes de llegar al Parque Principal.",
+                fuente: "Guía de Campo CCB 2026"
               },
               {
                 tipo: "mapa",

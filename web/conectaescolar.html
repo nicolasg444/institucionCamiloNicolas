@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ConectaEscolar I.E.D. | Comunicación Oficial</title>
+  <title>ConectaEscolar | Comunicación Oficial</title>
   <link id="dynamicManifest" rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -35,12 +35,12 @@
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="font-bold text-base sm:text-lg leading-tight">ConectaEscolar I.E.D.</h1>
+            <h1 class="font-bold text-base sm:text-lg leading-tight">ConectaEscolar</h1>
             <span id="badgeConexion" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
               Conectando...
             </span>
           </div>
-          <p class="text-xs text-blue-200">Canal Oficial • Colegio Tomás Carrasquilla I.E.D.</p>
+          <p class="text-xs text-blue-200">Canal Oficial • Colegio Casa Blanca</p>
         </div>
       </div>
 
@@ -295,7 +295,7 @@
       // Genera un manifest dinámico anclado exclusivamente a conectaescolar.html?vista=acudiente
       const startUrl = `${window.location.origin}${window.location.pathname}?colegio=${encodeURIComponent(COLEGIO_ID)}&vista=acudiente`;
       const manifestData = {
-        name: "ConectaEscolar I.E.D.",
+        name: "ConectaEscolar",
         short_name: "ConectaEscolar",
         description: "Portal de Familias y Comunicados Oficiales",
         start_url: startUrl,
@@ -595,7 +595,7 @@
         curso,
         tipo,
         destino_codigo,
-        docente: usuarioActual?.nombre || 'Docente I.E.D.',
+        docente: usuarioActual?.nombre || 'Docente',
         asunto,
         contenido,
         fecha: new Date().toLocaleString('es-CO'),

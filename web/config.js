@@ -11,8 +11,8 @@ window.SUITE_CONFIG = {
 
   // --- Institución -----------------------------------------------------------
   DEFAULT_COLEGIO_ID: 'tomas-carrasquilla-ied',
-  NOMBRE_INSTITUCION: 'Colegio Tomás Carrasquilla I.E.D.',
-  SIGLA_INSTITUCION: 'CTC',
+  NOMBRE_INSTITUCION: 'Colegio Casa Blanca',
+  SIGLA_INSTITUCION: 'CCB',
   LEMA: 'Virtud, Ciencia, Libertad',
   CIUDAD: 'Bogotá D.C.',
   // Nombre de la plataforma (aparece en el inicio de sesión)

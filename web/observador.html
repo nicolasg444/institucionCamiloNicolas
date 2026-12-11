@@ -48,49 +48,20 @@
     const NOMBRE_SESION = (SESION_SUITE && SESION_SUITE.nombre) || "";
     const FAMILIA_DOC = SESION_SUITE && SESION_SUITE.estudiante ? String(SESION_SUITE.estudiante.documento) : null;
 
-    // --- ESCUDO OFICIAL COLEGIO TOMÁS CARRASQUILLA I.E.D. ---
+    // --- ESCUDO DEL COLEGIO (genérico: muestra la sigla de config.js) ---
     function EscudoColegio({ className = "w-16 h-16", customLogo }) {
+      const sigla = (window.SUITE_CONFIG && window.SUITE_CONFIG.SIGLA_INSTITUCION) || "";
+      const nombre = (window.SUITE_CONFIG && window.SUITE_CONFIG.NOMBRE_INSTITUCION) || "Colegio";
       if (customLogo) {
-        return <img src={customLogo} alt="Escudo Colegio Tomás Carrasquilla I.E.D." className={`${className} object-contain`} />;
+        return <img src={customLogo} alt={"Escudo " + nombre} className={`${className} object-contain`} />;
       }
       return (
-        <svg viewBox="0 0 240 240" className={className} xmlns="http://www.w3.org/2000/svg">
-          <path d="M 15 15 Q 120 42 225 15 Q 202 120 225 225 Q 120 198 15 225 Q 38 120 15 15 Z" fill="#ffffff" stroke="#1e2266" strokeWidth="4.5" />
-          <path d="M 48 45 Q 120 66 192 45 Q 175 120 192 195 Q 120 174 48 195 Q 65 120 48 45 Z" fill="#ffffff" stroke="#1e2266" strokeWidth="3" />
-          <text x="90" y="38" fill="#1e2266" fontWeight="900" fontSize="16" fontFamily="Arial, sans-serif">I.</text>
-          <text x="116" y="42" fill="#1e2266" fontWeight="900" fontSize="16" fontFamily="Arial, sans-serif">E.</text>
-          <text x="148" y="38" fill="#1e2266" fontWeight="900" fontSize="16" fontFamily="Arial, sans-serif">D.</text>
-          <g fill="#1e2266" fontWeight="900" fontSize="19" fontFamily="Arial, sans-serif" textAnchor="middle">
-            <text x="34" y="72">T</text>
-            <text x="34" y="100">O</text>
-            <text x="34" y="128">M</text>
-            <text x="34" y="156">Á</text>
-            <text x="34" y="182">S</text>
-          </g>
-          <g fill="#1e2266" fontWeight="900" fontSize="12.5" fontFamily="Arial, sans-serif" textAnchor="middle">
-            <text x="205" y="53">C</text>
-            <text x="205" y="66">A</text>
-            <text x="205" y="79">R</text>
-            <text x="205" y="92">R</text>
-            <text x="205" y="105">A</text>
-            <text x="205" y="118">S</text>
-            <text x="205" y="131">Q</text>
-            <text x="205" y="144">U</text>
-            <text x="205" y="157">I</text>
-            <text x="205" y="170">L</text>
-            <text x="205" y="183">L</text>
-            <text x="205" y="196">A</text>
-          </g>
-          <path d="M 88 158 C 98 135, 122 92, 160 68 C 165 82, 148 118, 112 142 L 84 162 Z" fill="#9ca3af" opacity="0.85" />
-          <line x1="82" y1="164" x2="155" y2="73" stroke="#6b7280" strokeWidth="2.5" />
-          <line x1="88" y1="88" x2="160" y2="88" stroke="#d92626" strokeWidth="5.5" strokeLinecap="square" />
-          <line x1="88" y1="85" x2="88" y2="94" stroke="#d92626" strokeWidth="4" />
-          <line x1="160" y1="85" x2="160" y2="94" stroke="#d92626" strokeWidth="4" />
-          <line x1="124" y1="88" x2="124" y2="168" stroke="#d92626" strokeWidth="5.5" />
-          <path d="M 160 148 L 160 155 L 122 155 C 85 155, 85 112, 122 112 L 146 112" fill="none" stroke="#d92626" strokeWidth="5.5" />
-          <text x="68" y="210" fill="#1e2266" fontWeight="900" fontSize="11.5" fontFamily="Arial, sans-serif" textAnchor="middle">VIRTUD</text>
-          <text x="122" y="206" fill="#1e2266" fontWeight="900" fontSize="11.5" fontFamily="Arial, sans-serif" textAnchor="middle">CIENCIA</text>
-          <text x="176" y="210" fill="#1e2266" fontWeight="900" fontSize="11.5" fontFamily="Arial, sans-serif" textAnchor="middle">LIBERTAD</text>
+        <svg viewBox="0 0 240 240" className={className} xmlns="http://www.w3.org/2000/svg" role="img" aria-label={"Escudo " + nombre}>
+          <path d="M120 14 L214 44 V122 C214 176 172 210 120 228 C68 210 26 176 26 122 V44 Z" fill="#ffffff" stroke="#1e2266" strokeWidth="6" />
+          <path d="M120 32 L198 57 V122 C198 166 164 194 120 210 C76 194 42 166 42 122 V57 Z" fill="#eef2ff" stroke="#1e2266" strokeWidth="2.5" />
+          <path d="M72 84 C92 76 108 78 120 88 C132 78 148 76 168 84 V134 C148 126 132 128 120 138 C108 128 92 126 72 134 Z" fill="#ffffff" stroke="#1e2266" strokeWidth="4" strokeLinejoin="round" />
+          <line x1="120" y1="88" x2="120" y2="138" stroke="#1e2266" strokeWidth="3" />
+          <text x="120" y="182" fill="#1e2266" fontWeight="900" fontSize="30" fontFamily="Arial, sans-serif" textAnchor="middle">{sigla}</text>
         </svg>
       );
     }
@@ -938,7 +909,7 @@
         const ws = XLSX.utils.json_to_sheet(ejemploFila);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Directorio");
-        XLSX.writeFile(wb, `Plantilla_Directorio_Curso_${cursoDestinoExcel}_Tomas_Carrasquilla.xlsx`);
+        XLSX.writeFile(wb, `Plantilla_Directorio_Curso_${cursoDestinoExcel}_Casa_Blanca.xlsx`);
       };
 
       const exportarDirectorioCompletoExcel = () => {
@@ -965,7 +936,7 @@
         const ws = XLSX.utils.json_to_sheet(filasExport);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Directorio_Consolidado");
-        XLSX.writeFile(wb, `Directorio_Consolidado_Tomas_Carrasquilla_2026.xlsx`);
+        XLSX.writeFile(wb, `Directorio_Consolidado_Casa_Blanca_2026.xlsx`);
       };
 
       // Guardar nueva anotación con las 3 firmas digitales en Local y Supabase
@@ -1112,7 +1083,7 @@
                     Secretaría de Educación del Distrito • Sede A / Sede B
                   </span>
                   <h1 className="text-lg md:text-2xl font-black tracking-tight">
-                    COLEGIO TOMÁS CARRASQUILLA I.E.D.
+                    COLEGIO CASA BLANCA
                   </h1>
                   <p className="text-xs text-yellow-300 font-semibold">
                     Virtud, Ciencia, Libertad • Observador del estudiante
@@ -1902,7 +1873,7 @@
                         <EscudoColegio className="w-16 h-16 shrink-0" customLogo={customLogo} />
                         <div>
                           <p className="text-[10px] font-bold uppercase">Secretaría de Educación del Distrito • Bogotá, D.C.</p>
-                          <h1 className="text-lg font-black uppercase">COLEGIO TOMÁS CARRASQUILLA I.E.D.</h1>
+                          <h1 className="text-lg font-black uppercase">COLEGIO CASA BLANCA</h1>
                           <p className="text-[11px] font-bold text-blue-950">"VIRTUD, CIENCIA, LIBERTAD"</p>
                           <p className="text-[11px] font-semibold">OBSERVADOR DEL ESTUDIANTE — LEY 1620 DE 2013 Y LEY 1098 DE 2006</p>
                         </div>

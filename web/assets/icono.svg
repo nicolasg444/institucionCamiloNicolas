@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="96" fill="#0b1733"/>
   <path d="M256 70 L410 112 V290 L256 442 L102 290 V112 Z" fill="#f2b632"/>
-  <text x="256" y="292" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="112" font-weight="800" fill="#0b1733">CTC</text>
+  <text x="256" y="292" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="112" font-weight="800" fill="#0b1733">CCB</text>
 </svg>

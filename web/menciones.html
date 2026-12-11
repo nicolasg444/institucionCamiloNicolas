@@ -268,7 +268,7 @@
     const supabaseClient = window.initSuiteSupabase ? window.initSuiteSupabase() : null;
     const useCloud = Boolean(supabaseClient);
     let COLEGIO_ID = 'tomas-carrasquilla-ied';
-    let NOMBRE_COLEGIO = 'COLEGIO TOMÁS CARRASQUILLA I.E.D.';
+    let NOMBRE_COLEGIO = String((window.SUITE_CONFIG && window.SUITE_CONFIG.NOMBRE_INSTITUCION) || 'Colegio Casa Blanca').toUpperCase();
     let ESCUDO_B64 = null;
     let menciones = [];
 

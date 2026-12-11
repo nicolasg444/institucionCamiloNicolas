@@ -243,7 +243,7 @@
 
       <!-- Aviso si Coordinación aún no ha creado carga académica -->
       <div id="alertaSinCarga" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-4 text-xs font-semibold">
-        Aún no tiene materias asignadas. Agréguelas usted mismo en la pestaña <strong>"Mis materias"</strong>, o pida a coordinación que le asigne su carga académica.
+        Aún no tiene materias asignadas. Pida a coordinación que le asigne su carga académica; en cuanto la asigne, sus materias y cursos aparecerán aquí.
       </div>
 
       <!-- TARJETA DE LOGROS TRAÍDOS AUTOMÁTICAMENTE DESDE PLANEACIÓN -->
@@ -480,8 +480,9 @@
         dbBadge.className = 'text-xs px-2.5 py-1 rounded-full font-bold bg-amber-400 text-slate-900';
       }
 
-      document.getElementById('tabCarga').classList.toggle('hidden', role === 'acudiente');
-      if (role === 'docente') prepararMisMaterias();
+      // La carga académica (materias, cursos y docentes) solo la manejan coordinación y rectoría.
+      // El docente ve únicamente su planilla de notas y logros y el boletín.
+      document.getElementById('tabCarga').classList.toggle('hidden', role !== 'coordinacion');
       document.getElementById('tabPlanilla').classList.toggle('hidden', role === 'acudiente');
       // Las familias solo ven el boletín de su hijo(a): sin controles ni conteos del personal
       ['btnSyncDir', 'dirBadge'].forEach(id => document.getElementById(id).classList.toggle('hidden', role === 'acudiente'));
@@ -641,6 +642,7 @@
     }
 
     function switchTab(tab) {
+      if (tab === 'carga' && currentRole !== 'coordinacion') tab = 'planilla';
       ['carga', 'planilla', 'boletin'].forEach(t => {
         const cap = t.charAt(0).toUpperCase() + t.slice(1);
         document.getElementById('view' + cap).classList.toggle('hidden', t !== tab);

@@ -249,10 +249,10 @@
         <div class="sm:col-span-2">
           <label class="block text-sm font-semibold text-slate-700 mb-1.5" for="eClave">Contraseña para la familia</label>
           <div class="flex gap-2">
-            <input id="eClave" class="campo font-mono tracking-wider" />
+            <input id="eClave" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo font-mono tracking-wider" />
             <button type="button" id="btnOtraClave" class="shrink-0 text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3">Otra</button>
           </div>
-          <p class="text-xs text-slate-400 mt-1">Mínimo 6 caracteres. La familia puede cambiarla después en "Mi cuenta".</p>
+          <p class="text-xs text-slate-400 mt-1">Mínimo 6 caracteres. Sugerimos solo números (así no hay confusión con mayúsculas). La familia puede cambiarla después en "Mi cuenta".</p>
         </div>
       </div>
       <p id="errorEstudiante" role="alert" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5"></p>
@@ -627,10 +627,8 @@
       });
 
       // ----- Crear estudiante / asignar contraseña -----
-      const claveAleatoria = () => {
-        const a = 'ABCDEFGHJKMNPQRSTUVWXYZ', n = '23456789', r = crypto.getRandomValues(new Uint32Array(6));
-        return a[r[0] % a.length] + a[r[1] % a.length].toLowerCase() + a[r[2] % a.length].toLowerCase() + n[r[3] % n.length] + n[r[4] % n.length] + n[r[5] % n.length] + '*';
-      };
+      // Solo números: en el celular no hay confusión de mayúsculas/minúsculas y sale el teclado numérico
+      const claveAleatoria = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), v => String(v % 10)).join('');
       let estudianteFijo = null;
       function abrirEstudiante(f) {
         estudianteFijo = f || null;
@@ -661,9 +659,9 @@
           });
           cerrar('modalEstudiante');
           await cargarFamilias();
-          const msg = `Familia de ${r.nombre}: ya puede consultar notas, observador y comunicados del ${COLEGIO}.\n` +
-            `1) Entre a ${urlPlataforma()}\n2) Elija "Familias"\n3) Documento del estudiante: ${r.documento}\n4) Contraseña: ${clave}\n` +
-            `Puede cambiar la contraseña en "Mi cuenta".`;
+          const msg = `Familia de ${r.nombre}: ya puede recibir las circulares, citaciones y comunicados del ${COLEGIO}.\n` +
+            `1) Entre a ${urlPlataforma()}?app=familias\n2) Documento del estudiante: ${r.documento}\n3) Contraseña: ${clave}\n4) Toque "Ingresar"\n` +
+            `(No use "Soy familia nueva": ya tiene su cuenta.) Puede cambiar la contraseña en "Mi cuenta".`;
           mostrarCodigo('Acceso de ' + r.nombre, 'Entregue estos datos a la familia', clave, msg, $('eTelefono').value,
             encabezadoImpresion('Acceso de la familia a la plataforma') +
             `<div style="border:1.5px dashed #94a3b8;border-radius:10px;padding:14px;font-family:Arial;font-size:13px;max-width:460px">

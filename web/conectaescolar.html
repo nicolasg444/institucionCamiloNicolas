@@ -194,15 +194,17 @@
     <!-- ==================== 3. VISTA ACUDIENTE ==================== -->
     <section id="vistaAcudiente" class="hidden max-w-md w-full mx-auto space-y-4 my-auto">
       <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 rounded-2xl shadow-md">
-        <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">Billetera Escolar Digital</span>
+        <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">Mis comunicados</span>
         <h2 id="nombreEstudianteActivo" class="text-lg font-extrabold mt-2">Estudiante</h2>
         <p id="detallesAcudienteActivo" class="text-xs text-blue-200">Acudiente • Curso</p>
       </div>
 
       <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
-          <i data-lucide="bell" class="w-4 h-4 text-amber-500"></i> Circulares y Citaciones Oficiales
+          <i data-lucide="bell" class="w-4 h-4 text-amber-500"></i> Circulares, citaciones y comunicados
+          <span id="contadorSinLeer" class="hidden ml-auto shrink-0 whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-700 text-white"></span>
         </h3>
+        <div id="avisoSustentacion" class="hidden"></div>
         <div id="listaComunicadosAcudiente" class="space-y-3"></div>
       </div>
 
@@ -827,23 +829,31 @@
             <p class="text-slate-700">${Suite.esc(m.texto)}</p>
           </div>`).join('');
 
+        const leidoPor = c => (Array.isArray(c.lecturas) ? c.lecturas : []).some(l => String(l.codigo) === String(est.codigo));
         const misCom = comunicados.filter(c =>
           String(c.curso) === String(est.curso) &&
           (c.destino_codigo === 'TODOS' || String(c.destino_codigo) === String(est.codigo))
-        );
+        ).sort((a, b) => (leidoPor(a) - leidoPor(b)) || (b.id - a.id));
+        const sinLeer = misCom.filter(c => !leidoPor(c)).length;
+        const contador = document.getElementById('contadorSinLeer');
+        contador.textContent = sinLeer === 1 ? '1 nuevo' : sinLeer + ' nuevos';
+        contador.classList.toggle('hidden', !sinLeer);
+        avisarSustentaciones(est);
 
         document.getElementById('listaComunicadosAcudiente').innerHTML = misCom.length === 0
           ? `<p class="text-xs text-slate-400 text-center py-6">No tienes circulares ni citaciones pendientes.</p>`
           : misCom.map(c => {
-              const lecturas = Array.isArray(c.lecturas) ? c.lecturas : [];
-              const yaLeido = lecturas.some(l => String(l.codigo) === String(est.codigo));
+              const yaLeido = leidoPor(c);
+              const t = tipoComunicado(c.tipo);
+              const autor = String(c.docente || '').trim();
               return `
                 <div class="p-4 rounded-xl border ${yaLeido ? 'border-slate-200 bg-slate-50' : 'border-blue-400 bg-blue-50/40'} space-y-2">
-                  <div class="flex justify-between text-[11px]">
-                    <span class="font-bold text-blue-800">${c.tipo}</span>
-                    <span class="text-slate-500">${c.fecha}</span>
+                  <div class="flex justify-between items-center gap-2 text-[11px]">
+                    <span class="font-bold px-2 py-0.5 rounded-full ${t.clase}">${t.icono} ${Suite.esc(t.nombre)}</span>
+                    <span class="text-slate-500 text-right">${Suite.esc(c.fecha || '')}</span>
                   </div>
                   <h4 class="font-bold text-sm text-slate-900">${Suite.esc(c.asunto)}</h4>
+                  <p class="text-[11px] text-slate-500">De: <strong class="text-slate-700">${Suite.esc(autor && autor !== 'Docente' ? autor : 'Colegio')}</strong></p>
                   <p class="text-xs text-slate-700">${Suite.esc(c.contenido)}</p>
                   <div class="pt-2">
                     ${yaLeido
@@ -856,6 +866,31 @@
             }).join('');
       }
       lucide.createIcons();
+    }
+
+    // Nombre legible del tipo de comunicado (lo que ve el estudiante / la familia)
+    function tipoComunicado(tipo) {
+      const t = String(tipo || '').toLowerCase();
+      if (t.includes('citac')) return { nombre: 'Citación', icono: '⚠️', clase: 'bg-amber-100 text-amber-900' };
+      if (t.includes('recordatorio') || t.includes('mejoramiento')) return { nombre: 'Plan de mejoramiento', icono: '📚', clase: 'bg-emerald-100 text-emerald-800' };
+      if (t.includes('circular')) return { nombre: 'Circular', icono: '📢', clase: 'bg-blue-100 text-blue-800' };
+      return { nombre: tipo || 'Comunicado', icono: '✉️', clase: 'bg-slate-100 text-slate-700' };
+    }
+
+    // Sustentaciones de planes de mejoramiento ya habilitadas por el docente
+    let sustentacionesDe = null;
+    async function avisarSustentaciones(est) {
+      const caja = document.getElementById('avisoSustentacion');
+      if (!caja || !supabaseClient || !est || !est.codigo) return;
+      if (sustentacionesDe === est.codigo) return;
+      sustentacionesDe = est.codigo;
+      const { data, error } = await supabaseClient.from('siee_nivelaciones').select('asignatura, periodo, codigo_evaluacion, nota_final')
+        .eq('colegio_id', COLEGIO_ID).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO).eq('documento', est.codigo)
+        .not('codigo_evaluacion', 'is', null).is('nota_final', null);
+      if (error || !data || !data.length) { caja.classList.add('hidden'); return; }
+      caja.className = 'p-3 rounded-xl border border-emerald-300 bg-emerald-50 text-xs space-y-2';
+      caja.innerHTML = '<p class="font-bold text-emerald-800">✅ Tiene ' + (data.length === 1 ? '1 sustentación' : data.length + ' sustentaciones') + ' para presentar</p>' +
+        data.map(v => `<a class="block font-semibold text-emerald-800 underline" href="evaluaciones.html?eval=${encodeURIComponent(v.codigo_evaluacion)}&doc=${encodeURIComponent(est.codigo)}">${Suite.esc(v.asignatura)} · ${Suite.esc(v.periodo)} → Presentar</a>`).join('');
     }
 
     function actualizarHorarioLaboral() {

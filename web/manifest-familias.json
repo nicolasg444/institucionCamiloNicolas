@@ -2,7 +2,7 @@
   "id": "./familias",
   "name": "NexoAula Familias",
   "short_name": "NexoAula",
-  "description": "Comunicados del colegio, notas, asistencia y mensajes a los docentes.",
+  "description": "Circulares, citaciones y comunicados de los docentes.",
   "start_url": "./index.html?app=familias",
   "scope": "./",
   "display": "standalone",

@@ -44,9 +44,7 @@
       roles: ['directivo'] },
     { codigo: 'HOR', archivo: 'horarios.html', grupo: GRUPOS[0], icono: 'clock',
       titulo: 'Horarios', descripcion: 'Asignación académica, franjas por curso y disponibilidad docente. Los docentes consultan su horario.',
-      roles: ['directivo', 'docente'],
-      // OCULTO temporalmente para todos (en ajustes). Para volver a mostrarlo: borrar la línea "oculto: true".
-      oculto: true },
+      roles: ['directivo', 'docente'] },
     { codigo: 'CAR', archivo: 'cartera.html', grupo: GRUPOS[0], icono: 'wallet',
       titulo: 'Cartera y pagos', descripcion: 'Estados de cuenta, mensualidades y registro de pagos.',
       roles: ['directivo', 'acudiente'] },
@@ -659,8 +657,14 @@
     }
   }
 
+  // App de familias / estudiantes: solo ven lo que les escriben el colegio y los docentes
+  // (circulares, citaciones y comunicados). Para devolverles otro módulo, agregue su código aquí.
+  var MODULOS_FAMILIAS = ['MSG'];
+
   function puedeAbrir(modulo, s) {
-    return !!(modulo && s && !modulo.oculto && modulo.roles.indexOf(s.rol) !== -1);
+    if (!modulo || !s || modulo.oculto || modulo.roles.indexOf(s.rol) === -1) return false;
+    if (s.rol === 'acudiente' && MODULOS_FAMILIAS.indexOf(modulo.codigo) === -1) return false;
+    return true;
   }
 
   function irPortal() { location.href = PORTAL; }
@@ -696,9 +700,10 @@
       : '';
     barra.innerHTML =
       '<div class="suite-barra__izq">' +
-        (s ? '<a class="suite-barra__volver" href="' + PORTAL + '" title="Volver al portal">' +
+        (s ? '<a class="suite-barra__volver" href="' + PORTAL + (s.rol === 'acudiente' ? '?cuenta=1' : '') + '" title="' +
+          (s.rol === 'acudiente' ? 'Datos del estudiante y de su cuenta' : 'Volver al portal') + '">' +
           '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>' +
-          '<span>Portal</span></a>' : '') +
+          '<span>' + (s.rol === 'acudiente' ? 'Mi cuenta' : 'Portal') + '</span></a>' : '') +
         '<span class="suite-barra__marca">' + esc(CFG.SIGLA_INSTITUCION || 'SE') + '</span>' +
         '<span class="suite-barra__titulo">' + esc(modulo ? modulo.titulo : 'Suite Escolar') + '</span>' +
       '</div>' +
@@ -716,6 +721,8 @@
   }
 
   function mostrarSinPermiso(modulo, s) {
+    // Una familia que abre otro módulo (enlace viejo, favorito) va directo a sus comunicados
+    if (s && s.rol === 'acudiente') { location.replace('conectaescolar.html'); return; }
     if (modulo && modulo.oculto) {
       document.body.innerHTML =
         '<div class="suite-sinpermiso">' +

@@ -479,7 +479,7 @@
         <section id="contModulos" class="space-y-8"></section>
 
         <!-- Próximas actividades -->
-        <aside class="bg-white border border-slate-200 rounded-2xl p-5 lg:sticky lg:top-6">
+        <aside id="asideActividades" class="bg-white border border-slate-200 rounded-2xl p-5 lg:sticky lg:top-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="font-bold text-slate-900">Próximas actividades</h2>
             <a id="lnkCalendario" href="calendario.html" class="text-xs font-semibold text-blue-700 hover:underline">Ver calendario</a>
@@ -587,8 +587,8 @@
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
         const marca = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
         marca('marcaTitulo', 'Su colegio, <span class="text-amber-300">en su celular.</span>');
-        marca('marcaTexto', 'Comunicados, notas, asistencia y mensajes a los docentes de su hijo(a), en un solo lugar.');
-        marca('marcaLista', ['Comunicados y citaciones al instante', 'Notas, asistencia y observaciones de su hijo(a)', 'Escríbale al docente que necesite']
+        marca('marcaTexto', 'Las circulares, citaciones y comunicados que le envían el colegio y los docentes de su hijo(a).');
+        marca('marcaLista', ['Comunicados y citaciones al instante', 'Comunicados de los docentes de su hijo(a)', 'Escríbale al docente que necesite']
           .map(t => `<li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>${t}</li>`).join(''));
       }
 
@@ -905,6 +905,9 @@
       function mostrarPortal() {
         const s = Suite.sesion();
         if (!s) return mostrarLogin();
+        // Familias y estudiantes: entran directo a lo que les escriben (circulares, citaciones, comunicados).
+        // "Mi cuenta" (index.html?cuenta=1) muestra los datos del estudiante, contraseña y agregar hijo(a).
+        if (s.rol === 'acudiente' && !params.has('cuenta')) { location.replace('conectaescolar.html'); return; }
         document.getElementById('vistaLogin').classList.add('hidden');
         document.getElementById('vistaPortal').classList.remove('hidden');
 
@@ -924,6 +927,10 @@
         document.getElementById('btnSoportePortal').classList.toggle('hidden', !conSoporte);
         document.getElementById('btnSoportePortal').classList.toggle('inline-flex', conSoporte);
         if (s.rol === 'acudiente') pintarTarjetaFamilia(s);
+        // La familia no busca módulos ni ve el calendario: solo su tarjeta y el acceso a comunicados
+        const esFam = s.rol === 'acudiente';
+        document.getElementById('buscarModulo').parentElement.classList.toggle('hidden', esFam);
+        document.getElementById('asideActividades').classList.toggle('hidden', esFam);
 
         renderModulos('');
         cargarIndicadores(s);

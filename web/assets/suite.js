@@ -44,7 +44,9 @@
       roles: ['directivo'] },
     { codigo: 'HOR', archivo: 'horarios.html', grupo: GRUPOS[0], icono: 'clock',
       titulo: 'Horarios', descripcion: 'Asignación académica, franjas por curso y disponibilidad docente. Los docentes consultan su horario.',
-      roles: ['directivo', 'docente'] },
+      roles: ['directivo', 'docente'],
+      // OCULTO temporalmente para todos (en ajustes). Para volver a mostrarlo: borrar la línea "oculto: true".
+      oculto: true },
     { codigo: 'CAR', archivo: 'cartera.html', grupo: GRUPOS[0], icono: 'wallet',
       titulo: 'Cartera y pagos', descripcion: 'Estados de cuenta, mensualidades y registro de pagos.',
       roles: ['directivo', 'acudiente'] },
@@ -650,7 +652,7 @@
   }
 
   function puedeAbrir(modulo, s) {
-    return !!(modulo && s && modulo.roles.indexOf(s.rol) !== -1);
+    return !!(modulo && s && !modulo.oculto && modulo.roles.indexOf(s.rol) !== -1);
   }
 
   function irPortal() { location.href = PORTAL; }
@@ -706,6 +708,19 @@
   }
 
   function mostrarSinPermiso(modulo, s) {
+    if (modulo && modulo.oculto) {
+      document.body.innerHTML =
+        '<div class="suite-sinpermiso">' +
+          '<div class="suite-sinpermiso__tarjeta">' +
+            '<div class="suite-sinpermiso__icono">!</div>' +
+            '<h1>Módulo en preparación</h1>' +
+            '<p><strong>' + esc(modulo.titulo) + '</strong> estará disponible próximamente.</p>' +
+            '<a href="' + PORTAL + '" class="suite-boton">Volver al portal</a>' +
+          '</div>' +
+        '</div>';
+      revelar();
+      return;
+    }
     document.body.innerHTML =
       '<div class="suite-sinpermiso">' +
         '<div class="suite-sinpermiso__tarjeta">' +

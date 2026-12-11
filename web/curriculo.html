@@ -226,15 +226,17 @@
             <div class="grid grid-cols-3 gap-2">
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Área *</label>
-                <input type="text" id="paArea" required placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                <input type="text" id="paArea" required placeholder="Ej. Matemáticas" list="listaAreasCarga" autocomplete="off" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                <datalist id="listaAreasCarga"></datalist>
               </div>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Asignatura *</label>
-                <input type="text" id="paAsignatura" required placeholder="Ej. Matemáticas" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                <input type="text" id="paAsignatura" required placeholder="Elija de la lista" list="listaAsigCarga" autocomplete="off" oninput="alElegirAsignaturaPlan()" onchange="alElegirAsignaturaPlan(true)" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                <datalist id="listaAsigCarga"></datalist>
               </div>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Grado (Preescolar a 11°) *</label>
-                <select id="paGrado" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
+                <select id="paGrado" onchange="revisarEnlacePlan()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
                   <optgroup label="Primera Infancia (Preescolar)">
                     <option value="Jardín">Jardín</option>
                     <option value="Transición">Transición</option>
@@ -288,8 +290,10 @@
 
             <div>
               <label class="block font-bold text-slate-600 mb-1">Docente Responsable *</label>
-              <input type="text" id="paDocente" required placeholder="Nombre completo del docente" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
+              <input type="text" id="paDocente" required placeholder="Nombre completo del docente" list="listaDocCarga" autocomplete="off" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
+              <datalist id="listaDocCarga"></datalist>
             </div>
+            <div id="paEnlace" class="hidden rounded-lg px-3 py-2 font-semibold"></div>
 
             <div>
               <label class="block font-bold text-slate-600 mb-1">Impronta del Ciclo y Eje de Desarrollo *</label>
@@ -675,7 +679,9 @@
         macroMallas = mmData || [];
         planesArea = paData || [];
         secuencias = sdData || [];
+        try { cargaCurriculo = await Suite.cargaAcademica(); } catch (e) { cargaCurriculo = []; }
       }
+      llenarListasCarga();
       actualizarFiltrosMacro();
       renderMacroMalla();
       renderPlanAreaFiltro();
@@ -802,8 +808,8 @@
           colegio_id: COLEGIO_ID,
           anio: window.SUITE_CONFIG.ANIO_LECTIVO,
           area: String(r.area || 'Área').trim(),
-          asignatura: String(r.asignatura || r.area || 'Asignatura').trim(),
-          grado: String(r.grado || 'Séptimo (7°)').trim(),
+          asignatura: nombreAsignaturaCarga(String(r.asignatura || r.area || 'Asignatura').trim()),
+          grado: nombreGradoOficial(String(r.grado || 'Séptimo (7°)').trim()),
           periodo: String(r.periodo || 'PERIODO I').trim().toUpperCase(),
           intensidad_horaria: String(r.intensidad_horaria || '').trim(),
           ciclo: String(r.ciclo || '').trim(),
@@ -968,10 +974,104 @@
     }
 
     // =========================================================================
+    // ENLACE PLANEACIÓN ↔ CARGA ACADÉMICA ↔ NOTAS
+    // La materia y el grado se eligen de la carga académica para que el plan
+    // aparezca solo en la planilla de Notas del curso.
+    // =========================================================================
+    let cargaCurriculo = [];
+
+    function nombreGradoOficial(g) {
+      const n = parseInt(Suite.claveGrado(g), 10);
+      return (n >= 0 && n <= 11 && Suite.NOMBRES_GRADO[n]) ? Suite.NOMBRES_GRADO[n] : g;
+    }
+
+    function nombreAsignaturaCarga(asig) {
+      const c = cargaCurriculo.find(x => Suite.claveTexto(x.asignatura) === Suite.claveTexto(asig));
+      return c ? c.asignatura : asig;
+    }
+
+    function llenarListasCarga() {
+      const unicos = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+      const yo = Suite.claveTexto(Suite.nombreUsuario());
+      const mias = cargaCurriculo.filter(c => Suite.claveTexto(c.docente_nombre) === yo);
+      const asignaturas = unicos((mias.length ? mias : cargaCurriculo).map(c => c.asignatura).concat(cargaCurriculo.map(c => c.asignatura)));
+      const opt = v => `<option value="${Suite.esc(v)}"></option>`;
+      document.getElementById('listaAsigCarga').innerHTML = asignaturas.map(opt).join('');
+      document.getElementById('listaAreasCarga').innerHTML = unicos(cargaCurriculo.map(c => c.area)).map(opt).join('');
+      document.getElementById('listaDocCarga').innerHTML = unicos(cargaCurriculo.map(c => c.docente_nombre)).map(opt).join('');
+      const doc = document.getElementById('paDocente');
+      if (doc && !doc.value && mias.length) doc.value = mias[0].docente_nombre;
+    }
+
+    function cargaDeAsignatura(asig) {
+      const k = Suite.claveTexto(asig);
+      return cargaCurriculo.filter(c => Suite.claveTexto(c.asignatura) === k);
+    }
+
+    // Al elegir la materia: escritura de la carga, área, grado, docente, intensidad y ciclo
+    function alElegirAsignaturaPlan(final) {
+      const inp = document.getElementById('paAsignatura');
+      const filas = cargaDeAsignatura(inp.value);
+      if (!filas.length) { revisarEnlacePlan(); return; }
+      if (final) inp.value = filas[0].asignatura;
+      const area = document.getElementById('paArea');
+      if (!area.value.trim() && filas[0].area) area.value = filas[0].area;
+      const selGrado = document.getElementById('paGrado');
+      const grados = [...new Set(filas.map(c => Suite.claveGrado(c.grado || Suite.etiquetaGrado(c.curso))))];
+      if (grados.length && !grados.includes(Suite.claveGrado(selGrado.value))) {
+        const op = [...selGrado.options].find(o => Suite.claveGrado(o.value) === grados[0]);
+        if (op) selGrado.value = op.value;
+      }
+      revisarEnlacePlan();
+    }
+
+    function cicloDeGrado(n) {
+      if (isNaN(n)) return '';
+      if (n <= 2) return 'Ciclo 1 (Preescolar - 2°)';
+      if (n <= 4) return 'Ciclo 2 (3° - 4°)';
+      if (n <= 7) return 'Ciclo 3 (5° - 7°)';
+      if (n <= 9) return 'Ciclo 4 (8° - 9°)';
+      return 'Ciclo 5 (10° - 11°)';
+    }
+
+    // Muestra si el plan quedará enlazado con Notas y completa docente, IHS y ciclo
+    function revisarEnlacePlan() {
+      const box = document.getElementById('paEnlace');
+      const asig = document.getElementById('paAsignatura').value.trim();
+      const grado = document.getElementById('paGrado').value;
+      const kg = Suite.claveGrado(grado);
+      const ciclo = cicloDeGrado(parseInt(kg, 10));
+      const selCiclo = document.getElementById('paCiclo');
+      if (ciclo && [...selCiclo.options].some(o => o.value === ciclo)) selCiclo.value = ciclo;
+      if (!asig || !cargaCurriculo.length) { box.classList.add('hidden'); return { ok: true, texto: '' }; }
+      const filas = cargaDeAsignatura(asig).filter(c => Suite.claveGrado(c.grado || Suite.etiquetaGrado(c.curso)) === kg);
+      box.classList.remove('hidden');
+      if (!filas.length) {
+        const texto = `⚠ "${asig}" no está en la carga académica de ${grado}. Notas no mostrará este plan hasta que coordinación asigne la materia en ese grado (Notas → Carga académica).`;
+        box.className = 'rounded-lg px-3 py-2 font-semibold bg-amber-50 border border-amber-300 text-amber-900';
+        box.textContent = texto;
+        return { ok: false, texto };
+      }
+      const cursos = [...new Set(filas.map(c => c.curso))].sort();
+      const docentes = [...new Set(filas.map(c => c.docente_nombre).filter(Boolean))];
+      const doc = document.getElementById('paDocente');
+      if (!doc.value.trim() && docentes.length) doc.value = docentes.join(' / ');
+      const ihs = document.getElementById('paIntensidad');
+      if (!ihs.value.trim() && filas[0].intensidad_horaria) ihs.value = filas[0].intensidad_horaria + ' h/semana';
+      const texto = `✓ Se enlaza con Notas: ${filas[0].asignatura} en ${cursos.join(', ')}${docentes.length ? ' (' + docentes.join(', ') + ')' : ''}. Los logros del Saber, Hacer y Ser aparecerán solos en la planilla.`;
+      box.className = 'rounded-lg px-3 py-2 font-semibold bg-emerald-50 border border-emerald-300 text-emerald-900';
+      box.textContent = texto;
+      return { ok: true, texto };
+    }
+
+    // =========================================================================
     // PESTAÑA 2: PLAN DE ÁREA POR GRADO (PREESCOLAR A 11°) Y PERIODO
     // =========================================================================
     async function guardarPlanArea(e) {
       e.preventDefault();
+      alElegirAsignaturaPlan(true);
+      const enlace = revisarEnlacePlan();
+      if (!enlace.ok && cargaCurriculo.length && !confirm(enlace.texto + '\n\n¿Guardar el plan de todas formas?')) return;
       const registro = {
         colegio_id: COLEGIO_ID,
         anio: window.SUITE_CONFIG.ANIO_LECTIVO,
@@ -1011,6 +1111,18 @@
         renderPlanAreaFiltro();
       }
       document.getElementById('formPlanArea').reset();
+      document.getElementById('paEnlace').classList.add('hidden');
+      llenarListasCarga();
+    }
+
+    function estadoEnlacePlan(p) {
+      if (!cargaCurriculo.length) return '';
+      const kg = Suite.claveGrado(p.grado);
+      const cursos = [...new Set(cargaDeAsignatura(p.asignatura)
+        .filter(c => Suite.claveGrado(c.grado || Suite.etiquetaGrado(c.curso)) === kg).map(c => c.curso))].sort();
+      return cursos.length
+        ? `<span class="ml-1 inline-block bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded">✓ En Notas: ${cursos.join(', ')}</span>`
+        : '<span class="ml-1 inline-block bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">Sin carga en este grado</span>';
     }
 
     function renderPlanAreaFiltro() {
@@ -1050,7 +1162,7 @@
               </tr>
               <tr class="bg-blue-50 font-bold text-blue-950">
                 <td class="border border-slate-400 p-2">${p.periodo}</td>
-                <td class="border border-slate-400 p-2">ASIGNATURA: ${p.asignatura}</td>
+                <td class="border border-slate-400 p-2">ASIGNATURA: ${p.asignatura}${estadoEnlacePlan(p)}</td>
                 <td class="border border-slate-400 p-2">GRADO: ${p.grado} • IHS: ${p.intensidad_horaria || '—'}</td>
                 <td class="border border-slate-400 p-2">DOCENTE: ${p.docente_nombre}</td>
               </tr>

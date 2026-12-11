@@ -399,6 +399,7 @@
     let todasLasNotas = [];
     let planAreaActivo = null;
     let planesCache = {};
+    let caracterizacionesEst = {};
     let nivelaciones = [];
     const PERIODOS_ANIO = ['PERIODO I', 'PERIODO II', 'PERIODO III', 'PERIODO IV'];
     const mismaMateria = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -656,14 +657,16 @@
 
     async function cargarDatosGlobales() {
       if (useCloud) {
-        const [caRes, noRes, plRes, estRes, nvRes] = await Promise.all([
+        const [caRes, noRes, plRes, estRes, nvRes, carMapa] = await Promise.all([
           supabaseClient.from('notas_carga_academica').select('*').eq('colegio_id', COLEGIO_ID).order('area', { ascending: true }),
           supabaseClient.from('notas_calificaciones').select('*').eq('colegio_id', COLEGIO_ID).order('nombre_estudiante', { ascending: true }),
           supabaseClient.from('curriculo_plan_area').select('*').eq('colegio_id', COLEGIO_ID),
           supabaseClient.from('core_estudiantes').select('*').eq('colegio_id', COLEGIO_ID).eq('estado', 'Activo').order('apellidos', { ascending: true }),
           // Si aún no se ejecutó supabase/03_nivelaciones.sql, la consulta falla y la planilla sigue igual
-          supabaseClient.from('siee_nivelaciones').select('*').eq('colegio_id', COLEGIO_ID).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO)
+          supabaseClient.from('siee_nivelaciones').select('*').eq('colegio_id', COLEGIO_ID).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO),
+          Suite.caracterizaciones()
         ]);
+        caracterizacionesEst = carMapa || {};
 
         nivelaciones = nvRes.data || [];
         cargaAcademica = caRes.data || [];
@@ -684,7 +687,8 @@
 
         planesCache = {};
         (plRes.data || []).forEach(p => {
-          planesCache[`${p.grado}|${p.periodo}|${p.asignatura.toLowerCase()}`] = p;
+          if (p.anio && Number(p.anio) !== Number(window.SUITE_CONFIG.ANIO_LECTIVO)) return;
+          planesCache[clavePlan(p.grado, p.periodo, p.asignatura)] = p;
         });
       }
       renderTablaCarga();
@@ -961,6 +965,20 @@
     // =========================================================================
     // ENLACE CON PLANEACIÓN Y PLANILLA DE NOTAS + DIRECTORIO MAESTRO
     // =========================================================================
+    // El planeador se enlaza aunque la materia o el grado estén escritos distinto
+    // ("Matemáticas" = "matematicas", "Séptimo (7°)" = "7")
+    function verCaracterizacion(doc) {
+      const est = directorioEstudiantes.find(e => e.documento === String(doc));
+      Suite.mostrarCaracterizacion(caracterizacionesEst[String(doc)] || null, est ? est.nombre_completo : '');
+    }
+
+    function clavePlan(grado, periodo, asignatura) {
+      const t = Suite.claveTexto(periodo);
+      const m = t.match(/\b(iv|iii|ii|i|[1-4])\b/);
+      const per = m ? ({ i: '1', ii: '2', iii: '3', iv: '4' }[m[1]] || m[1]) : t;
+      return `${Suite.claveGrado(grado)}|${per}|${Suite.claveTexto(asignatura)}`;
+    }
+
     function sincronizarPlanYNotas() {
       const area = document.getElementById('ctxArea').value;
       const asig = document.getElementById('ctxAsignatura').value;
@@ -975,7 +993,7 @@
         ? `Planilla: ${area} • ${asig} — Curso ${curso} (${grado}) • ${periodo}`
         : 'Planilla de Calificaciones';
 
-      const keyPlan = `${grado}|${periodo}|${(asig || '').toLowerCase()}`;
+      const keyPlan = clavePlan(grado, periodo, asig);
       planAreaActivo = planesCache[keyPlan] || null;
       const badgePlan = document.getElementById('estadoEnlacePlan');
 
@@ -1390,7 +1408,9 @@
                 ${n.tiene_piar ? '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">PIAR</span>' : ''}
                 ${n.guardada ? '<span class="text-emerald-600 font-bold text-[10px]" title="Guardado en nube">✓</span>' : ''}
               </div>
-              <p class="text-[11px] text-slate-500">Doc: ${doc}</p>
+              <p class="text-[11px] text-slate-500">Doc: ${doc}
+                <button type="button" onclick="verCaracterizacion('${doc}')" class="ml-1 font-bold text-[10px] px-1.5 py-0.5 rounded ${caracterizacionesEst[doc] ? 'bg-sky-100 text-sky-800 hover:bg-sky-200' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}" title="Ver caracterización del estudiante">${caracterizacionesEst[doc] ? 'Caracterización' : 'Sin caracterización'}</button>
+              </p>
             </td>
             <td class="p-2 text-center">
               <input type="number" id="cog_${doc}" value="${n.nota_cognitiva}" step="0.1" min="1" max="5" placeholder="-"
@@ -1503,7 +1523,7 @@
 
         <div class="space-y-4">
           ${notasEst.map(n => {
-            const plan = planesCache[`${n.grado}|${n.periodo}|${n.asignatura.toLowerCase()}`] || {};
+            const plan = planesCache[clavePlan(n.grado, n.periodo, n.asignatura)] || {};
             return `
               <div class="border border-slate-400 rounded-lg overflow-hidden">
                 <div class="bg-blue-900 text-white px-3 py-2 flex flex-wrap justify-between items-center gap-2">

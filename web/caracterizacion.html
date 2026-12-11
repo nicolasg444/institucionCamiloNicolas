@@ -146,7 +146,9 @@
                     </div>
                     <div class="form-group">
                         <label>Documento de Identidad <span class="req">*</span></label>
-                        <input type="text" name="documento" required placeholder="TI / RC / NUIP">
+                        <input type="text" name="documento" required placeholder="TI / RC / NUIP" list="listaEstudiantesCar" autocomplete="off">
+                        <datalist id="listaEstudiantesCar"></datalist>
+                        <small id="ayudaDocCar" style="display:none;color:#0369a1;font-size:12px"></small>
                     </div>
                     <div class="form-group">
                         <label>Curso / Grado <span class="req">*</span></label>
@@ -561,6 +563,34 @@
         if (s && f.elements.diligenciado_por && !f.elements.diligenciado_por.value) f.elements.diligenciado_por.value = s.nombre;
     }
 
+    // Personal del colegio: al escribir el documento se completan nombre y curso
+    // desde el Directorio, para que la caracterización quede ligada al estudiante.
+    async function prepararBusquedaEstudiante() {
+        let lista = [];
+        try { lista = await Suite.estudiantes(); } catch (e) { return; }
+        if (!lista.length) return;
+        const f = document.getElementById('char-form');
+        document.getElementById('listaEstudiantesCar').innerHTML = lista.map(e =>
+            `<option value="${Suite.esc(e.documento)}">${Suite.esc(e.nombre_completo)} · ${Suite.esc(e.curso)}</option>`).join('');
+        const ayuda = document.getElementById('ayudaDocCar');
+        ayuda.style.display = '';
+        ayuda.textContent = 'Escriba o elija el documento: el nombre y el curso se llenan solos desde el Directorio.';
+        f.elements.documento.addEventListener('change', () => {
+            const est = lista.find(e => e.documento === f.elements.documento.value.trim());
+            if (!est) return;
+            f.elements.nombre.value = est.nombre_completo;
+            const sel = f.elements.curso;
+            if (![...sel.options].some(o => o.value === est.curso)) {
+                const opt = document.createElement('option');
+                opt.value = est.curso;
+                opt.textContent = 'Curso ' + est.curso;
+                sel.appendChild(opt);
+            }
+            sel.value = est.curso;
+            ayuda.textContent = `✓ ${est.nombre_completo}, curso ${est.curso}.`;
+        });
+    }
+
     function switchView(view) {
         document.getElementById('btn-form-view').classList.toggle('active', view === 'form');
         document.getElementById('btn-admin-view').classList.toggle('active', view === 'admin');
@@ -638,6 +668,7 @@
           accesoInstitucional();
         }
         if (rol === 'acudiente' && s.estudiante) precargarFamilia(s.estudiante);
+        if (rol !== 'acudiente') prepararBusquedaEstudiante();
       }
     });
   </script>

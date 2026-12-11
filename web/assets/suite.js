@@ -192,6 +192,92 @@
     return (n >= 0 && n <= 11) ? NOMBRES_GRADO[n] : '';
   }
 
+  /** Clave para comparar nombres: sin tildes, sin mayúsculas y sin espacios de más. */
+  function claveTexto(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  /** Clave de grado: "Séptimo (7°)", "7", "Septimo" y "grado 7" dan la misma clave ("7"). */
+  var PALABRAS_GRADO = { transicion: '0', prejardin: 'pj', jardin: 'j', primero: '1', segundo: '2', tercero: '3',
+    cuarto: '4', quinto: '5', sexto: '6', septimo: '7', octavo: '8', noveno: '9', decimo: '10',
+    undecimo: '11', once: '11' };
+  function claveGrado(g) {
+    var t = claveTexto(g);
+    var num = t.match(/\d+/);
+    if (num) return String(parseInt(num[0], 10));
+    var palabras = Object.keys(PALABRAS_GRADO).sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < palabras.length; i++) if (t.indexOf(palabras[i]) >= 0) return PALABRAS_GRADO[palabras[i]];
+    return t;
+  }
+
+  /**
+   * Caracterización de los estudiantes: { documento: registro más reciente }.
+   * La usan Notas y Analítica para mostrar quién es cada estudiante.
+   */
+  function caracterizaciones() {
+    var cliente = db();
+    if (!cliente) return Promise.resolve({});
+    return cliente.from('caracterizacion_estudiantes').select('*')
+      .eq('colegio_id', colegioId()).order('created_at', { ascending: false })
+      .then(function (r) {
+        var mapa = {};
+        (r.data || []).forEach(function (c) {
+          var d = String(c.documento || '').trim();
+          if (d && !mapa[d]) mapa[d] = c;
+        });
+        return mapa;
+      }).catch(function () { return {}; });
+  }
+
+  var CAMPOS_CARACTERIZACION = [
+    ['Edad', 'edad'], ['Barrio', 'barrio'], ['EPS', 'eps'],
+    ['Diagnóstico / condición', 'diagnostico'], ['Observaciones de salud', 'obs_salud'],
+    ['Estilos de aprendizaje', 'estilos_aprendizaje'], ['Área en la que se destaca', 'area_fuerte'],
+    ['Área en la que necesita apoyo', 'area_debil'], ['Intereses', 'interes'],
+    ['Tiempo de estudio en casa', 'tiempo_estudio'], ['Acompañamiento en casa', 'acompanamiento'],
+    ['Internet', 'internet'], ['Dispositivo', 'dispositivo'], ['Desayuna antes de clase', 'desayuno'],
+    ['Desplazamiento', 'desplazamiento'], ['Ha repetido grado', 'repitencia'],
+    ['Convivencia', 'convivencia'], ['Socialización', 'socializacion'],
+    ['Manejo emocional', 'manejo_emocional'], ['Situaciones de acoso', 'bullying'],
+    ['Diligenciado por', 'diligenciado_por']
+  ];
+
+  /** Ventana con la caracterización de un estudiante (o aviso si no la tiene). */
+  function mostrarCaracterizacion(registro, nombre) {
+    var previo = document.getElementById('suite-caracterizacion');
+    if (previo) previo.remove();
+    var filas = registro ? CAMPOS_CARACTERIZACION.filter(function (c) {
+      var v = registro[c[1]];
+      return v !== null && v !== undefined && String(v).trim() !== '';
+    }).map(function (c) {
+      return '<tr><th style="text-align:left;padding:6px 10px;color:#475569;font-weight:600;width:42%;vertical-align:top">' + esc(c[0]) +
+        '</th><td style="padding:6px 10px;color:#0f172a">' + esc(registro[c[1]]) + '</td></tr>';
+    }).join('') : '';
+    var cuerpo = registro
+      ? '<table style="width:100%;border-collapse:collapse;font-size:13px">' + filas + '</table>' +
+        '<p style="margin:10px 0 0;font-size:11px;color:#64748b">Registrada el ' +
+        esc(new Date(registro.created_at).toLocaleDateString('es-CO')) + '. Úsela para ajustar la planeación y las estrategias en clase.</p>'
+      : '<p style="font-size:13px;color:#334155;margin:0">Este estudiante aún no tiene caracterización. La familia puede diligenciarla desde ' +
+        'su portal o el colegio desde el módulo <strong>Caracterización</strong> con el mismo documento.</p>';
+    var fondo = document.createElement('div');
+    fondo.id = 'suite-caracterizacion';
+    fondo.setAttribute('role', 'dialog');
+    fondo.setAttribute('aria-modal', 'true');
+    fondo.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    fondo.innerHTML =
+      '<div style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid #e2e8f0">' +
+          '<div><p style="margin:0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0369a1">Caracterización del estudiante</p>' +
+          '<p style="margin:2px 0 0;font-size:16px;font-weight:800;color:#0f172a">' + esc(nombre || (registro && registro.nombre) || '') + '</p></div>' +
+          '<button type="button" data-cerrar style="border:0;background:#f1f5f9;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer">Cerrar</button>' +
+        '</div><div style="padding:14px 18px 18px">' + cuerpo + '</div></div>';
+    fondo.addEventListener('click', function (e) {
+      if (e.target === fondo || e.target.hasAttribute('data-cerrar')) fondo.remove();
+    });
+    document.body.appendChild(fondo);
+  }
+
   /**
    * Carga académica del año (Notas): la fuente única de asignaturas, cursos y docentes
    * que usan Notas, Horarios y Evaluaciones.
@@ -800,6 +886,10 @@
     gradoDeCurso: gradoDeCurso,
     etiquetaGrado: etiquetaGrado,
     NOMBRES_GRADO: NOMBRES_GRADO,
+    claveTexto: claveTexto,
+    claveGrado: claveGrado,
+    caracterizaciones: caracterizaciones,
+    mostrarCaracterizacion: mostrarCaracterizacion,
     cargaAcademica: cargaAcademica,
     docentesPlataforma: docentesPlataforma,
     aviso: aviso,

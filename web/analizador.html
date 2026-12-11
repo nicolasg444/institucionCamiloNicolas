@@ -296,6 +296,9 @@
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="btnHubNotasPlataforma" onclick="cargarFuenteAnalitica(true)" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-bold text-xs sm:text-sm shadow flex items-center gap-2" title="Toma las notas que los docentes guardaron en el módulo Notas">
+            <span>🔄</span> Actualizar con las notas de la plataforma
+          </button>
           <button type="button" id="btnHubUploadExcel" class="px-4 py-2.5 rounded-xl bg-[#10224a] text-white hover:bg-[#17306a] font-bold text-xs sm:text-sm shadow flex items-center gap-2">
             <span>📤</span> Subir Excel (P1–P4)
           </button>
@@ -1095,6 +1098,7 @@
             <div class="bg-blue-950/60 rounded-lg p-2.5 col-span-2">
               <div class="text-[10px] text-blue-200 uppercase font-semibold">Apellidos y Nombres del Estudiante</div>
               <div id="boletinStudentName" class="font-extrabold text-white text-sm truncate">ROJAS MARTÍNEZ SANTIAGO</div>
+              <button type="button" id="btnCaracterizacionInforme" onclick="verCaracterizacionInforme()" class="hidden mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-900 hover:bg-white">Ver caracterización</button>
             </div>
             <div class="bg-blue-950/60 rounded-lg p-2.5">
               <div class="text-[10px] text-blue-200 uppercase font-semibold">Curso / Código</div>
@@ -1731,6 +1735,7 @@
             appState.subjects = parsed.subjects;
             appState.periodsDetected = parsed.periodsDetected;
             appState.activeFileName = file.name;
+            appState.fuente = 'excel';
             appState.selectedStudentId = parsed.students[0].id;
             appState.selectedParentPin = parsed.students[0].pin;
 
@@ -2301,8 +2306,11 @@
       document.getElementById('hubStatTotalStudents').textContent = String(allStudents.length);
       document.getElementById('hubStatCursos').textContent = appState.courses.length
         ? `Cursos ${appState.courses.join(', ')}` : 'Sin consolidado cargado';
-      document.getElementById('hubActivePeriodBadge').textContent = allStudents.length
-        ? 'Consolidado P1–P4 activo' : 'Sin consolidado: suba el Excel';
+      document.getElementById('hubActivePeriodBadge').textContent = !allStudents.length
+        ? 'Sin datos: registre notas en el módulo Notas o suba el Excel'
+        : appState.fuente === 'plataforma'
+          ? `Datos de Notas de la plataforma • ${appState.actualizado || ''}`
+          : `Consolidado Excel: ${appState.activeFileName}`;
       document.getElementById('hubStatAvgP1P4').textContent = avgP1P4.toFixed(2);
       document.getElementById('hubStatPeriodsBreakdown').textContent =
         `P1: ${avgP1.toFixed(2)} | P2: ${avgP2.toFixed(2)} | P3: ${avgP3.toFixed(2)} | P4: ${avgP4.toFixed(2)}`;
@@ -3005,6 +3013,9 @@
 
       document.getElementById('boletinStudentName').textContent = student.name;
       document.getElementById('boletinStudentCourseCode').textContent = `${student.course} • #${student.code}`;
+      const btnCar = document.getElementById('btnCaracterizacionInforme');
+      btnCar.classList.toggle('hidden', !student.documento);
+      btnCar.textContent = student.caracterizacion ? 'Ver caracterización' : 'Sin caracterización';
       document.getElementById('boletinStudentRank').textContent = `${rank}° de ${classmates.length}`;
       document.getElementById('boletinSummaryP1').textContent = summary.avgP1.toFixed(2);
       document.getElementById('boletinSummaryP2').textContent = summary.avgP2.toFixed(2);
@@ -3700,6 +3711,7 @@
       appState.subjects = datos.subjects || [];
       appState.periodsDetected = datos.periodsDetected || ['P1', 'P2', 'P3', 'P4'];
       appState.activeFileName = nombre || datos.fileName || 'Consolidado';
+      appState.fuente = datos.fuente || 'excel';
       appState.selectedStudentId = datos.students[0].id;
       appState.selectedParentPin = datos.students[0].pin;
       populateFilterSelects();
@@ -3720,6 +3732,153 @@
         cargado_por: Suite.nombreUsuario()
       }]);
       if (error) showToast('El consolidado se analizó, pero no se pudo guardar en la plataforma: ' + error.message);
+    }
+
+    // -----------------------------------------------------------------------
+    // NOTAS DE LA PLATAFORMA → ANALÍTICA (sin Excel)
+    // Toma las definitivas por periodo que los docentes guardan en Notas,
+    // los estudiantes del Directorio, los directores de grupo y la caracterización.
+    // -----------------------------------------------------------------------
+    function periodoAP(periodo) {
+      const t = Suite.claveTexto(periodo);
+      const m = t.match(/\b(iv|iii|ii|i|[1-4])\b/);
+      return m ? 'P' + ({ i: '1', ii: '2', iii: '3', iv: '4' }[m[1]] || m[1]) : null;
+    }
+
+    async function construirDesdeNotas() {
+      const db = window.Suite && Suite.db();
+      if (!db) return null;
+      const col = Suite.colegioId();
+      const [nRes, eRes, dRes, car] = await Promise.all([
+        db.from('notas_calificaciones').select('*').eq('colegio_id', col).eq('anio', window.SUITE_CONFIG.ANIO_LECTIVO),
+        db.from('core_estudiantes').select('*').eq('colegio_id', col),
+        db.from('obs_directores_grupo').select('*').eq('colegio_id', col),
+        Suite.caracterizaciones()
+      ]);
+      if (nRes.error) throw nRes.error;
+      const notas = (nRes.data || []).filter(n => n.nota_definitiva !== null && n.nota_definitiva !== '' && periodoAP(n.periodo));
+      if (!notas.length) return null;
+
+      const directorio = {};
+      (eRes.data || []).forEach(e => {
+        const est = Suite.normalizarEstudiante(e);
+        if (est.documento) directorio[est.documento] = est;
+      });
+
+      // Materias (misma materia aunque se haya escrito con o sin tilde)
+      const materias = new Map();
+      const usados = new Set();
+      notas.forEach(n => {
+        const k = Suite.claveTexto(n.asignatura);
+        if (!k || materias.has(k)) return;
+        let id = k.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'MATERIA';
+        let base = id, i = 2;
+        while (usados.has(id)) id = base + (i++);
+        usados.add(id);
+        materias.set(k, { id, name: String(n.asignatura).trim().toUpperCase(), area: String(n.area || 'GENERAL').trim().toUpperCase() });
+      });
+
+      // Notas por estudiante y materia
+      const porEst = new Map();
+      const periodos = new Set();
+      notas.forEach(n => {
+        const doc = String(n.documento_estudiante || '').trim();
+        if (!doc) return;
+        const dir = directorio[doc];
+        if (!porEst.has(doc)) {
+          porEst.set(doc, {
+            documento: doc,
+            name: (dir && dir.nombre_completo) || String(n.nombre_estudiante || '').toUpperCase(),
+            course: (dir && dir.curso) || String(n.curso || '').trim(),
+            notas: {}, fallas: {}
+          });
+        }
+        const reg = porEst.get(doc);
+        const sid = materias.get(Suite.claveTexto(n.asignatura)).id;
+        const per = periodoAP(n.periodo);
+        periodos.add(per);
+        reg.notas[sid] = reg.notas[sid] || {};
+        reg.notas[sid][per] = Number(n.nota_definitiva);
+        reg.fallas[sid] = (reg.fallas[sid] || 0) + (parseInt(n.fallas, 10) || 0);
+      });
+
+      const prom = arr => arr.length ? Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 100) / 100 : 0;
+      const lista = [...porEst.values()].sort((a, b) =>
+        a.course.localeCompare(b.course, 'es', { numeric: true }) || a.name.localeCompare(b.name, 'es'));
+      const contador = {};
+      const students = lista.map(r => {
+        contador[r.course] = (contador[r.course] || 0) + 1;
+        const codeNum = contador[r.course];
+        const grades = {};
+        let totalAbs = 0;
+        Object.keys(r.notas).forEach(sid => {
+          const g = r.notas[sid];
+          const p1 = g.P1 ?? null, p2 = g.P2 ?? null, p3 = g.P3 ?? null, p4 = g.P4 ?? null;
+          const v4 = [p1, p2, p3, p4].filter(v => v !== null && v > 0);
+          const v3 = [p1, p2, p3].filter(v => v !== null && v > 0);
+          const acum = prom(v4);
+          const au = r.fallas[sid] || 0;
+          totalAbs += au;
+          grades[sid] = {
+            P1: p1, P2: p2, P3: p3, P4: p4,
+            P1_P3: prom(v3), P1_P4: acum, PF: acum,
+            PM: acum < 3.0 ? Math.max(0, Math.round((12.0 - v4.reduce((a, b) => a + b, 0)) * 10) / 10) : 0,
+            AU: au
+          };
+        });
+        return {
+          id: `${r.course}-${String(codeNum).padStart(2, '0')}`,
+          code: String(codeNum).padStart(2, '0'),
+          course: r.course,
+          name: r.name,
+          documento: r.documento,
+          pin: computeStudentPin(r.course, codeNum),
+          grades,
+          totalAbsences: totalAbs,
+          caracterizacion: car[r.documento] || null
+        };
+      });
+
+      const directors = {};
+      (dRes.data || []).forEach(d => {
+        const g = String(d.grupo || d.curso || '').trim();
+        const nombre = d.director_nombre || d.docente_nombre || d.nombre_docente || '';
+        if (g && nombre) directors[g] = nombre;
+      });
+
+      return {
+        fuente: 'plataforma',
+        students,
+        courses: [...new Set(students.map(s => s.course))],
+        directors,
+        subjects: [...materias.values()],
+        periodsDetected: ['P1', 'P2', 'P3', 'P4'].filter(p => periodos.has(p))
+      };
+    }
+
+    async function cargarFuenteAnalitica(avisar) {
+      const btn = document.getElementById('btnHubNotasPlataforma');
+      if (btn) btn.disabled = true;
+      try {
+        const datos = await construirDesdeNotas();
+        if (datos && aplicarConsolidado(datos, 'Notas de la plataforma')) {
+          appState.actualizado = 'actualizado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+          updateSectionHubBadges();
+          if (avisar) showToast(`Notas de la plataforma: ${datos.students.length} estudiantes, ${datos.subjects.length} asignaturas, cursos ${datos.courses.join(', ')}.`);
+          return;
+        }
+        if (avisar) showToast('Aún no hay notas guardadas en el módulo Notas. Se muestra el último Excel subido, si existe.');
+      } catch (err) {
+        if (avisar) showToast('No se pudieron leer las notas de la plataforma: ' + (err.message || err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      await cargarConsolidadoNube(false);
+    }
+
+    function verCaracterizacionInforme() {
+      const st = appState.students.find(s => s.id === appState.selectedStudentId);
+      if (st) Suite.mostrarCaracterizacion(st.caracterizacion || null, st.name);
     }
 
     async function cargarConsolidadoNube(avisar) {
@@ -3756,7 +3915,7 @@
         document.getElementById('licenseLockScreen').classList.add('hidden');
         document.getElementById('hubActiveRoleLabel').textContent = `Perfil: ${etiquetas[rol] || rol}`;
         openSectionHubScreen();
-        cargarConsolidadoNube(false);
+        cargarFuenteAnalitica(false);
       }
     });
   </script>

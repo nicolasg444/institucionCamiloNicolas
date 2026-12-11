@@ -1051,8 +1051,8 @@ notify pgrst, 'reload schema';
 --    4) Edite y ejecute:
 -- =====================================================================
 -- insert into public.suite_correo_config (colegio_id, api_key, remitente, remitente_nombre, url_plataforma)
--- values ('tomas-carrasquilla-ied', 'xkeysib-...', 'correo.verificado@gmail.com', 'SIGEAD Tomás Carrasquilla',
---         'https://institucioncamilonicolas.nicolasbetancourt444.workers.dev')
+-- values ('tomas-carrasquilla-ied', 'xkeysib-...', 'correo.verificado@gmail.com', 'NexoAula Tomás Carrasquilla',
+--         'https://gestion-escolar.nexoaula.workers.dev')
 -- on conflict (colegio_id) do update set api_key = excluded.api_key, remitente = excluded.remitente,
 --   remitente_nombre = excluded.remitente_nombre, url_plataforma = excluded.url_plataforma;
 

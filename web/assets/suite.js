@@ -178,25 +178,33 @@
     };
   }
 
-  function gradoDeCurso(curso) {
-    var c = String(curso || '').replace(/\D/g, '');
+  // Número de grado de un curso escrito de cualquier forma:
+  // '701', '0701', '7-1', '7 - 01', '7°1', '7.1', '7A' -> '7'; '1102', '11-2' -> '11'. '' si no se deduce.
+  function numeroGradoCurso(curso) {
+    var t = String(curso || '').trim();
+    var m = t.match(/^(\d{1,2})\s*[-–._°º\/ ]\s*[0-9A-Za-z]{1,2}$/) || t.match(/^(\d{1,2})\s*[A-Za-z]$/);
+    if (m) return String(parseInt(m[1], 10));
+    var c = t.replace(/\D/g, '');
     if (c.length >= 3) return String(parseInt(c.slice(0, c.length - 2), 10));
-    return c || '';
+    return '';
+  }
+  function gradoDeCurso(curso) {
+    return numeroGradoCurso(curso) || String(curso || '').replace(/\D/g, '');
   }
 
   /** Nombre del grado como lo usa la carga académica: '703' -> 'Séptimo (7°)'. '' si no se deduce. */
   var NOMBRES_GRADO = ['Transición', 'Primero (1°)', 'Segundo (2°)', 'Tercero (3°)', 'Cuarto (4°)', 'Quinto (5°)',
     'Sexto (6°)', 'Séptimo (7°)', 'Octavo (8°)', 'Noveno (9°)', 'Décimo (10°)', 'Undécimo (11°)'];
   function etiquetaGrado(curso) {
-    var c = String(curso || '').replace(/\D/g, '');
-    if (c.length < 3) return '';
-    var n = parseInt(c.slice(0, c.length - 2), 10);
+    var g = numeroGradoCurso(curso);
+    if (g === '') return '';
+    var n = parseInt(g, 10);
     return (n >= 0 && n <= 11) ? NOMBRES_GRADO[n] : '';
   }
 
   /** Clave para comparar nombres: sin tildes, sin mayúsculas y sin espacios de más. */
   function claveTexto(s) {
-    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/\s+/g, ' ').trim();
   }
 

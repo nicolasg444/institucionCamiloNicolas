@@ -995,7 +995,7 @@
         ? `Planilla: ${area} • ${asig} — Curso ${curso} (${grado}) • ${periodo}`
         : 'Planilla de Calificaciones';
 
-      const keyPlan = clavePlan(grado, periodo, asig);
+      const keyPlan = clavePlan(Suite.etiquetaGrado(curso) || grado, periodo, asig);
       planAreaActivo = planesCache[keyPlan] || null;
       const badgePlan = document.getElementById('estadoEnlacePlan');
 
@@ -1525,7 +1525,7 @@
 
         <div class="space-y-4">
           ${notasEst.map(n => {
-            const plan = planesCache[clavePlan(n.grado, n.periodo, n.asignatura)] || {};
+            const plan = planesCache[clavePlan(Suite.etiquetaGrado(n.curso) || n.grado, n.periodo, n.asignatura)] || {};
             return `
               <div class="border border-slate-400 rounded-lg overflow-hidden">
                 <div class="bg-blue-900 text-white px-3 py-2 flex flex-wrap justify-between items-center gap-2">

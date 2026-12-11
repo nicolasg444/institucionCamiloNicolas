@@ -399,9 +399,12 @@
                 <option value="PERIODO IV">PERIODO IV</option>
               </select>
             </div>
-            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg">
-              Imprimir Plan de Área PDF
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnEliminarPlanesFiltro" onclick="eliminarPlanesFiltrados()" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg border border-red-300 text-red-700 bg-white hover:bg-red-50"></button>
+              <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg">
+                Imprimir Plan de Área PDF
+              </button>
+            </div>
           </div>
 
           <div id="planAreaDocumento" class="space-y-6"></div>
@@ -575,6 +578,7 @@
             <div class="flex items-center gap-2">
               <label class="text-xs font-bold text-slate-600">Secuencia:</label>
               <select id="selectSecuenciaVer" onchange="renderSecuenciaDetalle()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50"></select>
+              <button type="button" id="btnEliminarSecuencia" onclick="eliminarSecuencia()" class="hidden text-xs font-bold px-2.5 py-1.5 rounded-lg border border-red-300 text-red-700 bg-white hover:bg-red-50">🗑 Eliminar</button>
             </div>
             <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-lg shadow">
               Imprimir / Exportar Secuencia PDF
@@ -637,8 +641,10 @@
     // =========================================================================
     // LOGIN Y NAVEGACIÓN ENTRE PESTAÑAS
     // =========================================================================
+    let rolCurriculo = 'docente';
     function login(role) {
       COLEGIO_ID = window.getColegioId();
+      rolCurriculo = role;
 
       document.getElementById('appSection').classList.remove('hidden');
       document.getElementById('userBar').classList.remove('hidden');
@@ -952,6 +958,7 @@
                     <span class="inline-block bg-blue-900 text-white font-bold px-1.5 py-0.5 rounded mb-1">${m.nivel_educativo}</span>
                     <p class="mt-1">${m.impronta_nivel}</p>
                     ${m.docentes_responsables ? `<p class="text-slate-500 italic mt-1">Docentes: ${m.docentes_responsables}</p>` : ''}
+                    ${puedeEliminarResponsable(m.docentes_responsables) ? `<button type="button" onclick="eliminarMacroMalla('${Suite.esc(String(m.id))}')" class="no-print mt-2 text-[10px] font-bold px-2 py-0.5 rounded border border-red-300 text-red-700 bg-white hover:bg-red-50">🗑 Eliminar</button>` : ''}
                   </td>
                   <td class="border border-slate-400 p-2 align-top">${m.eje_comunicacion_saber}</td>
                   <td class="border border-slate-400 p-2 align-top">${m.eje_calidad_vida_ser}</td>
@@ -1003,6 +1010,26 @@
       if (doc && !doc.value && mias.length) doc.value = mias[0].docente_nombre;
     }
 
+    function claveGradoCarga(c) {
+      const desdeCurso = Suite.etiquetaGrado(c.curso);
+      return Suite.claveGrado(desdeCurso || c.grado);
+    }
+
+    // Por qué un plan no se enlaza: qué hay en la carga de ese grado
+    function explicarSinEnlace(asig, grado) {
+      const kg = Suite.claveGrado(grado);
+      const delGrado = cargaCurriculo.filter(c => claveGradoCarga(c) === kg);
+      if (!delGrado.length) {
+        return `Coordinación aún no ha asignado materias en ${grado} (Notas → Carga académica).`;
+      }
+      const cursos = [...new Set(delGrado.map(c => c.curso))].sort();
+      const materias = [...new Set(delGrado.map(c => c.asignatura))].sort((a, b) => a.localeCompare(b, 'es'));
+      const otroGrado = cargaDeAsignatura(asig).map(c => c.curso);
+      return `En ${grado} (cursos ${cursos.join(', ')}) la carga tiene estas materias: ${materias.join(', ')}. ` +
+        (otroGrado.length ? `"${asig}" está asignada en otros cursos: ${[...new Set(otroGrado)].join(', ')}. ` : '') +
+        'Elija la materia con el mismo nombre que tiene en la carga, o pida a coordinación que la asigne en este grado.';
+    }
+
     function cargaDeAsignatura(asig) {
       const k = Suite.claveTexto(asig);
       return cargaCurriculo.filter(c => Suite.claveTexto(c.asignatura) === k);
@@ -1017,7 +1044,7 @@
       const area = document.getElementById('paArea');
       if (!area.value.trim() && filas[0].area) area.value = filas[0].area;
       const selGrado = document.getElementById('paGrado');
-      const grados = [...new Set(filas.map(c => Suite.claveGrado(c.grado || Suite.etiquetaGrado(c.curso))))];
+      const grados = [...new Set(filas.map(claveGradoCarga))];
       if (grados.length && !grados.includes(Suite.claveGrado(selGrado.value))) {
         const op = [...selGrado.options].find(o => Suite.claveGrado(o.value) === grados[0]);
         if (op) selGrado.value = op.value;
@@ -1044,10 +1071,10 @@
       const selCiclo = document.getElementById('paCiclo');
       if (ciclo && [...selCiclo.options].some(o => o.value === ciclo)) selCiclo.value = ciclo;
       if (!asig || !cargaCurriculo.length) { box.classList.add('hidden'); return { ok: true, texto: '' }; }
-      const filas = cargaDeAsignatura(asig).filter(c => Suite.claveGrado(c.grado || Suite.etiquetaGrado(c.curso)) === kg);
+      const filas = cargaDeAsignatura(asig).filter(c => claveGradoCarga(c) === kg);
       box.classList.remove('hidden');
       if (!filas.length) {
-        const texto = `⚠ "${asig}" no está en la carga académica de ${grado}. Notas no mostrará este plan hasta que coordinación asigne la materia en ese grado (Notas → Carga académica).`;
+        const texto = `⚠ "${asig}" no está en la carga académica de ${grado}, así que Notas no mostrará este plan. ` + explicarSinEnlace(asig, grado);
         box.className = 'rounded-lg px-3 py-2 font-semibold bg-amber-50 border border-amber-300 text-amber-900';
         box.textContent = texto;
         return { ok: false, texto };
@@ -1110,19 +1137,92 @@
         planesArea.unshift(registro);
         renderPlanAreaFiltro();
       }
+      // Se conservan grado, periodo, ciclo y docente para montar el siguiente plan más rápido
+      const conservar = ['paGrado', 'paPeriodo', 'paCiclo', 'paDocente'].map(id => [id, document.getElementById(id).value]);
       document.getElementById('formPlanArea').reset();
+      conservar.forEach(([id, v]) => { document.getElementById(id).value = v; });
       document.getElementById('paEnlace').classList.add('hidden');
+      Suite.aviso('Plan de área guardado.');
       llenarListasCarga();
+    }
+
+    // =========================================================================
+    // ELIMINAR: coordinación/rectoría elimina cualquiera; el docente, los suyos
+    // (los que tienen su nombre como responsable o no tienen responsable)
+    // =========================================================================
+    function puedeEliminarResponsable(responsable) {
+      if (rolCurriculo === 'coordinacion') return true;
+      const yo = Suite.claveTexto(Suite.nombreUsuario());
+      const r = Suite.claveTexto(responsable);
+      return !r || (yo && r.includes(yo));
+    }
+    const puedeEliminarPlan = p => puedeEliminarResponsable(p.docente_nombre);
+
+    async function borrarRegistros(tabla, ids) {
+      if (!useCloud) return true;
+      const { error } = await supabaseClient.from(tabla).delete().eq('colegio_id', COLEGIO_ID).in('id', ids);
+      if (error) { alert('No se pudo eliminar: ' + error.message); return false; }
+      return true;
+    }
+
+    async function eliminarPlanArea(id) {
+      const p = planesArea.find(x => String(x.id) === String(id));
+      if (!p) return;
+      if (!confirm(`¿Eliminar el plan de área de ${p.asignatura} • ${p.grado} • ${p.periodo}?\n\nLas notas ya guardadas no se borran, pero la planilla dejará de traer estos logros.`)) return;
+      if (!await borrarRegistros('curriculo_plan_area', [p.id])) return;
+      planesArea = planesArea.filter(x => x !== p);
+      renderPlanAreaFiltro();
+      Suite.aviso('Plan de área eliminado.');
+    }
+
+    async function eliminarPlanesFiltrados() {
+      const fGrado = document.getElementById('filtroPlanGrado').value;
+      const fPeriodo = document.getElementById('filtroPlanPeriodo').value;
+      const lista = planesArea.filter(p =>
+        (fGrado === 'TODOS' || Suite.claveGrado(p.grado) === Suite.claveGrado(fGrado)) &&
+        (fPeriodo === 'TODOS' || Suite.claveTexto(p.periodo) === Suite.claveTexto(fPeriodo))
+      ).filter(puedeEliminarPlan);
+      if (!lista.length) return;
+      const detalle = lista.slice(0, 12).map(p => `• ${p.asignatura} • ${p.grado} • ${p.periodo}`).join('\n') + (lista.length > 12 ? `\n… y ${lista.length - 12} más` : '');
+      if (!confirm(`¿Eliminar estos ${lista.length} planes de área?\n\n${detalle}`)) return;
+      if (!await borrarRegistros('curriculo_plan_area', lista.map(p => p.id))) return;
+      const ids = new Set(lista.map(p => String(p.id)));
+      planesArea = planesArea.filter(p => !ids.has(String(p.id)));
+      renderPlanAreaFiltro();
+      Suite.aviso(`${lista.length} planes de área eliminados.`);
+    }
+
+    async function eliminarMacroMalla(id) {
+      const m = macroMallas.find(x => String(x.id) === String(id));
+      if (!m) return;
+      if (!confirm(`¿Eliminar la macro malla de ${m.nombre_area} • ${m.nivel_educativo}?`)) return;
+      if (!await borrarRegistros('curriculo_macro_malla', [m.id])) return;
+      macroMallas = macroMallas.filter(x => x !== m);
+      actualizarFiltrosMacro();
+      renderMacroMalla();
+      Suite.aviso('Macro malla eliminada.');
+    }
+
+    async function eliminarSecuencia() {
+      const id = document.getElementById('selectSecuenciaVer').value;
+      const s = secuencias.find(x => String(x.id) === String(id));
+      if (!s) return;
+      if (!confirm(`¿Eliminar la secuencia didáctica "${s.titulo_secuencia}" (${s.grado} • ${s.periodo})?`)) return;
+      if (!await borrarRegistros('curriculo_secuencias', [s.id])) return;
+      secuencias = secuencias.filter(x => x !== s);
+      actualizarSelectSecuencias();
+      Suite.aviso('Secuencia didáctica eliminada.');
     }
 
     function estadoEnlacePlan(p) {
       if (!cargaCurriculo.length) return '';
       const kg = Suite.claveGrado(p.grado);
       const cursos = [...new Set(cargaDeAsignatura(p.asignatura)
-        .filter(c => Suite.claveGrado(c.grado || Suite.etiquetaGrado(c.curso)) === kg).map(c => c.curso))].sort();
+        .filter(c => claveGradoCarga(c) === kg).map(c => c.curso))].sort();
       return cursos.length
         ? `<span class="ml-1 inline-block bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded">✓ En Notas: ${cursos.join(', ')}</span>`
-        : '<span class="ml-1 inline-block bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">Sin carga en este grado</span>';
+        : `<span class="ml-1 inline-block bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded cursor-help" title="${Suite.esc(explicarSinEnlace(p.asignatura, p.grado))}">⚠ No se enlaza con Notas</span>
+           <span class="block mt-1 text-[10px] font-semibold text-amber-800 no-print">${Suite.esc(explicarSinEnlace(p.asignatura, p.grado))}</span>`;
     }
 
     function renderPlanAreaFiltro() {
@@ -1130,9 +1230,15 @@
       const fPeriodo = document.getElementById('filtroPlanPeriodo').value;
 
       const filtrados = planesArea.filter(p =>
-        (fGrado === 'TODOS' || p.grado === fGrado) &&
-        (fPeriodo === 'TODOS' || p.periodo === fPeriodo)
+        (fGrado === 'TODOS' || Suite.claveGrado(p.grado) === Suite.claveGrado(fGrado)) &&
+        (fPeriodo === 'TODOS' || Suite.claveTexto(p.periodo) === Suite.claveTexto(fPeriodo))
       );
+      const btnVarios = document.getElementById('btnEliminarPlanesFiltro');
+      if (btnVarios) {
+        const borrables = filtrados.filter(puedeEliminarPlan);
+        btnVarios.classList.toggle('hidden', borrables.length < 2);
+        btnVarios.textContent = `Eliminar los ${borrables.length} planes mostrados`;
+      }
 
       const box = document.getElementById('planAreaDocumento');
       if (!filtrados.length) {
@@ -1147,6 +1253,9 @@
 
       box.innerHTML = filtrados.map(p => `
         <div class="bg-white rounded-xl border border-slate-300 p-5 shadow-sm print-clean">
+          ${puedeEliminarPlan(p) ? `<div class="flex justify-end mb-2 no-print">
+            <button type="button" onclick="eliminarPlanArea('${Suite.esc(String(p.id))}')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-red-300 text-red-700 bg-white hover:bg-red-50">🗑 Eliminar este plan</button>
+          </div>` : ''}
           <table class="w-full border-collapse border border-slate-400 text-xs">
             <thead>
               <tr class="bg-blue-900 text-white">
@@ -1305,6 +1414,7 @@
       const box = document.getElementById('secuenciaDocumento');
 
       if (!s) {
+        document.getElementById('btnEliminarSecuencia').classList.add('hidden');
         box.innerHTML = `
           <div class="text-center py-12 text-slate-400 space-y-1">
             <p class="font-bold text-slate-600">No hay secuencias didácticas registradas aún</p>
@@ -1314,6 +1424,7 @@
         return;
       }
 
+      document.getElementById('btnEliminarSecuencia').classList.toggle('hidden', !puedeEliminarResponsable(s.docente_nombre));
       const criterios = Array.isArray(s.rubrica_criterios) ? s.rubrica_criterios : [];
 
       box.innerHTML = `

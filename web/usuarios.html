@@ -505,7 +505,7 @@
             const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
             const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }).map(f => {
               const n = {};
-              Object.keys(f).forEach(k => n[k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()] = String(f[k]).trim());
+              Object.keys(f).forEach(k => n[k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()] = String(f[k]).trim());
               return { nombre: n.nombre || n['nombre completo'] || '', documento: n.documento || n.cedula || '', cargo: n.cargo || n.rol || n.perfil || 'docente',
                 correo: n.correo || n.email || '', telefono: n.telefono || n.celular || '' };
             }).filter(f => f.nombre || f.documento);

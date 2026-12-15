@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="assets/suite.js"></script>
+  <script src="assets/firmas.js"></script>
   <link rel="stylesheet" href="assets/suite.css" />
   <style>
     .hoja { font-size: 12.5px; }
@@ -126,6 +127,9 @@ async function cargar(doc) {
   const url = new URL(location.href);
   url.searchParams.set('doc', est.documento); url.searchParams.set('periodo', romano(Number($('hasta').value)));
   history.replaceState(null, '', url);
+  const dir = await consultar('obs_directores_grupo', q => q.select('docente_nombre, grupo').eq('colegio_id', C).eq('grupo', est.curso));
+  directorCurso = (dir.data[0] && dir.data[0].docente_nombre) || '';
+  await cargarFirmas();
   pintar();
 }
 
@@ -245,15 +249,75 @@ function pintar() {
     <h2>${D.remisiones ? '5' : '4'}. Observaciones</h2>
     <div contenteditable="true" class="min-h-[70px] border border-dashed border-slate-300 rounded-lg p-2 bg-amber-50/40 text-[12px]" data-placeholder="Escriba aquí observaciones antes de imprimir (opcional)"></div>
 
-    <section class="bloque grid grid-cols-3 gap-8 mt-14">
-      <div class="firma">Director(a) de grupo</div>
-      <div class="firma">Coordinación</div>
-      <div class="firma">Orientación escolar</div>
-    </section>
+    <section class="bloque grid grid-cols-3 gap-8 mt-8" id="firmasConsolidado">${htmlFirmas()}</section>
+    <p id="avisoFirmas" class="no-print hidden mt-2 text-[11px] font-semibold rounded px-2 py-1"></p>
     <p class="mt-6 text-[9.5px] text-slate-400">Escala SIEE: Bajo &lt; ${f1(ESCALA.basico)} · Básico ${f1(ESCALA.basico)}–${f1(ESCALA.alto - 0.1)} · Alto ${f1(ESCALA.alto)}–${f1(ESCALA.superior - 0.1)} · Superior ≥ ${f1(ESCALA.superior)}. Documento informativo generado por ${esc(CFG.PLATAFORMA || 'NexoAula')}.</p>`;
   $('hoja').classList.remove('hidden');
   $('btnImprimir').disabled = false;
 }
+
+// ---------------- Firmas del consolidado (a mano o electrónica) ----------------
+const FIRMANTES = ['Director(a) de grupo', 'Coordinación', 'Orientación escolar'];
+let firmasDoc = [null, null, null];
+let directorCurso = '';
+const refFirmas = () => actual ? `${actual.documento}|P${Number($('hasta').value)}` : '';
+
+async function cargarFirmas() {
+  firmasDoc = [null, null, null];
+  const ref = refFirmas();
+  if (!ref) return;
+  const r = await cliente.from('documentos_firmas').select('firmas').eq('colegio_id', Suite.colegioId()).eq('tipo', 'consolidado').eq('referencia', ref).maybeSingle();
+  if (!r.error && r.data && Array.isArray(r.data.firmas)) firmasDoc = FIRMANTES.map((_, i) => r.data.firmas[i] || null);
+}
+
+function htmlFirmas() {
+  return FIRMANTES.map((rol, i) => {
+    const f = firmasDoc[i];
+    return `<div class="flex flex-col">
+      <div class="h-[4.5rem] flex items-end justify-center pb-1">${f ? Firmas.sello(f) : ''}</div>
+      <div class="firma"><b class="block text-slate-900 min-h-[1rem]">${f ? esc(f.nombre) : ''}</b>${rol}</div>
+      <div class="no-print flex flex-wrap justify-center gap-1 mt-1.5">
+        ${f ? `<button type="button" data-quitar-firma="${i}" class="text-[11px] font-bold text-slate-500 hover:text-red-700 px-2 py-1">Quitar firma</button>`
+            : `<button type="button" data-firma-mano="${i}" class="text-[11px] font-bold bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 rounded px-2 py-1">✍️ A mano</button>
+               <button type="button" data-firma-cuenta="${i}" class="text-[11px] font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 rounded px-2 py-1">🔐 Con mi cuenta</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function avisoFirmas(texto, error) {
+  const el = $('avisoFirmas');
+  if (!el) return;
+  el.textContent = texto || '';
+  el.className = texto ? 'no-print mt-2 text-[11px] font-semibold rounded px-2 py-1 ' + (error ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900') : 'hidden';
+}
+
+async function guardarFirmas() {
+  $('firmasConsolidado').innerHTML = htmlFirmas();
+  const { error } = await cliente.from('documentos_firmas').upsert([{
+    colegio_id: Suite.colegioId(), tipo: 'consolidado', referencia: refFirmas(), firmas: firmasDoc, updated_at: new Date().toISOString()
+  }], { onConflict: 'colegio_id,tipo,referencia' });
+  if (error) avisoFirmas('Las firmas se ven y salen al imprimir, pero aún no quedan guardadas: falta ejecutar supabase/06_notificaciones_y_firmas.sql.', true);
+  else avisoFirmas('✓ Firmas guardadas');
+}
+
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-firma-mano],[data-firma-cuenta],[data-quitar-firma]');
+  if (!b || !actual) return;
+  const i = Number(b.dataset.firmaMano ?? b.dataset.firmaCuenta ?? b.dataset.quitarFirma);
+  let f = null;
+  if (b.dataset.quitarFirma !== undefined) {
+    if (!confirm('¿Quitar esta firma?')) return;
+  } else if (b.dataset.firmaMano !== undefined) {
+    f = await Firmas.pedirManuscrita({ titulo: `Firma: ${FIRMANTES[i]} · ${actual.nombre_completo}`, nombre: i === 0 ? directorCurso : '' });
+    if (!f) return;
+  } else {
+    f = await Firmas.electronica({ rol: FIRMANTES[i], contexto: 'consolidado|' + refFirmas() });
+    if (!f) return;
+  }
+  firmasDoc[i] = f;
+  guardarFirmas();
+});
 
 async function iniciar() {
   cliente = Suite.db();
@@ -264,7 +328,7 @@ async function iniciar() {
   $('hasta').addEventListener('change', () => {
     if (!actual) return;
     const url = new URL(location.href); url.searchParams.set('periodo', romano(Number($('hasta').value))); history.replaceState(null, '', url);
-    pintar();
+    cargarFirmas().then(pintar);
   });
   $('btnImprimir').addEventListener('click', () => window.print());
   try { estudiantes = await Suite.estudiantes(); } catch (e) { estudiantes = []; }

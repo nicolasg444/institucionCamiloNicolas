@@ -81,6 +81,47 @@ html.suite-cargando body { visibility: hidden; }
 }
 .suite-barra__soporte:hover { background: rgba(16, 185, 129, .2); border-color: rgba(110, 231, 183, .6); color: #ecfdf5; }
 
+/* Campanita de notificaciones */
+.suite-campana { position: relative; display: inline-flex; flex: none; }
+.suite-campana[hidden] { display: none; }
+.suite-campana__boton {
+  appearance: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .2); background: transparent; color: #e2e8f0;
+  transition: background .15s, border-color .15s;
+}
+.suite-campana__boton:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .4); color: #fff; }
+.suite-campana__num {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: #e11d48; color: #fff; font: 700 10px/18px 'Inter', system-ui, sans-serif;
+  text-align: center; box-shadow: 0 0 0 2px var(--suite-navy-950);
+}
+.suite-campana__num[hidden] { display: none; }
+.suite-campana__panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 95;
+  width: min(380px, calc(100vw - 24px)); max-height: min(480px, 70vh); overflow: hidden;
+  display: flex; flex-direction: column;
+  background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, .22); font-family: 'Inter', system-ui, sans-serif; font-size: 13px;
+}
+.suite-campana__panel[hidden] { display: none; }
+.suite-campana__cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
+.suite-campana__cab button { appearance: none; border: 0; background: none; color: #1d4ed8; font: 600 12px 'Inter', system-ui, sans-serif; cursor: pointer; }
+.suite-campana__lista { overflow-y: auto; }
+.suite-campana__item {
+  appearance: none; width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left;
+  padding: 11px 14px; border: 0; border-bottom: 1px solid #f1f5f9; background: #fff; cursor: pointer; font: inherit; color: inherit;
+}
+.suite-campana__item:hover { background: #f8fafc; }
+.suite-campana__item--nueva { background: #eff6ff; }
+.suite-campana__item--nueva:hover { background: #dbeafe; }
+.suite-campana__icono { font-size: 16px; line-height: 1.2; }
+.suite-campana__texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.suite-campana__texto strong { font-size: 13px; color: #0f172a; }
+.suite-campana__texto span { color: #475569; font-size: 12px; overflow-wrap: anywhere; }
+.suite-campana__texto small { color: #94a3b8; font-size: 11px; }
+.suite-campana__vacio { margin: 0; padding: 22px 14px; text-align: center; color: #94a3b8; }
+
 @media (max-width: 900px) {
   .suite-barra__soporte span { display: none; }
   .suite-barra__soporte { padding: 6px 8px; }
@@ -89,7 +130,7 @@ html.suite-cargando body { visibility: hidden; }
   .suite-barra__nombre, .suite-barra__marca { display: none; }
   .suite-barra__titulo { font-size: 12px; }
 }
-@media print { .suite-barra, #suite-avisos { display: none !important; } }
+@media print { .suite-barra, #suite-avisos, .suite-campana { display: none !important; } }
 
 /* ----------------------------------------------------------------------------
  * Avisos
@@ -326,3 +367,29 @@ html.suite-cargando body { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ----------------------------------------------------------------------------
+ * Firmas (assets/firmas.js): ventana para firmar a mano y sello electrónico
+ * ------------------------------------------------------------------------- */
+.suite-firma { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .55); font-family: 'Inter', system-ui, sans-serif; }
+.suite-firma[hidden] { display: none; }
+.suite-firma__caja { width: min(560px, 100%); background: #fff; color: #0f172a; border-radius: 18px; padding: 20px; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); display: flex; flex-direction: column; gap: 8px; }
+.suite-firma__cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+.suite-firma__cab h3 { margin: 0; font-size: 16px; color: #1e3a8a; }
+.suite-firma__cab p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+.suite-firma__cab button { appearance: none; border: 0; background: none; font-size: 16px; color: #94a3b8; cursor: pointer; }
+.suite-firma__etq { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #334155; }
+.suite-firma input { border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; }
+.suite-firma canvas { width: 100%; height: auto; aspect-ratio: 520 / 170; background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 12px; touch-action: none; cursor: crosshair; }
+.suite-firma__error { margin: 0; font-size: 12px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 7px 10px; }
+.suite-firma__error[hidden] { display: none; }
+.suite-firma__pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+.suite-firma__pie button { appearance: none; border: 0; background: none; font: 700 12px 'Inter', system-ui, sans-serif; color: #475569; padding: 9px 12px; border-radius: 10px; cursor: pointer; }
+.suite-firma__pie button:hover { background: #f1f5f9; }
+.suite-firma__pie .suite-firma__ok { background: #1e40af; color: #fff; }
+.suite-firma__pie .suite-firma__ok:hover { background: #1e3a8a; }
+.suite-firma__img { height: 64px; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+.suite-firma__sello { display: inline-flex; flex-direction: column; gap: 1px; text-align: left; max-width: 17rem; border: 2px solid #059669; color: #064e3b; border-radius: 8px; padding: 4px 8px; font-size: 10px; line-height: 1.35; }
+.suite-firma__sello b { font-weight: 800; }
+.suite-firma__sello code { font-family: ui-monospace, monospace; }
+@media print { .suite-firma { display: none !important; } }

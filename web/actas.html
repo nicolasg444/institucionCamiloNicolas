@@ -15,6 +15,7 @@
   </style>
   <script src="config.js"></script>
   <script src="assets/suite.js"></script>
+  <script src="assets/firmas.js"></script>
   <link rel="stylesheet" href="assets/suite.css" />
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
@@ -199,8 +200,8 @@
           <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
               <div>
-                <h3 class="text-sm font-bold text-blue-900">Firmas Digitales de Asistentes</h3>
-                <p class="text-[11px] text-slate-500">Nombre completo, cargo/estamento y firma manuscrita</p>
+                <h3 class="text-sm font-bold text-blue-900">Firmas de asistentes e involucrados</h3>
+                <p class="text-[11px] text-slate-500">Elija a la persona de la lista (docente, estudiante o acudiente). Si no firma aquí, le llega una notificación para firmar desde su cuenta, a mano o electrónicamente.</p>
               </div>
               <button type="button" onclick="agregarFirmanteRow()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-2.5 py-1 rounded text-[11px]">
                 + Agregar Firmante
@@ -314,6 +315,7 @@
 
       document.getElementById('aFecha').valueAsDate = new Date();
       cargarActas();
+      cargarPersonasActa();
     }
 
     function logout() {
@@ -406,8 +408,35 @@
       `).join('');
     }
 
+    // Personas que pueden firmar: personal con cuenta, estudiantes y sus acudientes
+    let personasActa = new Map();   // etiqueta → { nombre, cargo, para_tipo, para }
+    async function cargarPersonasActa() {
+      const mapa = new Map();
+      try {
+        const personal = await Suite.llamar('suite_personal_lista');
+        (personal || []).forEach(p => {
+          const cargo = p.cargo || (Suite.ROLES[p.rol] ? Suite.ROLES[p.rol].corto : 'Personal');
+          mapa.set(`${p.nombre} · ${cargo}`, { nombre: p.nombre, cargo, para_tipo: 'personal', para: String(p.documento || '') });
+        });
+      } catch (e) {
+        // Sin la función (falta 06): solo los nombres de los docentes (firman aquí mismo)
+        try { (await Suite.docentesPlataforma()).forEach(d => mapa.set(`${d.nombre} · Docente`, { nombre: d.nombre, cargo: 'Docente', para_tipo: '', para: '' })); } catch (e2) {}
+      }
+      try {
+        (await Suite.estudiantes()).forEach(e => {
+          const n = e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`.trim();
+          mapa.set(`${n} · Estudiante ${e.curso}`, { nombre: n, cargo: `Estudiante ${e.curso}`, para_tipo: 'familia', para: String(e.documento) });
+          mapa.set(`Acudiente de ${n} · ${e.curso}`, { nombre: `Acudiente de ${n}`, cargo: `Acudiente · ${e.curso}`, para_tipo: 'familia', para: String(e.documento) });
+        });
+      } catch (e) {}
+      personasActa = mapa;
+      let dl = document.getElementById('listaPersonasActa');
+      if (!dl) { dl = document.createElement('datalist'); dl.id = 'listaPersonasActa'; document.body.appendChild(dl); }
+      dl.innerHTML = [...mapa.keys()].map(k => `<option value="${Suite.esc(k)}">`).join('');
+    }
+
     function agregarFirmanteRow() {
-      const uid = 'f-' + Date.now() + '-' + Math.floor(Math.random() * 100);
+      const uid = 'f-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
       const container = document.getElementById('firmantesEditorContainer');
 
       const div = document.createElement('div');
@@ -415,19 +444,36 @@
       div.className = 'bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1.5';
       div.innerHTML = `
         <div class="flex justify-between items-center gap-2">
-          <input type="text" id="fnom-${uid}" placeholder="Nombre completo del asistente / firmante *" class="w-full border border-slate-300 rounded px-2 py-1 bg-white font-semibold" />
+          <input type="text" id="fnom-${uid}" list="listaPersonasActa" placeholder="Nombre del firmante (escriba para buscar) *" class="w-full border border-slate-300 rounded px-2 py-1 bg-white font-semibold" />
           <button type="button" onclick="eliminarFirmanteRow('${uid}')" class="text-red-600 font-bold text-[11px]">Quitar</button>
         </div>
         <div class="flex gap-2 items-center">
           <input type="text" id="fcargo-${uid}" placeholder="Cargo / Área / Estamento (Ej. Jefe Área Matemáticas)" class="w-full border border-slate-300 rounded px-2 py-1 bg-white" />
           <button type="button" id="fclr-${uid}" class="text-[11px] text-slate-500 hover:text-red-600 shrink-0">Limpiar</button>
         </div>
+        <p id="fest-${uid}" class="text-[11px] text-slate-500">Puede firmar aquí mismo, a mano:</p>
         <canvas id="fpad-${uid}" width="380" height="75" class="w-full bg-white border border-dashed border-slate-300 rounded touch-none cursor-crosshair"></canvas>
       `;
       container.appendChild(div);
       const pad = initSignaturePad('fpad-' + uid);
+      const fila = { uid, pad, para_tipo: '', para: '' };
       document.getElementById('fclr-' + uid).onclick = () => pad.clear();
-      firmantesForm.push({ uid, pad });
+      document.getElementById('fnom-' + uid).addEventListener('change', ev => {
+        const p = personasActa.get(ev.target.value.trim());
+        if (p) {
+          ev.target.value = p.nombre;
+          document.getElementById('fcargo-' + uid).value = p.cargo;
+          fila.para_tipo = p.para_tipo; fila.para = p.para;
+        } else if (!fila.para || ev.target.value.trim() === '') {
+          fila.para_tipo = ''; fila.para = '';
+        }
+        const est = document.getElementById('fest-' + uid);
+        est.innerHTML = fila.para
+          ? '📨 <strong>Tiene cuenta:</strong> si no firma aquí, le llega una notificación para firmar (a mano o electrónicamente).'
+          : 'Sin cuenta vinculada: firme aquí mismo, a mano.';
+        est.className = 'text-[11px] ' + (fila.para ? 'text-emerald-800' : 'text-slate-500');
+      });
+      firmantesForm.push(fila);
     }
 
     function eliminarFirmanteRow(uid) {
@@ -447,11 +493,13 @@
         const nom = document.getElementById('fnom-' + f.uid)?.value.trim();
         const cargo = document.getElementById('fcargo-' + f.uid)?.value.trim();
         if (nom) {
-          firmantesFinal.push({
+          const firmaMano = f.pad.toDataURL();
+          firmantesFinal.push(Object.assign({
             nombre: nom,
             cargo_estamento: cargo || 'Asistente',
-            firma_b64: f.pad.toDataURL()
-          });
+            firma_b64: firmaMano
+          }, f.para ? { para_tipo: f.para_tipo, para: f.para } : {},
+             firmaMano ? { firma: { tipo: 'manuscrita', firmado_por: nom, fecha: new Date().toISOString() } } : {}));
         }
       }
 
@@ -472,14 +520,25 @@
         compromisos_json: compromisosFinal,
         firmantes_json: firmantesFinal,
         estado_acta: 'Borrador / Editable',
-        hash_integridad: null
+        hash_integridad: null,
+        creada_por: Suite.nombreUsuario()
       };
+      const existente = actas.find(a => a.numero_acta === nueva.numero_acta);
+      if (existente && !confirm(`Ya existe el acta ${nueva.numero_acta}. ¿Reemplazarla? Se perderán sus firmas.`)) return;
 
       if (useCloud) {
-        const { error } = await supabaseClient
+        let { data: guardada, error } = await supabaseClient
           .from('actas_institucionales')
-          .upsert([nueva], { onConflict: 'colegio_id,numero_acta' });
+          .upsert([nueva], { onConflict: 'colegio_id,numero_acta' }).select('id');
+        // Base sin la columna "creada_por" (falta 06): se guarda sin ella
+        if (error && /creada_por/.test(error.message || '')) {
+          delete nueva.creada_por;
+          ({ data: guardada, error } = await supabaseClient.from('actas_institucionales')
+            .upsert([nueva], { onConflict: 'colegio_id,numero_acta' }).select('id'));
+        }
         if (error) { alert('No se pudo guardar el acta: ' + error.message); return; }
+        const idActa = guardada && guardada[0] && guardada[0].id;
+        if (idActa && firmantesFinal.some(firmaPendiente)) await pedirFirmas(idActa, true);
         await cargarActas();
       } else {
         nueva.id = 'acta-' + Date.now();
@@ -497,6 +556,44 @@
       renderCompromisosEditor();
       document.getElementById('firmantesEditorContainer').innerHTML = '';
       switchTab('archivo');
+    }
+
+    // =========================================================================
+    // FIRMAS POR SOLICITUD (notificación a cada involucrado)
+    // =========================================================================
+    const firmado = f => Boolean(f.firma_b64 || f.firma);
+    const firmaPendiente = f => Boolean(f.para && !firmado(f));
+    const esMiFirma = f => {
+      const s = Suite.sesion();
+      return Boolean(s && f.para_tipo === 'personal' && f.para && String(f.para) === String(s.documento || ''));
+    };
+
+    async function pedirFirmas(idActa, alGuardar) {
+      try {
+        const n = await Suite.llamar('suite_solicitar_firmas', { p_acta: idActa });
+        Suite.aviso(n ? `Se pidió la firma a ${n} persona(s): les llegó una notificación.` : 'Todas las firmas están completas.', 'ok');
+      } catch (e) {
+        const falta = /suite_solicitar_firmas|schema cache|Could not find the function/i.test(e.message || '');
+        Suite.aviso(falta
+          ? 'El acta quedó guardada, pero las notificaciones aún no están activas: falta ejecutar supabase/06_notificaciones_y_firmas.sql.'
+          : 'No se pudo enviar la notificación: ' + e.message, 'alerta');
+      }
+    }
+
+    function htmlEstadoFirmas(a) {
+      const fs = a.firmantes_json || [];
+      if (!fs.length) return '';
+      const hechas = fs.filter(firmado).length;
+      const pendientes = fs.filter(firmaPendiente);
+      const sellada = a.estado_acta === 'Cerrada y Sellada';
+      return `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-slate-700">Firmas ${hechas}/${fs.length}:</span>
+          ${fs.map(f => `<span class="px-2 py-0.5 rounded-full border ${firmado(f) ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-amber-50 border-amber-300 text-amber-800'}"
+              title="${firmado(f) ? 'Firmó' : f.para ? 'Pendiente: se le notificó' : 'Pendiente (sin cuenta vinculada)'}">${firmado(f) ? '✔' : '⏳'} ${Suite.esc(f.nombre)}</span>`).join('')}
+          ${!sellada && pendientes.length ? `<button onclick="pedirFirmas('${a.id}')" class="ml-auto bg-amber-500 hover:bg-amber-600 text-white font-bold px-2.5 py-1 rounded-lg">🔔 Recordar a quienes no han firmado (${pendientes.length})</button>` : ''}
+          ${!sellada && pendientes.some(esMiFirma) ? `<a href="firmar.html?acta=${encodeURIComponent(a.id)}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg">✍️ Firmar</a>` : ''}
+        </div>`;
     }
 
     // =========================================================================
@@ -584,6 +681,7 @@
             </div>
 
             <p class="text-slate-700 line-clamp-2"><strong>Orden del día:</strong> ${a.orden_del_dia}</p>
+            ${htmlEstadoFirmas(a)}
 
             ${comps.length ? `
               <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200 space-y-1.5">
@@ -635,7 +733,9 @@
       const acta = actas.find(a => a.id === id);
       if (!acta || acta.estado_acta === 'Cerrada y Sellada') return;
 
-      if (!confirm('¿Desea cerrar y sellar esta acta con Hash criptográfico SHA-256?')) return;
+      const faltan = (acta.firmantes_json || []).filter(f => !firmado(f)).map(f => f.nombre);
+      if (faltan.length && !confirm(`Faltan firmas de: ${faltan.join(', ')}.\nDespués de sellar ya no podrán firmar. ¿Sellar de todas formas?`)) return;
+      if (!faltan.length && !confirm('¿Desea cerrar y sellar esta acta con Hash criptográfico SHA-256?')) return;
 
       const hash = await calcularHashSHA256(JSON.stringify({
         colegio: acta.colegio_id,
@@ -742,10 +842,14 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center pt-2">
                 ${firmantes.map(f => `
                   <div>
-                    ${f.firma_b64 ? `<img src="${f.firma_b64}" class="h-14 mx-auto mb-1" />` : '<div class="h-14"></div>'}
+                    <div class="h-16 flex items-end justify-center mb-1">${
+                      f.firma && f.firma.tipo === 'electronica'
+                        ? Firmas.sello(Object.assign({}, f.firma, { nombre: f.firma.firmado_por || f.nombre }))
+                        : /^data:image\/png;base64,/.test(f.firma_b64 || '') ? `<img src="${f.firma_b64}" class="h-14 mx-auto" />`
+                        : `<span class="no-print text-[11px] font-semibold text-amber-700">⏳ Pendiente de firma</span>`}</div>
                     <div class="border-t border-slate-400 pt-1">
-                      <p class="font-bold text-slate-900">${f.nombre}</p>
-                      <p class="text-slate-600 text-[11px]">${f.cargo_estamento}</p>
+                      <p class="font-bold text-slate-900">${Suite.esc(f.nombre)}</p>
+                      <p class="text-slate-600 text-[11px]">${Suite.esc(f.cargo_estamento)}</p>
                     </div>
                   </div>
                 `).join('')}

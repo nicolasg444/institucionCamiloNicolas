@@ -282,6 +282,101 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Notificaciones (campanita): actas por firmar, comunicados, mensajes, remisiones
+  // Tabla suite_notificaciones · supabase/06_notificaciones_y_firmas.sql
+  // ---------------------------------------------------------------------------
+  var notifDisponible = true;
+  function notificaciones(limite) {
+    var s = sesion();
+    if (!notifDisponible || !s || s.modo !== 'cuentas') return Promise.resolve(null);
+    return llamar('suite_mis_notificaciones', { p_limite: limite || 30 }).catch(function (e) {
+      // Base sin la función (falta 06): la campanita no se muestra
+      if (/suite_mis_notificaciones|schema cache|Could not find the function/i.test(e.message || '')) notifDisponible = false;
+      return null;
+    });
+  }
+  function marcarNotificaciones(ids) {
+    return llamar('suite_notificaciones_leidas', { p_ids: ids && ids.length ? ids : null }).catch(function () { return 0; });
+  }
+  function enlaceNotificacion(e) {
+    return /^[a-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(String(e || '')) ? e : '';
+  }
+  function haceCuanto(iso) {
+    var d = new Date(iso), seg = Math.max(0, (Date.now() - d.getTime()) / 1000);
+    if (isNaN(seg)) return '';
+    if (seg < 60) return 'ahora';
+    if (seg < 3600) return 'hace ' + Math.round(seg / 60) + ' min';
+    if (seg < 86400) return 'hace ' + Math.round(seg / 3600) + ' h';
+    if (seg < 7 * 86400) return 'hace ' + Math.round(seg / 86400) + ' d';
+    return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  }
+  var ICONO_NOTIF = { firma: '✍️', comunicado: '📢', mensaje: '💬', remision: '📨', general: '🔔' };
+
+  /** Pone la campanita dentro de "contenedor" y la mantiene al día. */
+  function montarCampana(contenedor) {
+    var s = sesion();
+    if (!contenedor || !s || s.modo !== 'cuentas' || contenedor.dataset.campana) return;
+    contenedor.dataset.campana = '1';
+    contenedor.classList.add('suite-campana');
+    contenedor.hidden = true;
+    contenedor.innerHTML =
+      '<button type="button" class="suite-campana__boton" aria-haspopup="true" aria-expanded="false" title="Notificaciones">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>' +
+        '<span class="suite-campana__num" hidden></span>' +
+      '</button>' +
+      '<div class="suite-campana__panel" hidden>' +
+        '<div class="suite-campana__cab"><strong>Notificaciones</strong><button type="button" data-leer-todas>Marcar todas como leídas</button></div>' +
+        '<div class="suite-campana__lista"></div>' +
+      '</div>';
+    var boton = contenedor.querySelector('.suite-campana__boton');
+    var num = contenedor.querySelector('.suite-campana__num');
+    var panel = contenedor.querySelector('.suite-campana__panel');
+    var lista = contenedor.querySelector('.suite-campana__lista');
+    var items = [];
+
+    function pintar(d) {
+      if (!d) return;
+      contenedor.hidden = false;
+      items = d.items || [];
+      var n = Number(d.sin_leer) || 0;
+      num.hidden = !n;
+      num.textContent = n > 99 ? '99+' : String(n);
+      boton.title = n ? n + (n === 1 ? ' notificación sin leer' : ' notificaciones sin leer') : 'Notificaciones';
+      lista.innerHTML = items.length ? items.map(function (x) {
+        return '<button type="button" class="suite-campana__item' + (x.leida_en ? '' : ' suite-campana__item--nueva') + '" data-id="' + esc(x.id) + '">' +
+          '<span class="suite-campana__icono">' + (ICONO_NOTIF[x.categoria] || ICONO_NOTIF.general) + '</span>' +
+          '<span class="suite-campana__texto"><strong>' + esc(x.titulo) + '</strong>' +
+          (x.mensaje ? '<span>' + esc(x.mensaje) + '</span>' : '') +
+          '<small>' + esc(haceCuanto(x.created_at)) + (x.creada_por ? ' · ' + esc(x.creada_por) : '') + '</small></span></button>';
+      }).join('') : '<p class="suite-campana__vacio">No tiene notificaciones.</p>';
+      try { document.dispatchEvent(new CustomEvent('suite:notificaciones', { detail: d })); } catch (e) {}
+    }
+    function cargar() { return notificaciones(30).then(pintar); }
+    function abrir(sino) {
+      panel.hidden = !sino;
+      boton.setAttribute('aria-expanded', sino ? 'true' : 'false');
+    }
+    boton.addEventListener('click', function (ev) { ev.stopPropagation(); abrir(panel.hidden); if (!panel.hidden) cargar(); });
+    document.addEventListener('click', function (ev) { if (!contenedor.contains(ev.target)) abrir(false); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') abrir(false); });
+    contenedor.querySelector('[data-leer-todas]').addEventListener('click', function () {
+      marcarNotificaciones(null).then(cargar);
+    });
+    lista.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-id]');
+      if (!b) return;
+      var x = items.filter(function (i) { return String(i.id) === b.dataset.id; })[0];
+      if (!x) return;
+      var ir = enlaceNotificacion(x.enlace);
+      var hecho = x.leida_en ? Promise.resolve() : marcarNotificaciones([x.id]);
+      hecho.then(function () { if (ir) location.href = ir; else cargar(); });
+    });
+    cargar();
+    setInterval(function () { if (!document.hidden) cargar(); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) cargar(); });
+  }
+
   function caracterizaciones() {
     var cliente = db();
     if (!cliente) return Promise.resolve({});
@@ -766,10 +861,11 @@
         '<span class="suite-barra__marca">' + esc(CFG.SIGLA_INSTITUCION || 'SE') + '</span>' +
         '<span class="suite-barra__titulo">' + esc(modulo ? modulo.titulo : 'Suite Escolar') + '</span>' +
       '</div>' +
-      '<div class="suite-barra__der">' + soporte + usuario + '</div>';
+      '<div class="suite-barra__der">' + (s && s.modo === 'cuentas' ? '<span data-suite-campana></span>' : '') + soporte + usuario + '</div>';
     document.body.insertBefore(barra, document.body.firstChild);
     var btn = barra.querySelector('[data-suite-salir]');
     if (btn) btn.addEventListener('click', cerrarSesion);
+    montarCampana(barra.querySelector('[data-suite-campana]'));
     var hijo = barra.querySelector('[data-suite-hijo]');
     if (hijo) hijo.addEventListener('change', function () { cambiarEstudiante(hijo.value); location.reload(); });
   }
@@ -979,6 +1075,9 @@
     claveGrado: claveGrado,
     caracterizaciones: caracterizaciones,
     remitirAOrientacion: remitirAOrientacion,
+    notificaciones: notificaciones,
+    marcarNotificaciones: marcarNotificaciones,
+    montarCampana: montarCampana,
     faltaTablaRemisiones: faltaTablaRemisiones,
     TABLA_REMISIONES: TABLA_REMISIONES,
     mostrarCaracterizacion: mostrarCaracterizacion,

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Firmar acta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <script src="assets/firmas.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <main class="max-w-3xl mx-auto px-4 py-6 space-y-4">
+    <div id="estado" class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">Cargando el acta…</div>
+
+    <div id="cajaActa" class="hidden space-y-4">
+      <div id="banner" class="rounded-2xl p-4 text-sm font-semibold"></div>
+
+      <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-4 text-sm">
+        <header class="border-b-2 border-blue-900 pb-3">
+          <p id="aCategoria" class="text-[11px] font-bold uppercase tracking-wider text-blue-800"></p>
+          <h1 id="aTitulo" class="text-lg sm:text-xl font-extrabold text-slate-900"></h1>
+          <p id="aDatos" class="text-xs text-slate-500 mt-1"></p>
+        </header>
+        <section id="aCuerpo" class="space-y-4"></section>
+        <section>
+          <h2 class="text-xs font-bold uppercase text-blue-900 mb-3">Firmas</h2>
+          <div id="aFirmas" class="grid grid-cols-1 sm:grid-cols-2 gap-5 text-center text-xs"></div>
+          <p class="text-[10px] text-slate-400 mt-4 text-center">Firma electrónica: queda registrado quién firmó con su cuenta, la fecha y hora y un código de verificación (Ley 527 de 1999 y Decreto 2364 de 2012).</p>
+        </section>
+      </article>
+
+      <div class="flex justify-between gap-2 no-print">
+        <a id="btnVolver" href="index.html" class="text-sm font-semibold text-slate-600 hover:text-slate-900 px-3 py-2">← Volver</a>
+        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold px-4 py-2 rounded-xl">Imprimir / PDF</button>
+      </div>
+    </div>
+  </main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => Suite.esc(v);
+let ACTA = null;
+const idActa = new URLSearchParams(location.search).get('acta') || '';
+
+function error(texto) {
+  $('cajaActa').classList.add('hidden');
+  $('estado').classList.remove('hidden');
+  $('estado').innerHTML = `<p class="font-semibold text-slate-700">${esc(texto)}</p>`;
+}
+
+async function cargar() {
+  if (!/^[0-9a-f-]{36}$/i.test(idActa)) return error('El enlace del acta no es válido.');
+  try {
+    ACTA = await Suite.llamar('suite_acta_para_firmar', { p_acta: idActa });
+  } catch (e) {
+    const falta = /suite_acta_para_firmar|schema cache|Could not find the function/i.test(e.message || '');
+    return error(falta ? 'La firma de actas aún no está activa en la base de datos (falta ejecutar supabase/06_notificaciones_y_firmas.sql).' : e.message);
+  }
+  pintar();
+}
+
+function parrafo(titulo, texto) {
+  return texto ? `<div><h2 class="text-xs font-bold uppercase text-blue-900 mb-1">${titulo}</h2><p class="whitespace-pre-line leading-relaxed">${esc(texto)}</p></div>` : '';
+}
+
+function pintar() {
+  const a = ACTA;
+  $('estado').classList.add('hidden');
+  $('cajaActa').classList.remove('hidden');
+  document.title = `Firmar · ${a.numero_acta || 'Acta'}`;
+  $('aCategoria').textContent = a.categoria || 'Acta';
+  $('aTitulo').textContent = `${a.numero_acta || ''} — ${a.dependencia || ''}`;
+  $('aDatos').textContent = [a.fecha && `Fecha: ${a.fecha}`, (a.hora_inicio || a.hora_fin) && `Hora: ${a.hora_inicio || '—'} a ${a.hora_fin || '—'}`, a.lugar].filter(Boolean).join(' · ');
+  const comps = Array.isArray(a.compromisos) ? a.compromisos : [];
+  $('aCuerpo').innerHTML =
+    parrafo('1. Orden del día', a.orden_del_dia) +
+    parrafo('2. Desarrollo de la reunión', a.desarrollo) +
+    parrafo('3. Decisiones y acuerdos', a.decisiones) +
+    (comps.length ? `<div><h2 class="text-xs font-bold uppercase text-blue-900 mb-1">4. Compromisos</h2>
+      <table class="w-full text-xs border-collapse border border-slate-300"><thead class="bg-slate-100"><tr>
+        <th class="border border-slate-300 p-1.5 text-left">Compromiso</th><th class="border border-slate-300 p-1.5 text-left">Responsable</th><th class="border border-slate-300 p-1.5 text-left">Fecha límite</th></tr></thead>
+        <tbody>${comps.map(c => `<tr><td class="border border-slate-300 p-1.5">${esc(c.tarea)}</td><td class="border border-slate-300 p-1.5">${esc(c.responsable)}</td><td class="border border-slate-300 p-1.5">${esc(c.fecha_limite || 'Por definir')}</td></tr>`).join('')}</tbody></table></div>` : '');
+
+  const sellada = a.estado === 'Cerrada y Sellada';
+  const mias = a.firmantes.filter(f => f.mio);
+  const pendientes = mias.filter(f => !f.firmado);
+  const banner = $('banner');
+  if (sellada) {
+    banner.className = 'rounded-2xl p-4 text-sm font-semibold bg-slate-200 text-slate-700';
+    banner.textContent = 'Esta acta ya fue cerrada y sellada: no recibe más firmas.';
+  } else if (pendientes.length) {
+    banner.className = 'rounded-2xl p-4 text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-300';
+    banner.textContent = `Lea el acta y firme abajo (${pendientes.map(f => f.nombre).join(', ')}).`;
+  } else if (mias.length) {
+    banner.className = 'rounded-2xl p-4 text-sm font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300';
+    banner.textContent = '✓ Ya firmó esta acta. Gracias.';
+  } else {
+    banner.className = 'rounded-2xl p-4 text-sm font-semibold bg-blue-50 text-blue-900 border border-blue-200';
+    banner.textContent = 'Consulta del acta: no tiene firmas pendientes a su nombre.';
+  }
+
+  $('aFirmas').innerHTML = a.firmantes.map(f => {
+    let area = '<span class="text-[11px] font-semibold text-amber-700">⏳ Pendiente de firma</span>';
+    if (f.firma && f.firma.tipo === 'electronica') area = Firmas.sello(Object.assign({}, f.firma, { nombre: f.firma.firmado_por || f.nombre }));
+    else if (/^data:image\/png;base64,/.test(f.firma_b64 || '')) area = `<img src="${f.firma_b64}" alt="Firma de ${esc(f.nombre)}" class="h-14 mx-auto" />`;
+    const puede = f.mio && !f.firmado && !sellada;
+    return `<div class="rounded-xl ${puede ? 'border-2 border-amber-300 bg-amber-50/60 p-3' : 'p-3'}">
+      <div class="h-16 flex items-end justify-center mb-1">${area}</div>
+      <div class="border-t border-slate-400 pt-1"><p class="font-bold text-slate-900">${esc(f.nombre)}</p><p class="text-slate-600 text-[11px]">${esc(f.cargo || '')}</p></div>
+      ${puede ? `<div class="no-print flex flex-wrap justify-center gap-2 mt-3">
+        <button data-mano="${f.indice}" class="bg-blue-700 hover:bg-blue-800 text-white font-bold px-3 py-2 rounded-lg">✍️ Firmar a mano</button>
+        <button data-elec="${f.indice}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg">🔐 Firmar electrónicamente</button>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function firmar(indice, tipo) {
+  const f = ACTA.firmantes.find(x => x.indice === indice);
+  if (!f) return;
+  let imagen = null;
+  if (tipo === 'manuscrita') {
+    const r = await Firmas.pedirManuscrita({ titulo: `${ACTA.numero_acta} · ${f.nombre}`, nombre: f.nombre });
+    if (!r) return;
+    imagen = r.imagen;
+  } else if (!confirm(`¿Firmar electrónicamente el acta ${ACTA.numero_acta} como "${f.nombre}"?\n\nQuedan registrados su cuenta, la fecha y la hora.`)) {
+    return;
+  }
+  try {
+    await Suite.llamar('suite_firmar_acta', { p_acta: idActa, p_indice: indice, p_tipo: tipo, p_imagen: imagen });
+    Suite.aviso('✓ Firma registrada.', 'ok');
+    await cargar();
+  } catch (e) {
+    Suite.aviso(e.message || 'No se pudo registrar la firma.', 'error');
+  }
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-mano],[data-elec]');
+  if (!b) return;
+  if (b.dataset.mano !== undefined) firmar(Number(b.dataset.mano), 'manuscrita');
+  else firmar(Number(b.dataset.elec), 'electronica');
+});
+
+Suite.integrar({
+  entrar: (rol, s) => {
+    $('btnVolver').href = s && s.rol === 'acudiente' ? 'conectaescolar.html' : 'actas.html';
+    cargar();
+  }
+});
+</script>
+</body>
+</html>

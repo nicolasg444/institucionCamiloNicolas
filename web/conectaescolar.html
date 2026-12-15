@@ -218,6 +218,12 @@
         <button type="button" data-perfil="estudiante" onclick="cambiarPerfilFamilia('estudiante')" class="py-2 rounded-xl">🎒 Estudiante</button>
       </div>
 
+      <!-- Actas u otros documentos que esperan la firma de la familia o del estudiante -->
+      <div id="bloqueFirmasPendientes" class="hidden bg-amber-50 p-4 rounded-2xl shadow-sm border border-amber-300 space-y-2">
+        <h3 class="font-bold text-sm text-amber-900 flex items-center gap-2">✍️ Pendiente por firmar</h3>
+        <div id="listaFirmasPendientes" class="space-y-2"></div>
+      </div>
+
       <!-- SECCIÓN ESTUDIANTE: evaluaciones y actividades (sin mensajes a docentes) -->
       <div id="bloqueEstEvaluaciones" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
@@ -658,6 +664,20 @@
         </div>`).join('')
         : '<p class="text-xs text-slate-400 text-center py-3">No hay actividades programadas.</p>';
     }
+
+    // Lo que espera firma (llega por la campanita de notificaciones)
+    document.addEventListener('suite:notificaciones', ev => {
+      const caja = document.getElementById('bloqueFirmasPendientes');
+      if (!caja || !usuarioActual || usuarioActual.rol !== 'acudiente') return;
+      const pend = ((ev.detail && ev.detail.items) || []).filter(n => n.categoria === 'firma' && !n.leida_en && /^firmar\.html\?acta=[0-9a-f-]{36}$/i.test(n.enlace || ''));
+      caja.classList.toggle('hidden', !pend.length);
+      document.getElementById('listaFirmasPendientes').innerHTML = pend.map(n => `
+        <a href="${Suite.esc(n.enlace)}" class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-amber-200 hover:border-amber-400">
+          <span class="min-w-0"><span class="block font-bold text-sm text-slate-900">${Suite.esc(n.titulo)}</span>
+            <span class="block text-[11px] text-slate-600">${Suite.esc(n.mensaje || '')}</span></span>
+          <span class="shrink-0 bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-lg">Firmar</span>
+        </a>`).join('');
+    });
 
     function iniciarSesionAcudiente(fam) {
       const encontrado = estudiantes.find(e => String(e.codigo) === String(fam.documento)) || {

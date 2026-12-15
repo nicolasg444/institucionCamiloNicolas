@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Remisiones a Orientación · NexoAula</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+  <style>
+    .pest[aria-selected="true"] { background: #fff; color: #10224a; box-shadow: 0 1px 3px rgba(15, 23, 42, .15); }
+    .tarjeta-rem { transition: transform .12s ease, box-shadow .12s ease; }
+    .tarjeta-rem:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -14px rgba(15, 23, 42, .45); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/10 border border-white/20 rounded-xl w-11 h-11 flex items-center justify-center">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Remisiones a Orientación</h1>
+          <p class="text-xs text-blue-200">Estudiantes remitidos para atención: recibir, hacer seguimiento y cerrar · Información confidencial</p>
+        </div>
+      </div>
+      <button id="btnNueva" type="button" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-bold text-sm px-4 py-2.5 rounded-lg shadow">+ Nueva remisión</button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
+
+    <!-- Falta activar la tabla -->
+    <section id="sinTabla" class="hidden bg-white border-2 border-amber-300 rounded-2xl p-6 space-y-3">
+      <h2 class="text-lg font-bold text-amber-900">Falta un paso para activar las remisiones</h2>
+      <p class="text-sm text-slate-700">La base de datos aún no tiene la tabla de remisiones. Quien administra Supabase debe hacer esto una sola vez (1 minuto):</p>
+      <ol class="list-decimal ml-5 text-sm text-slate-700 space-y-1">
+        <li>Entrar a <strong>supabase.com</strong> → el proyecto del colegio → <strong>SQL Editor</strong>.</li>
+        <li>Pegar todo el archivo <strong>supabase/04_remisiones.sql</strong> y pulsar <strong>Run</strong>.</li>
+        <li>Volver aquí y recargar la página.</li>
+      </ol>
+    </section>
+
+    <!-- Indicadores -->
+    <section id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></section>
+
+    <!-- Filtros -->
+    <section class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div id="pestanas" role="tablist" class="inline-flex bg-slate-100 rounded-lg p-1 gap-1 text-sm font-semibold">
+        <button role="tab" data-estado="Nueva" aria-selected="true" class="pest px-3 py-1.5 rounded-md text-slate-600">Nuevas <span data-cuenta="Nueva"></span></button>
+        <button role="tab" data-estado="En atención" aria-selected="false" class="pest px-3 py-1.5 rounded-md text-slate-600">En atención <span data-cuenta="En atención"></span></button>
+        <button role="tab" data-estado="Cerrada" aria-selected="false" class="pest px-3 py-1.5 rounded-md text-slate-600">Cerradas <span data-cuenta="Cerrada"></span></button>
+        <button role="tab" data-estado="" aria-selected="false" class="pest px-3 py-1.5 rounded-md text-slate-600">Todas</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="buscar" type="search" placeholder="Buscar estudiante, curso o motivo…" class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full md:w-72" />
+      </div>
+    </section>
+
+    <!-- Lista -->
+    <section id="lista" class="space-y-3"></section>
+  </main>
+
+  <!-- Detalle de una remisión -->
+  <div id="modalDetalle" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+      <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 id="detTitulo" class="text-lg font-bold text-slate-900"></h3>
+          <p id="detSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" data-cerrar class="text-slate-400 hover:text-slate-700 text-2xl leading-none">×</button>
+      </div>
+      <div id="detCuerpo" class="px-6 py-5 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Nueva remisión -->
+  <div id="modalNueva" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="formNueva" class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4" novalidate>
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Nueva remisión a Orientación</h3>
+          <p class="text-xs text-slate-500">Para remisiones que llegan por escrito, de un docente o de la familia.</p>
+        </div>
+        <button type="button" data-cerrar class="text-slate-400 hover:text-slate-700 text-2xl leading-none">×</button>
+      </div>
+      <div>
+        <label for="nuEstudiante" class="block text-sm font-semibold text-slate-700 mb-1">Estudiante</label>
+        <input id="nuEstudiante" list="listaEstudiantes" placeholder="Escriba el nombre o el documento" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" autocomplete="off" />
+        <datalist id="listaEstudiantes"></datalist>
+        <p id="nuElegido" class="text-xs text-emerald-700 font-semibold mt-1"></p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="nuMotivo" class="block text-sm font-semibold text-slate-700 mb-1">Motivo</label>
+          <select id="nuMotivo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+        </div>
+        <div>
+          <label for="nuPrioridad" class="block text-sm font-semibold text-slate-700 mb-1">Prioridad</label>
+          <select id="nuPrioridad" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option>Normal</option><option>Alta</option><option>Urgente</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="nuDescripcion" class="block text-sm font-semibold text-slate-700 mb-1">Descripción de la situación</label>
+        <textarea id="nuDescripcion" rows="4" placeholder="Qué se ha observado, desde cuándo y qué se ha hecho" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+      </div>
+      <p id="nuError" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-cerrar class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button id="btnGuardarNueva" type="submit" class="px-4 py-2 text-sm font-semibold bg-blue-800 hover:bg-blue-900 text-white rounded-lg">Remitir a Orientación</button>
+      </div>
+    </form>
+  </div>
+
+<script>
+const MOTIVOS = ['Bajo rendimiento académico', 'Inasistencia reiterada', 'Convivencia / comportamiento', 'Situación familiar o psicosocial',
+  'Salud emocional', 'Posible deserción escolar', 'Necesidades educativas / PIAR', 'Otro'];
+const ESTILO_PRIORIDAD = { Urgente: 'border-l-red-600', Alta: 'border-l-amber-500', Normal: 'border-l-blue-500' };
+const CHIP_PRIORIDAD = { Urgente: 'bg-red-100 text-red-800', Alta: 'bg-amber-100 text-amber-800', Normal: 'bg-blue-100 text-blue-800' };
+const CHIP_ESTADO = { 'Nueva': 'bg-amber-100 text-amber-900', 'En atención': 'bg-blue-100 text-blue-900', 'Cerrada': 'bg-emerald-100 text-emerald-800' };
+const esc = s => Suite.esc(s);
+const $ = id => document.getElementById(id);
+
+let cliente = null;
+let remisiones = [];
+let estudiantes = [];
+let filtroEstado = 'Nueva';
+let abierta = null;
+let elegido = null;
+
+const fecha = iso => iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+function hace(iso) {
+  if (!iso) return '';
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`;
+}
+const enlaceConsolidado = doc => `consolidado.html?doc=${encodeURIComponent(doc)}`;
+
+async function cargar() {
+  const { data, error } = await cliente.from(Suite.TABLA_REMISIONES).select('*')
+    .eq('colegio_id', Suite.colegioId()).order('created_at', { ascending: false });
+  if (error) {
+    if (Suite.faltaTablaRemisiones(error)) { $('sinTabla').classList.remove('hidden'); remisiones = []; }
+    else Suite.aviso('No se pudieron cargar las remisiones: ' + error.message, 'error');
+  } else {
+    $('sinTabla').classList.add('hidden');
+    remisiones = data || [];
+  }
+  pintar();
+}
+
+function pintar() {
+  const cuenta = e => remisiones.filter(r => r.estado === e).length;
+  const urgentes = remisiones.filter(r => r.estado !== 'Cerrada' && r.prioridad === 'Urgente').length;
+  const kpi = (t, v, c, sub) => `<div class="bg-white border border-slate-200 rounded-xl p-4"><p class="text-xs font-semibold uppercase text-slate-500">${t}</p><p class="text-2xl font-extrabold ${c}">${v}</p><p class="text-[11px] text-slate-400">${sub}</p></div>`;
+  $('kpis').innerHTML = kpi('Nuevas', cuenta('Nueva'), 'text-amber-600', 'Por recibir') + kpi('En atención', cuenta('En atención'), 'text-blue-700', 'Con seguimiento') +
+    kpi('Cerradas', cuenta('Cerrada'), 'text-emerald-700', 'Este año') + kpi('Urgentes abiertas', urgentes, urgentes ? 'text-red-600' : 'text-slate-800', 'Prioridad urgente');
+  document.querySelectorAll('[data-cuenta]').forEach(s => { const n = cuenta(s.dataset.cuenta); s.textContent = n ? `(${n})` : ''; });
+  document.querySelectorAll('.pest').forEach(b => b.setAttribute('aria-selected', String(b.dataset.estado === filtroEstado)));
+
+  const q = Suite.claveTexto($('buscar').value);
+  const orden = { Urgente: 0, Alta: 1, Normal: 2 };
+  const lista = remisiones
+    .filter(r => !filtroEstado || r.estado === filtroEstado)
+    .filter(r => !q || Suite.claveTexto([r.estudiante_nombre, r.curso, r.documento, r.motivo, r.remitido_por].join(' ')).includes(q))
+    .sort((a, b) => (a.estado === 'Cerrada') - (b.estado === 'Cerrada') || (orden[a.prioridad] ?? 2) - (orden[b.prioridad] ?? 2) || new Date(b.created_at) - new Date(a.created_at));
+
+  if (!lista.length) {
+    $('lista').innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-500">
+      <div class="text-4xl mb-2">📭</div><p class="font-semibold text-slate-700">${filtroEstado === 'Nueva' ? 'No hay remisiones nuevas.' : 'No hay remisiones para mostrar.'}</p>
+      <p class="text-xs mt-1">Las remisiones llegan desde <a href="alerta.html" class="text-blue-700 font-semibold underline">Alertas tempranas</a> o con “+ Nueva remisión”.</p></div>`;
+    return;
+  }
+  $('lista').innerHTML = lista.map(r => `
+    <article class="tarjeta-rem bg-white border border-slate-200 border-l-4 ${ESTILO_PRIORIDAD[r.prioridad] || 'border-l-blue-500'} rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="min-w-0 space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-bold text-slate-900">${esc(r.estudiante_nombre || r.documento)}</h3>
+          <span class="text-xs text-slate-500">Curso <strong>${esc(r.curso || '—')}</strong> · Doc. ${esc(r.documento)}</span>
+        </div>
+        <p class="text-sm font-semibold text-blue-950">${esc(r.motivo)}</p>
+        ${r.descripcion ? `<p class="text-xs text-slate-600 line-clamp-2">${esc(r.descripcion)}</p>` : ''}
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="font-bold px-2 py-0.5 rounded-full ${CHIP_ESTADO[r.estado] || 'bg-slate-100'}">${esc(r.estado)}</span>
+          <span class="font-bold px-2 py-0.5 rounded-full ${CHIP_PRIORIDAD[r.prioridad] || 'bg-slate-100'}">${esc(r.prioridad)}</span>
+          ${r.nivel_riesgo ? `<span class="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Riesgo ${esc(r.nivel_riesgo)}${r.indice_riesgo != null ? ' · ' + esc(r.indice_riesgo) + '%' : ''}</span>` : ''}
+          <span class="text-slate-500">Remitido por <strong>${esc(r.remitido_por || '—')}</strong> · ${esc(r.origen || '')} · ${hace(r.created_at)}</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <a href="${enlaceConsolidado(r.documento)}" target="_blank" class="border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">📄 Consolidado</a>
+        ${r.estado === 'Nueva' ? `<button data-recibir="${r.id}" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-lg">Recibir</button>` : ''}
+        <button data-abrir="${r.id}" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-3 py-2 rounded-lg">${r.estado === 'Cerrada' ? 'Ver' : 'Seguimiento'}</button>
+      </div>
+    </article>`).join('');
+}
+
+async function actualizar(id, cambios, aviso) {
+  const { error } = await cliente.from(Suite.TABLA_REMISIONES).update(cambios).eq('id', id).eq('colegio_id', Suite.colegioId());
+  if (error) { Suite.aviso('No se pudo guardar: ' + error.message, 'error'); return false; }
+  await cargar();
+  if (aviso) Suite.aviso(aviso, 'exito');
+  return true;
+}
+
+function entrada(texto, estado) {
+  return { fecha: new Date().toISOString(), autor: Suite.nombreUsuario(), texto, estado };
+}
+
+async function recibir(id) {
+  const r = remisiones.find(x => x.id === id); if (!r) return;
+  const seg = [...(r.seguimiento || []), entrada('Remisión recibida por Orientación.', 'En atención')];
+  if (await actualizar(id, { estado: 'En atención', atendida_por: Suite.nombreUsuario(), seguimiento: seg }, `Remisión de ${r.estudiante_nombre} recibida`)) abrirDetalle(id);
+}
+
+function abrirDetalle(id) {
+  const r = remisiones.find(x => x.id === id); if (!r) return;
+  abierta = id;
+  $('detTitulo').textContent = r.estudiante_nombre || r.documento;
+  $('detSub').textContent = `Curso ${r.curso || '—'} · Doc. ${r.documento} · Remitida el ${fecha(r.created_at)}`;
+  const seg = (r.seguimiento || []).slice().sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+  $('detCuerpo').innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div class="bg-slate-50 rounded-lg p-2.5"><span class="block text-slate-500">Estado</span><strong>${esc(r.estado)}</strong></div>
+      <div class="bg-slate-50 rounded-lg p-2.5"><span class="block text-slate-500">Prioridad</span><strong>${esc(r.prioridad)}</strong></div>
+      <div class="bg-slate-50 rounded-lg p-2.5"><span class="block text-slate-500">Remitido por</span><strong>${esc(r.remitido_por || '—')}</strong>${r.cargo_remitente ? `<span class="block text-slate-500">${esc(r.cargo_remitente)}</span>` : ''}</div>
+      <div class="bg-slate-50 rounded-lg p-2.5"><span class="block text-slate-500">Riesgo (SAT)</span><strong>${r.nivel_riesgo ? esc(r.nivel_riesgo) + (r.indice_riesgo != null ? ' · ' + esc(r.indice_riesgo) + '%' : '') : '—'}</strong></div>
+    </div>
+    <div>
+      <p class="text-xs font-bold uppercase text-slate-500">Motivo</p>
+      <p class="font-semibold text-slate-900">${esc(r.motivo)}</p>
+      ${r.descripcion ? `<p class="text-sm text-slate-700 whitespace-pre-line mt-1">${esc(r.descripcion)}</p>` : ''}
+    </div>
+    <a href="${enlaceConsolidado(r.documento)}" target="_blank" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-800 hover:underline">📄 Ver el consolidado académico y de convivencia del estudiante</a>
+    <div>
+      <p class="text-xs font-bold uppercase text-slate-500 mb-2">Seguimiento de Orientación</p>
+      ${seg.length ? `<ol class="relative border-l-2 border-blue-100 ml-2 space-y-3">${seg.map(e => `
+        <li class="ml-4"><span class="absolute -left-[7px] mt-1.5 w-3 h-3 rounded-full ${e.estado === 'Cerrada' ? 'bg-emerald-500' : 'bg-blue-500'}"></span>
+          <p class="text-[11px] text-slate-500">${fecha(e.fecha)} · ${esc(e.autor || '')}${e.estado ? ' · ' + esc(e.estado) : ''}</p>
+          <p class="text-sm text-slate-800 whitespace-pre-line">${esc(e.texto)}</p></li>`).join('')}</ol>`
+        : '<p class="text-xs text-slate-400">Aún no hay anotaciones.</p>'}
+    </div>
+    <form id="formSeg" class="bg-blue-50/60 border border-blue-200 rounded-xl p-4 space-y-3">
+      <label for="segTexto" class="block text-sm font-semibold text-blue-950">Nueva anotación</label>
+      <textarea id="segTexto" rows="3" placeholder="Entrevista con el estudiante, citación a la familia, acuerdos, remisión externa…" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="text-xs font-semibold text-slate-600 flex items-center gap-2">Estado
+          <select id="segEstado" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white">
+            ${['Nueva', 'En atención', 'Cerrada'].map(e => `<option ${e === (r.estado === 'Nueva' ? 'En atención' : r.estado) ? 'selected' : ''}>${e}</option>`).join('')}
+          </select>
+        </label>
+        <button type="submit" class="bg-blue-800 hover:bg-blue-900 text-white text-sm font-bold px-4 py-2 rounded-lg">Guardar seguimiento</button>
+      </div>
+    </form>`;
+  $('formSeg').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const texto = $('segTexto').value.trim();
+    const estado = $('segEstado').value;
+    if (!texto && estado === r.estado) return Suite.aviso('Escriba la anotación o cambie el estado.', 'info');
+    const nuevo = [...(r.seguimiento || []), entrada(texto || `Estado cambiado a "${estado}".`, estado)];
+    const cambios = { estado, seguimiento: nuevo };
+    if (!r.atendida_por && estado !== 'Nueva') cambios.atendida_por = Suite.nombreUsuario();
+    if (await actualizar(r.id, cambios, estado === 'Cerrada' ? 'Remisión cerrada' : 'Seguimiento guardado')) abrirDetalle(r.id);
+  });
+  $('modalDetalle').classList.remove('hidden');
+}
+
+// ---- Nueva remisión
+async function cargarEstudiantes() {
+  try { estudiantes = await Suite.estudiantes(); } catch (e) { estudiantes = []; }
+  $('listaEstudiantes').innerHTML = estudiantes.map(e => `<option value="${esc(e.documento)} · ${esc(e.nombre_completo || e.nombre || '')} · ${esc(e.curso || '')}">`).join('');
+}
+function estudianteDeTexto(t) {
+  const doc = String(t || '').split('·')[0].trim();
+  return estudiantes.find(e => String(e.documento) === doc) || null;
+}
+function abrirNueva(doc) {
+  $('formNueva').reset();
+  $('nuError').classList.add('hidden');
+  $('nuMotivo').innerHTML = MOTIVOS.map(m => `<option>${m}</option>`).join('');
+  elegido = null; $('nuElegido').textContent = '';
+  if (doc) {
+    const e = estudiantes.find(x => String(x.documento) === String(doc));
+    if (e) { $('nuEstudiante').value = `${e.documento} · ${e.nombre_completo || ''} · ${e.curso || ''}`; elegirEstudiante(); }
+  }
+  $('modalNueva').classList.remove('hidden');
+  setTimeout(() => $('nuEstudiante').focus(), 50);
+}
+function elegirEstudiante() {
+  elegido = estudianteDeTexto($('nuEstudiante').value);
+  $('nuElegido').textContent = elegido ? `✓ ${elegido.nombre_completo} · Curso ${elegido.curso}` : '';
+}
+
+function iniciar() {
+  cliente = Suite.db();
+  if (!cliente) { Suite.aviso('Sin conexión con la base de datos institucional.', 'error'); return; }
+  document.querySelectorAll('.pest').forEach(b => b.addEventListener('click', () => { filtroEstado = b.dataset.estado; pintar(); }));
+  $('buscar').addEventListener('input', pintar);
+  $('lista').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.recibir) recibir(b.dataset.recibir);
+    if (b.dataset.abrir) abrirDetalle(b.dataset.abrir);
+  });
+  document.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => {
+    b.closest('.fixed').classList.add('hidden'); abierta = null;
+  }));
+  $('btnNueva').addEventListener('click', () => abrirNueva());
+  $('nuEstudiante').addEventListener('input', elegirEstudiante);
+  $('formNueva').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const err = $('nuError'); err.classList.add('hidden');
+    if (!elegido) { err.textContent = 'Elija el estudiante de la lista.'; err.classList.remove('hidden'); return; }
+    $('btnGuardarNueva').disabled = true;
+    try {
+      await Suite.remitirAOrientacion({ documento: elegido.documento, nombre: elegido.nombre_completo, curso: elegido.curso,
+        motivo: $('nuMotivo').value, prioridad: $('nuPrioridad').value, descripcion: $('nuDescripcion').value, origen: 'Registro directo' });
+      $('modalNueva').classList.add('hidden');
+      filtroEstado = 'Nueva';
+      await cargar();
+      Suite.aviso(`${elegido.nombre_completo} remitido(a) a Orientación`, 'exito');
+    } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); }
+    finally { $('btnGuardarNueva').disabled = false; }
+  });
+  const params = new URLSearchParams(location.search);
+  cargarEstudiantes().then(() => { if (params.get('nueva')) abrirNueva(params.get('nueva')); });
+  cargar().then(() => {
+    const doc = params.get('doc');
+    if (doc) {
+      const r = remisiones.find(x => String(x.documento) === doc && x.estado !== 'Cerrada') || remisiones.find(x => String(x.documento) === doc);
+      if (r) { filtroEstado = r.estado; pintar(); abrirDetalle(r.id); }
+    }
+  });
+  Suite.refrescarCada(() => { if (!abierta && $('modalNueva').classList.contains('hidden')) cargar(); }, 60000);
+}
+
+Suite.integrar({ entrar: () => iniciar() });
+</script>
+</body>
+</html>

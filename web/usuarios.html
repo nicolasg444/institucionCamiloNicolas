@@ -290,7 +290,8 @@
       const ETIQUETA_ROL = { directivo: 'Directivo', docente: 'Docente', orientacion: 'Orientación', acudiente: 'Familia' };
       const COLOR_ROL = { directivo: 'bg-indigo-100 text-indigo-800', docente: 'bg-blue-100 text-blue-800', orientacion: 'bg-rose-100 text-rose-800' };
       const COLEGIO = CFG.NOMBRE_INSTITUCION.replace(/\.$/, '');
-      const urlPlataforma = () => location.href.replace(/usuarios\.html.*$/, 'index.html');
+      // Dirección del inicio de la plataforma (Cloudflare quita el .html: /usuarios → /)
+      const urlPlataforma = () => location.origin + location.pathname.replace(/usuarios(\.html)?$/, '');
       let usuarios = [];
       let familias = [];
       let tab = 'personal';
@@ -323,7 +324,7 @@
       }
       function mensajeFamilia(f) {
         return `Familia de ${f.nombre} (curso ${f.curso}): para consultar notas, observador y comunicados del ${COLEGIO}:\n` +
-          `1) Entre a ${urlPlataforma()}?familia=nueva\n2) Documento del estudiante: ${f.documento}\n3) Código: ${f.codigo}\n` +
+          `1) Entre a ${urlPlataforma()}?app=familias&familia=nueva\n2) Documento del estudiante: ${f.documento}\n3) Código: ${f.codigo}\n` +
           `4) Escriba sus datos y cree su contraseña. Después entrará con el documento del estudiante y su contraseña.`;
       }
 
@@ -667,7 +668,7 @@
             `<div style="border:1.5px dashed #94a3b8;border-radius:10px;padding:14px;font-family:Arial;font-size:13px;max-width:460px">
                <strong>${esc(r.nombre)}</strong><br>Documento del estudiante: <strong>${esc(r.documento)}</strong><br>
                Contraseña: <span style="font:800 20px monospace;letter-spacing:3px">${esc(clave)}</span><br>
-               <span style="color:#475569">Entre a ${esc(urlPlataforma())} → Familias.</span></div>`);
+               <span style="color:#475569">Entre a ${esc(urlPlataforma())}?app=familias → Ingresar.</span></div>`);
         } catch (err) {
           $('errorEstudiante').textContent = err.message;
           $('errorEstudiante').classList.remove('hidden');
@@ -675,7 +676,7 @@
       });
 
       function tirillasFamilias(lista) {
-        const url = urlPlataforma() + '?familia=nueva';
+        const url = urlPlataforma() + '?app=familias&familia=nueva';
         return encabezadoImpresion('Acceso de familias a la plataforma') +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + lista.map(f => `
           <div class="tirilla" style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px">

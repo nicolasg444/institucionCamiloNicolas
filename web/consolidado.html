@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consolidado del estudiante · NexoAula</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+  <style>
+    .hoja { font-size: 12.5px; }
+    .hoja table { width: 100%; border-collapse: collapse; }
+    .hoja th, .hoja td { border: 1px solid #cbd5e1; padding: 4px 6px; vertical-align: top; }
+    .hoja th { background: #eef2f7; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: #334155; text-align: left; }
+    .hoja h2 { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #10224a; border-bottom: 2px solid #10224a; padding-bottom: 3px; margin: 18px 0 8px; }
+    .nota-baja { color: #b91c1c; font-weight: 800; }
+    .firma { border-top: 1px solid #334155; padding-top: 4px; text-align: center; font-size: 11px; color: #334155; }
+    @media print {
+      @page { size: A4 portrait; margin: 11mm; }
+      body { background: #fff !important; }
+      .no-print { display: none !important; }
+      .hoja { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; font-size: 11px; }
+      .hoja tr, .bloque { break-inside: avoid; }
+      [contenteditable] { border: none !important; background: transparent !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- Controles -->
+  <section class="no-print bg-blue-900 text-white">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold">Consolidado del estudiante</h1>
+        <p class="text-xs text-blue-200">Académico y de convivencia hasta el periodo que elija · listo para imprimir o guardar en PDF</p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2 sm:items-end">
+        <div>
+          <label for="busca" class="block text-[11px] font-semibold uppercase text-blue-200 mb-1">Estudiante</label>
+          <input id="busca" list="listaEst" placeholder="Nombre o documento" autocomplete="off" class="w-full sm:w-80 rounded-lg px-3 py-2 text-sm text-slate-900" />
+          <datalist id="listaEst"></datalist>
+        </div>
+        <div>
+          <label for="hasta" class="block text-[11px] font-semibold uppercase text-blue-200 mb-1">Hasta el periodo</label>
+          <select id="hasta" class="rounded-lg px-3 py-2 text-sm text-slate-900 bg-white font-semibold"></select>
+        </div>
+        <button id="btnImprimir" type="button" disabled class="bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-blue-950 font-bold text-sm px-4 py-2 rounded-lg">🖨️ Imprimir / PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <div id="vacio" class="no-print bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500">
+      <div class="text-5xl mb-3">📄</div>
+      <p class="font-semibold text-slate-700">Escriba el nombre o el documento del estudiante</p>
+      <p class="text-xs mt-1">Verá sus notas por periodo, fallas, asistencia, observador, convivencia y remisiones, en una sola hoja.</p>
+    </div>
+    <div id="cargando" class="hidden no-print text-center text-slate-500 py-16">Cargando información del estudiante…</div>
+    <article id="hoja" class="hoja hidden bg-white shadow-lg border border-slate-200 rounded-xl p-8 max-w-4xl mx-auto"></article>
+  </main>
+
+<script>
+const CFG = window.SUITE_CONFIG;
+const PERIODOS = CFG.PERIODOS || ['PERIODO I', 'PERIODO II', 'PERIODO III', 'PERIODO IV'];
+const ESCALA = CFG.ESCALA_SIEE || { basico: 3.0, alto: 4.0, superior: 4.6 };
+const esc = s => Suite.esc(s);
+const $ = id => document.getElementById(id);
+let cliente = null;
+let estudiantes = [];
+let actual = null;
+
+// "PERIODO II", "II Periodo", "P2", "2" → 2
+function numPeriodo(p) {
+  const t = String(p || '').toUpperCase();
+  const m = t.match(/\b(IV|III|II|I)\b/) || t.match(/([1-4])/);
+  if (!m) return 0;
+  return { I: 1, II: 2, III: 3, IV: 4 }[m[1]] || Number(m[1]);
+}
+const romano = n => ['', 'I', 'II', 'III', 'IV'][n] || String(n);
+// Redondeo escolar a una décima (2.65 → 2.7, no 2.6 como hace toFixed)
+const f1 = v => (v == null || v === '' || isNaN(v)) ? '—' : (Math.round(Number(v) * 10 + 1e-9) / 10).toFixed(1);
+function desempeno(n) {
+  if (n == null || isNaN(n)) return '';
+  if (n < ESCALA.basico) return 'Bajo';
+  if (n < ESCALA.alto) return 'Básico';
+  if (n < ESCALA.superior) return 'Alto';
+  return 'Superior';
+}
+const fechaCorta = d => d ? new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+
+async function consultar(tabla, armar) {
+  try { const r = await armar(cliente.from(tabla)); return r.error ? { error: r.error, data: [] } : { data: r.data || [] }; }
+  catch (e) { return { error: e, data: [] }; }
+}
+
+async function cargar(doc) {
+  const est = estudiantes.find(e => String(e.documento) === String(doc));
+  if (!est) return Suite.aviso('No se encontró ese estudiante en el directorio.', 'error');
+  actual = est;
+  $('busca').value = `${est.documento} · ${est.nombre_completo} · ${est.curso}`;
+  $('vacio').classList.add('hidden'); $('hoja').classList.add('hidden'); $('cargando').classList.remove('hidden');
+  const C = Suite.colegioId(), A = CFG.ANIO_LECTIVO;
+  const [notas, carga, asis, obs, alerta, casos, rem, carac] = await Promise.all([
+    consultar('notas_calificaciones', q => q.select('*').eq('colegio_id', C).eq('documento_estudiante', est.documento)),
+    consultar('notas_carga_academica', q => q.select('*').eq('colegio_id', C).eq('anio', A).eq('curso', est.curso)),
+    consultar('sigae_asistencia', q => q.select('estado, fecha, asignatura').eq('colegio_id', C).eq('documento_estudiante', est.documento)),
+    consultar('obs_registros', q => q.select('*').eq('colegio_id', C).like('student_id', '%-' + est.documento)),
+    consultar('alerta_estudiantes_riesgo', q => q.select('*').eq('colegio_id', C).eq('documento', est.documento)),
+    consultar('ley1620_casos', q => q.select('codigo_caso, fecha_hechos, tipo_situacion, estado_caso, involucrados_resumen, cursos_involucrados').eq('colegio_id', C)),
+    consultar(Suite.TABLA_REMISIONES, q => q.select('created_at, motivo, estado, prioridad, remitido_por').eq('colegio_id', C).eq('documento', est.documento)),
+    Suite.caracterizaciones()
+  ]);
+  $('cargando').classList.add('hidden');
+  actual.datos = {
+    notas: notas.data.filter(n => !n.anio || Number(n.anio) === Number(A)),
+    carga: carga.data, asis: asis.data, obs: obs.data, alerta: alerta.data[0] || null,
+    casos: casos.data.filter(c => {
+      const t = Suite.claveTexto(c.involucrados_resumen);
+      return t.includes(Suite.claveTexto(est.documento)) || (est.nombre_completo && t.includes(Suite.claveTexto(est.nombre_completo)));
+    }),
+    remisiones: rem.error ? null : rem.data,
+    carac: carac[est.documento] || null
+  };
+  const url = new URL(location.href);
+  url.searchParams.set('doc', est.documento); url.searchParams.set('periodo', romano(Number($('hasta').value)));
+  history.replaceState(null, '', url);
+  pintar();
+}
+
+function pintar() {
+  if (!actual || !actual.datos) return;
+  const est = actual, D = est.datos, hasta = Number($('hasta').value);
+  const per = [...Array(hasta).keys()].map(i => i + 1);
+
+  // ---- Académico: una fila por asignatura (carga del curso + notas registradas)
+  const filas = new Map();
+  const clave = a => Suite.claveTexto(a);
+  D.carga.forEach(c => filas.set(clave(c.asignatura), { asignatura: c.asignatura, area: c.area || '', docente: c.docente_nombre || '', ih: c.intensidad_horaria || '', notas: {}, fallas: 0 }));
+  D.notas.forEach(n => {
+    const p = numPeriodo(n.periodo); if (!p || p > hasta) return;
+    const k = clave(n.asignatura);
+    if (!filas.has(k)) filas.set(k, { asignatura: n.asignatura, area: n.area || '', docente: n.docente_nombre || '', ih: '', notas: {}, fallas: 0 });
+    const f = filas.get(k);
+    if (n.nota_definitiva != null && n.nota_definitiva !== '') f.notas[p] = Number(n.nota_definitiva);
+    f.fallas += Number(n.fallas || 0);
+    if (!f.area && n.area) f.area = n.area;
+  });
+  const materias = [...filas.values()].map(f => {
+    const vals = per.map(p => f.notas[p]).filter(v => v != null && !isNaN(v));
+    return { ...f, prom: vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null };
+  }).sort((a, b) => String(a.area).localeCompare(String(b.area), 'es') || String(a.asignatura).localeCompare(String(b.asignatura), 'es'));
+  const conNota = materias.filter(m => m.prom != null);
+  const promGeneral = conNota.length ? conNota.reduce((s, m) => s + m.prom, 0) / conNota.length : null;
+  const enBajo = conNota.filter(m => m.prom < ESCALA.basico);
+  const fallasNotas = materias.reduce((s, m) => s + m.fallas, 0);
+
+  // ---- Asistencia (registros del módulo Asistencia en el año)
+  const cuenta = re => D.asis.filter(a => re.test(String(a.estado || '').toUpperCase())).length;
+  const asis = { aus: cuenta(/^AUSENCIA$/), just: cuenta(/AUSENCIA_JUSTIFICADA/), ret: cuenta(/^RETARDO$/), eva: cuenta(/EVASION/), total: D.asis.length };
+
+  // ---- Convivencia (observador) hasta el periodo
+  const obs = D.obs.filter(o => { const p = numPeriodo(o.periodo); return !p || p <= hasta; })
+    .sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+  const reconoc = obs.filter(o => /RECONOC/i.test(o.tipo || ''));
+  const anot = obs.filter(o => !/RECONOC/i.test(o.tipo || ''));
+  const graves = anot.filter(o => /TIPO II|TIPO III/i.test(o.tipo || ''));
+
+  const chip = (t, v, sub, mal) => `<div class="bloque border rounded-lg p-2.5 ${mal ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}"><div class="text-[10px] font-bold uppercase text-slate-500">${t}</div><div class="text-lg font-extrabold ${mal ? 'text-red-700' : 'text-slate-900'}">${v}</div><div class="text-[10px] text-slate-500">${sub}</div></div>`;
+  const A = D.alerta;
+  const hoy = new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  $('hoja').innerHTML = `
+    <header class="flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-lg bg-[#10224a] text-white flex items-center justify-center font-extrabold">${esc(CFG.SIGLA_INSTITUCION || '')}</div>
+        <div>
+          <p class="text-base font-extrabold text-slate-900 leading-tight">${esc(CFG.NOMBRE_INSTITUCION || '')}</p>
+          <p class="text-[11px] text-slate-500">${esc(CFG.CIUDAD || '')} · Año lectivo ${esc(CFG.ANIO_LECTIVO)}</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <p class="text-sm font-extrabold text-[#10224a] uppercase tracking-wide">Consolidado del estudiante</p>
+        <p class="text-[11px] text-slate-600">Académico y de convivencia · hasta el <strong>Periodo ${romano(hasta)}</strong></p>
+        <p class="text-[10px] text-slate-400">Generado el ${hoy} por ${esc(Suite.nombreUsuario())}</p>
+      </div>
+    </header>
+
+    <section class="bloque mt-3 grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 text-[12px]">
+      <p class="col-span-2"><span class="text-slate-500">Estudiante:</span> <strong class="text-[14px]">${esc(est.nombre_completo)}</strong></p>
+      <p><span class="text-slate-500">Documento:</span> <strong>${esc(est.tipo_doc || '')} ${esc(est.documento)}</strong></p>
+      <p><span class="text-slate-500">Curso:</span> <strong>${esc(est.curso)}</strong> · ${esc(est.jornada || '')}</p>
+      <p class="col-span-2"><span class="text-slate-500">Acudiente:</span> ${esc(est.acudiente_nombre || 'Sin registrar')}${est.acudiente_telefono ? ' · ' + esc(est.acudiente_telefono) : ''}</p>
+      <p><span class="text-slate-500">PIAR:</span> <strong>${est.tiene_piar ? 'Sí (Decreto 1421)' : 'No'}</strong></p>
+      <p><span class="text-slate-500">Caracterización:</span> ${D.carac ? 'Diligenciada' : 'Pendiente'}</p>
+    </section>
+
+    <section class="mt-3 grid grid-cols-2 md:grid-cols-5 gap-2">
+      ${chip('Promedio general', f1(promGeneral), desempeno(promGeneral) || 'Sin notas', promGeneral != null && promGeneral < ESCALA.basico)}
+      ${chip('Asignaturas en bajo', enBajo.length, `de ${conNota.length} con nota`, enBajo.length > 0)}
+      ${chip('Fallas (Notas)', fallasNotas, `Asistencia: ${asis.aus + asis.eva} inasist.`, fallasNotas >= 10)}
+      ${chip('Convivencia', anot.length, `${graves.length} tipo II/III · ${reconoc.length} reconoc.`, graves.length > 0)}
+      ${chip('Riesgo (SAT)', A ? esc(A.nivel_riesgo || '—') : '—', A ? `Índice ${esc(A.indice_riesgo)}% · ${esc(A.estado_intervencion || '')}` : 'Sin calcular', A && /CR[IÍ]TICO|ALTO/i.test(A.nivel_riesgo || ''))}
+    </section>
+
+    <h2>1. Desempeño académico</h2>
+    ${materias.length ? `<table>
+      <thead><tr><th>Área</th><th>Asignatura</th>${per.map(p => `<th class="text-center" style="text-align:center">P${romano(p)}</th>`).join('')}<th style="text-align:center">Promedio</th><th>Desempeño</th><th style="text-align:center">Fallas</th></tr></thead>
+      <tbody>${materias.map(m => `<tr>
+        <td class="text-slate-600">${esc(m.area)}</td>
+        <td><strong>${esc(m.asignatura)}</strong>${m.docente ? `<div class="text-[10px] text-slate-500">${esc(m.docente)}</div>` : ''}</td>
+        ${per.map(p => `<td style="text-align:center" class="${m.notas[p] != null && m.notas[p] < ESCALA.basico ? 'nota-baja' : ''}">${f1(m.notas[p])}</td>`).join('')}
+        <td style="text-align:center" class="font-bold ${m.prom != null && m.prom < ESCALA.basico ? 'nota-baja' : ''}">${f1(m.prom)}</td>
+        <td>${desempeno(m.prom)}</td>
+        <td style="text-align:center">${m.fallas || ''}</td>
+      </tr>`).join('')}</tbody></table>`
+      : '<p class="text-slate-500">Aún no hay asignaturas ni notas registradas para este estudiante.</p>'}
+    ${enBajo.length ? `<p class="mt-2 text-[12px]"><strong class="text-red-700">Asignaturas en desempeño bajo:</strong> ${enBajo.map(m => esc(m.asignatura) + ' (' + f1(m.prom) + ')').join(', ')}.</p>` : ''}
+
+    <h2>2. Asistencia</h2>
+    <div class="bloque grid grid-cols-2 md:grid-cols-5 gap-2 text-center text-[12px]">
+      ${[['Fallas registradas en Notas', fallasNotas], ['Ausencias (Asistencia)', asis.aus], ['Ausencias justificadas', asis.just], ['Retardos', asis.ret], ['Evasiones', asis.eva]]
+        .map(([t, v]) => `<div class="border border-slate-200 rounded-lg p-2"><div class="text-lg font-extrabold">${v}</div><div class="text-[10px] text-slate-500 uppercase font-semibold">${t}</div></div>`).join('')}
+    </div>
+
+    <h2>3. Convivencia · Observador del estudiante</h2>
+    ${obs.length ? `<table>
+      <thead><tr><th style="width:78px">Fecha</th><th style="width:60px">Periodo</th><th style="width:96px">Tipo</th><th>Situación</th><th>Compromisos</th><th style="width:80px">Estado</th></tr></thead>
+      <tbody>${obs.map(o => `<tr>
+        <td>${fechaCorta(o.fecha)}</td><td>${numPeriodo(o.periodo) ? 'P' + romano(numPeriodo(o.periodo)) : esc(o.periodo || '')}</td>
+        <td><strong class="${/RECONOC/i.test(o.tipo || '') ? 'text-emerald-700' : /TIPO II|TIPO III/i.test(o.tipo || '') ? 'text-red-700' : ''}">${esc(o.tipo || '')}</strong>${o.categoria ? `<div class="text-[10px] text-slate-500">${esc(o.categoria)}</div>` : ''}</td>
+        <td>${esc(o.hechos || o.descargos || '')}</td>
+        <td>${esc(o.compromisos || '')}</td>
+        <td>${esc(o.estado_compromiso || o.estado || '')}</td>
+      </tr>`).join('')}</tbody></table>`
+      : '<p class="text-slate-500">Sin anotaciones en el observador hasta este periodo.</p>'}
+    ${D.casos.length ? `<p class="mt-2 text-[12px]"><strong>Casos de convivencia (Ley 1620):</strong> ${D.casos.map(c => `${esc(c.codigo_caso || '')} · ${esc(c.tipo_situacion || '')} · ${fechaCorta(c.fecha_hechos)} · ${esc(c.estado_caso || '')}`).join(' — ')}</p>` : ''}
+
+    ${D.remisiones ? `<h2>4. Orientación escolar</h2>
+    ${D.remisiones.length ? `<table><thead><tr><th style="width:90px">Fecha</th><th>Motivo de remisión</th><th style="width:110px">Remitido por</th><th style="width:90px">Estado</th></tr></thead>
+      <tbody>${D.remisiones.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(r => `<tr><td>${fechaCorta(r.created_at)}</td><td>${esc(r.motivo)} · <span class="text-slate-500">${esc(r.prioridad)}</span></td><td>${esc(r.remitido_por || '')}</td><td>${esc(r.estado)}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="text-slate-500">Sin remisiones a Orientación.</p>'}` : ''}
+
+    <h2>${D.remisiones ? '5' : '4'}. Observaciones</h2>
+    <div contenteditable="true" class="min-h-[70px] border border-dashed border-slate-300 rounded-lg p-2 bg-amber-50/40 text-[12px]" data-placeholder="Escriba aquí observaciones antes de imprimir (opcional)"></div>
+
+    <section class="bloque grid grid-cols-3 gap-8 mt-14">
+      <div class="firma">Director(a) de grupo</div>
+      <div class="firma">Coordinación</div>
+      <div class="firma">Orientación escolar</div>
+    </section>
+    <p class="mt-6 text-[9.5px] text-slate-400">Escala SIEE: Bajo &lt; ${f1(ESCALA.basico)} · Básico ${f1(ESCALA.basico)}–${f1(ESCALA.alto - 0.1)} · Alto ${f1(ESCALA.alto)}–${f1(ESCALA.superior - 0.1)} · Superior ≥ ${f1(ESCALA.superior)}. Documento informativo generado por ${esc(CFG.PLATAFORMA || 'NexoAula')}.</p>`;
+  $('hoja').classList.remove('hidden');
+  $('btnImprimir').disabled = false;
+}
+
+async function iniciar() {
+  cliente = Suite.db();
+  if (!cliente) return Suite.aviso('Sin conexión con la base de datos institucional.', 'error');
+  const params = new URLSearchParams(location.search);
+  const actualP = numPeriodo(params.get('periodo')) || numPeriodo(CFG.PERIODO_ACTUAL) || PERIODOS.length;
+  $('hasta').innerHTML = PERIODOS.map((p, i) => `<option value="${i + 1}" ${i + 1 === actualP ? 'selected' : ''}>Periodo ${romano(i + 1)}</option>`).join('');
+  $('hasta').addEventListener('change', () => {
+    if (!actual) return;
+    const url = new URL(location.href); url.searchParams.set('periodo', romano(Number($('hasta').value))); history.replaceState(null, '', url);
+    pintar();
+  });
+  $('btnImprimir').addEventListener('click', () => window.print());
+  try { estudiantes = await Suite.estudiantes(); } catch (e) { estudiantes = []; }
+  $('listaEst').innerHTML = estudiantes.map(e => `<option value="${esc(e.documento)} · ${esc(e.nombre_completo)} · ${esc(e.curso)}">`).join('');
+  $('busca').addEventListener('change', () => {
+    const doc = $('busca').value.split('·')[0].trim();
+    const e = estudiantes.find(x => String(x.documento) === doc) ||
+      estudiantes.find(x => Suite.claveTexto(x.nombre_completo) === Suite.claveTexto($('busca').value));
+    if (e) cargar(e.documento);
+  });
+  if (params.get('doc')) cargar(params.get('doc'));
+}
+
+Suite.integrar({ entrar: () => iniciar() });
+</script>
+</body>
+</html>

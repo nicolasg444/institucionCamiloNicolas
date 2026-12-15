@@ -43,8 +43,9 @@
       titulo: 'Usuarios y accesos', descripcion: 'Cuentas del personal, estudiantes con acceso para sus familias y contraseñas.',
       roles: ['directivo'] },
     { codigo: 'HOR', archivo: 'horarios.html', grupo: GRUPOS[0], icono: 'clock',
-      titulo: 'Horarios', descripcion: 'Asignación académica, franjas por curso y disponibilidad docente. Los docentes consultan su horario.',
-      roles: ['directivo', 'docente'] },
+      titulo: 'Horarios', descripcion: 'Arme el horario sin cruces: restricciones por área, docente y curso, generador automático y arrastrar y soltar.',
+      // Solo rectoría / coordinación arman y consultan el horario
+      roles: ['directivo'] },
     { codigo: 'CAR', archivo: 'cartera.html', grupo: GRUPOS[0], icono: 'wallet',
       titulo: 'Cartera y pagos', descripcion: 'Estados de cuenta, mensualidades y registro de pagos.',
       roles: ['directivo', 'acudiente'] },
@@ -73,6 +74,9 @@
     { codigo: 'COM', archivo: 'comisiones.html', grupo: GRUPOS[1], icono: 'team',
       titulo: 'Comisiones de evaluación', descripcion: 'Análisis por curso, planes de mejoramiento y actas (Decreto 1290).',
       roles: ['directivo', 'docente'] },
+    { codigo: 'CON', archivo: 'consolidado.html', grupo: GRUPOS[1], icono: 'file',
+      titulo: 'Consolidado del estudiante', descripcion: 'Cómo va un estudiante en lo académico y en convivencia hasta el periodo elegido, listo para imprimir.',
+      roles: ['directivo', 'orientacion'] },
     { codigo: 'MEN', archivo: 'menciones.html', grupo: GRUPOS[1], icono: 'award',
       titulo: 'Menciones de honor', descripcion: 'Diseño e impresión de reconocimientos por periodo.',
       roles: ['directivo', 'docente'] },
@@ -80,6 +84,9 @@
     { codigo: 'PIAR', archivo: 'piar.html', grupo: GRUPOS[2], icono: 'heart',
       titulo: 'PIAR e inclusión', descripcion: 'Anexos del Decreto 1421, ajustes razonables, DUA y firma de la familia.',
       roles: ['directivo', 'orientacion', 'docente', 'acudiente'] },
+    { codigo: 'REM', archivo: 'remisiones.html', grupo: GRUPOS[2], icono: 'inbox',
+      titulo: 'Remisiones a Orientación', descripcion: 'Estudiantes remitidos a orientación: recibir, hacer seguimiento y cerrar cada caso.',
+      roles: ['directivo', 'orientacion'] },
     { codigo: 'SAT', archivo: 'alerta.html', grupo: GRUPOS[2], icono: 'alert',
       titulo: 'Alertas tempranas', descripcion: 'Índice de riesgo de deserción a partir de notas, asistencia y convivencia.',
       roles: ['directivo', 'orientacion'] },
@@ -223,6 +230,48 @@
    * Caracterización de los estudiantes: { documento: registro más reciente }.
    * La usan Notas y Analítica para mostrar quién es cada estudiante.
    */
+  // ---------------------------------------------------------------------------
+  // Remisiones a Orientación (tabla orientacion_remisiones · supabase/04_remisiones.sql)
+  // ---------------------------------------------------------------------------
+  var TABLA_REMISIONES = 'orientacion_remisiones';
+  /** ¿El error indica que la tabla de remisiones aún no se creó en la base de datos? */
+  function faltaTablaRemisiones(error) {
+    return !!(error && (error.code === 'PGRST205' || error.code === '42P01' || /orientacion_remisiones/.test(error.message || '')));
+  }
+  /** Remite un estudiante a Orientación. datos: { documento, nombre, curso, motivo, descripcion, prioridad, origen, nivel, indice } */
+  function remitirAOrientacion(datos) {
+    var cliente = db();
+    if (!cliente) return Promise.reject(new Error('Sin conexión con la base de datos institucional.'));
+    var s = sesion() || {};
+    var fila = {
+      colegio_id: colegioId(),
+      documento: String(datos.documento || '').trim(),
+      estudiante_nombre: String(datos.nombre || '').trim().toUpperCase(),
+      curso: String(datos.curso || '').trim(),
+      origen: datos.origen || 'Alertas tempranas',
+      nivel_riesgo: datos.nivel || null,
+      indice_riesgo: datos.indice == null || datos.indice === '' ? null : Number(datos.indice),
+      motivo: String(datos.motivo || '').trim(),
+      descripcion: String(datos.descripcion || '').trim(),
+      prioridad: datos.prioridad || 'Normal',
+      remitido_por: s.nombre || '',
+      cargo_remitente: s.cargo || (ROLES[s.rol] ? ROLES[s.rol].corto : ''),
+      estado: 'Nueva',
+      seguimiento: []
+    };
+    if (!fila.documento || !fila.motivo) return Promise.reject(new Error('Falta el estudiante o el motivo de la remisión.'));
+    return cliente.from(TABLA_REMISIONES).insert([fila]).select().then(function (r) {
+      if (r.error) {
+        var e = new Error(faltaTablaRemisiones(r.error)
+          ? 'Las remisiones aún no están activadas en la base de datos: falta ejecutar supabase/04_remisiones.sql en Supabase (1 minuto).'
+          : r.error.message);
+        e.faltaTabla = faltaTablaRemisiones(r.error);
+        throw e;
+      }
+      return (r.data || [])[0] || fila;
+    });
+  }
+
   function caracterizaciones() {
     var cliente = db();
     if (!cliente) return Promise.resolve({});
@@ -919,6 +968,9 @@
     claveTexto: claveTexto,
     claveGrado: claveGrado,
     caracterizaciones: caracterizaciones,
+    remitirAOrientacion: remitirAOrientacion,
+    faltaTablaRemisiones: faltaTablaRemisiones,
+    TABLA_REMISIONES: TABLA_REMISIONES,
     mostrarCaracterizacion: mostrarCaracterizacion,
     cargaAcademica: cargaAcademica,
     docentesPlataforma: docentesPlataforma,

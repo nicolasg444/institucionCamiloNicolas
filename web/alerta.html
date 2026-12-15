@@ -141,7 +141,9 @@
               <span class="font-semibold text-slate-700">Alerta Psicosocial / Familiar</span>
             </label>
           </div>
-          <div class="sm:col-span-3 flex justify-end pt-1">
+          <div class="sm:col-span-3 flex flex-wrap justify-end gap-2 pt-1">
+            <button type="button" onclick="abrirConsolidadoForm()" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg transition">📄 Consolidado</button>
+            <button type="button" onclick="remitirDesdeFormulario()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-lg transition">📨 Remitir a orientación</button>
             <button type="submit" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-5 py-2.5 rounded-lg transition">
               Calcular Riesgo y Registrar en Matriz
             </button>
@@ -203,6 +205,7 @@
           <label class="block font-bold text-slate-700 mb-1">Estado de Gestión</label>
           <select id="modEstado" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
             <option value="Citación a acudiente enviada">Citación a acudiente enviada</option>
+            <option value="Remitido a Orientación">Remitido a Orientación</option>
             <option value="En seguimiento por Orientación">En seguimiento por Orientación</option>
             <option value="Remitido a Comisión de Evaluación / PIAR">Remitido a Comisión de Evaluación / PIAR</option>
             <option value="Ruta externa activada (ICBF / Salud)">Ruta externa activada (ICBF / Salud)</option>
@@ -225,6 +228,50 @@
     </div>
   </div>
 
+  <!-- MODAL: REMITIR A ORIENTACIÓN -->
+  <div id="modalRemitir" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 space-y-4">
+      <div class="flex justify-between items-start border-b pb-2">
+        <div>
+          <h3 class="text-base font-bold text-blue-900">📨 Remitir a Orientación</h3>
+          <p class="text-[11px] text-slate-500">Le llega a Orientación en el módulo <strong>Remisiones</strong>. Solo la ven orientación y directivos.</p>
+        </div>
+        <button onclick="cerrarRemitir()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <p id="remInfo" class="text-xs font-semibold text-slate-700 bg-blue-50 p-2.5 rounded-lg"></p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label for="remMotivo" class="block font-bold text-slate-700 mb-1">Motivo</label>
+          <select id="remMotivo" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+            <option>Bajo rendimiento académico</option>
+            <option>Inasistencia reiterada</option>
+            <option>Convivencia / comportamiento</option>
+            <option>Situación familiar o psicosocial</option>
+            <option>Salud emocional</option>
+            <option>Posible deserción escolar</option>
+            <option>Necesidades educativas / PIAR</option>
+            <option>Otro</option>
+          </select>
+        </div>
+        <div>
+          <label for="remPrioridad" class="block font-bold text-slate-700 mb-1">Prioridad</label>
+          <select id="remPrioridad" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+            <option>Normal</option><option>Alta</option><option>Urgente</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label for="remDescripcion" class="block font-bold text-slate-700 mb-1">Descripción de la situación</label>
+          <textarea id="remDescripcion" rows="5" class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+        </div>
+      </div>
+      <p id="remError" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="cerrarRemitir()" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button id="btnEnviarRemision" onclick="enviarRemision()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-xs font-bold">Remitir a Orientación</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // CONFIGURACIÓN SUPABASE DESDE config.js
@@ -237,6 +284,8 @@
     let registros = [];
     let chartInstance = null;
     let editingId = null;
+    let remisionesAbiertas = {};   // documento -> remisión abierta (Nueva / En atención)
+    let remitiendo = null;         // estudiante que se está remitiendo
 
     // =========================================================================
     // MODELO ESTADÍSTICO DE CÁLCULO DE RIESGO ESCOLAR (0 a 100)
@@ -317,6 +366,7 @@
         ]);
 
         registros = alRes.data || [];
+        await cargarRemisionesAbiertas();
         directorioEstudiantes = (dirRes.data || []).map(e => ({
           documento: String(e.documento || '').trim(),
           nombre_completo: (e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`).trim().toUpperCase(),
@@ -336,6 +386,105 @@
         Suite.aviso('Sin conexión con la base de datos: no se pudieron cargar las alertas.', 'error');
       }
       actualizarDashboard();
+    }
+
+    async function cargarRemisionesAbiertas() {
+      remisionesAbiertas = {};
+      if (!useCloud) return;
+      const { data, error } = await supabaseClient.from(Suite.TABLA_REMISIONES).select('id, documento, estado, created_at')
+        .eq('colegio_id', COLEGIO_ID).neq('estado', 'Cerrada');
+      if (error) return; // si aún no existe la tabla, se avisa al remitir
+      (data || []).forEach(r => { remisionesAbiertas[String(r.documento).trim()] = r; });
+    }
+
+    // =========================================================================
+    // REMITIR A ORIENTACIÓN Y CONSOLIDADO
+    // =========================================================================
+    const urlConsolidado = doc => `consolidado.html?doc=${encodeURIComponent(doc)}`;
+    function abrirConsolidado(doc) { window.open(urlConsolidado(doc), '_blank'); }
+    function abrirConsolidadoForm() {
+      const doc = document.getElementById('evDoc').value.trim();
+      if (!doc) return Suite.aviso('Elija primero el estudiante (arriba, "Cargar desde el directorio").', 'info');
+      abrirConsolidado(doc);
+    }
+
+    // Motivo y prioridad sugeridos a partir de los indicadores
+    function sugerirRemision(r) {
+      const pctF = r.total_clases_periodo ? (r.fallas_acumuladas / r.total_clases_periodo) * 100 : 0;
+      const factores = [
+        ['Bajo rendimiento académico', (r.areas_perdidas || 0) * 2 + Math.max(0, 3.6 - (r.promedio_academico || 3.6)) * 3],
+        ['Inasistencia reiterada', pctF / 5],
+        ['Convivencia / comportamiento', (r.reportes_convivencia || 0) * 2],
+        ['Situación familiar o psicosocial', r.factor_psicosocial_externo ? 3 : 0]
+      ].sort((a, b) => b[1] - a[1]);
+      const motivo = factores[0][1] > 0 ? factores[0][0] : 'Otro';
+      const prioridad = r.nivel_riesgo === 'CRÍTICO' ? 'Urgente' : r.nivel_riesgo === 'ALTO' ? 'Alta' : 'Normal';
+      const lineas = [];
+      if (r.indice_riesgo != null) lineas.push(`Índice de riesgo escolar (SAT): ${r.indice_riesgo}% (${r.nivel_riesgo}).`);
+      if (r.promedio_academico != null) lineas.push(`Promedio ${r.promedio_academico} con ${r.areas_perdidas || 0} área(s) perdida(s).`);
+      if (r.fallas_acumuladas != null && r.total_clases_periodo) lineas.push(`Fallas: ${r.fallas_acumuladas} de ${r.total_clases_periodo} clases (${Math.round(pctF)}%).`);
+      if (r.reportes_convivencia) lineas.push(`${r.reportes_convivencia} reporte(s) de convivencia en el observador.`);
+      if (r.factor_psicosocial_externo) lineas.push('Presenta factor psicosocial / familiar o PIAR.');
+      return { motivo, prioridad, descripcion: lineas.join('\n') };
+    }
+
+    function abrirRemitir(est) {
+      remitiendo = est;
+      const abierta = remisionesAbiertas[String(est.documento).trim()];
+      if (abierta && !confirm(`${est.nombre_completo} ya tiene una remisión abierta en Orientación (${abierta.estado}, desde el ${new Date(abierta.created_at).toLocaleDateString('es-CO')}).\n\n¿Crear otra remisión de todas formas?`)) return;
+      const s = sugerirRemision(est);
+      document.getElementById('remInfo').textContent = `${est.nombre_completo} · Curso ${est.curso} · Doc. ${est.documento}${est.nivel_riesgo ? ` · Riesgo ${est.nivel_riesgo} (${est.indice_riesgo}%)` : ''}`;
+      document.getElementById('remMotivo').value = s.motivo;
+      document.getElementById('remPrioridad').value = s.prioridad;
+      document.getElementById('remDescripcion').value = s.descripcion;
+      document.getElementById('remError').classList.add('hidden');
+      document.getElementById('modalRemitir').classList.remove('hidden');
+    }
+    function remitirRegistro(id) {
+      const r = registros.find(x => x.id === id);
+      if (r) abrirRemitir(r);
+    }
+    function remitirDesdeFormulario() {
+      const doc = document.getElementById('evDoc').value.trim();
+      const nombre = document.getElementById('evNombre').value.trim();
+      const curso = document.getElementById('evCurso').value.trim();
+      if (!doc || !nombre) return Suite.aviso('Elija primero el estudiante (arriba, "Cargar desde el directorio").', 'info');
+      // Si ya está en la matriz se usan sus indicadores reales; si no, solo sus datos
+      // (los números del formulario son de ejemplo hasta que se calcule el riesgo)
+      const previo = registros.find(r => String(r.documento).trim() === doc);
+      abrirRemitir(previo || { documento: doc, nombre_completo: nombre.toUpperCase(), curso });
+    }
+    function cerrarRemitir() { document.getElementById('modalRemitir').classList.add('hidden'); remitiendo = null; }
+
+    async function enviarRemision() {
+      if (!remitiendo) return;
+      const est = remitiendo;
+      const btn = document.getElementById('btnEnviarRemision');
+      const err = document.getElementById('remError');
+      err.classList.add('hidden');
+      btn.disabled = true;
+      try {
+        await Suite.remitirAOrientacion({
+          documento: est.documento, nombre: est.nombre_completo, curso: est.curso, origen: 'Alertas tempranas',
+          nivel: est.nivel_riesgo || null, indice: est.indice_riesgo,
+          motivo: document.getElementById('remMotivo').value, prioridad: document.getElementById('remPrioridad').value,
+          descripcion: document.getElementById('remDescripcion').value
+        });
+        // La matriz muestra que el caso quedó en manos de Orientación
+        if (est.id && useCloud) {
+          await supabaseClient.from('alerta_estudiantes_riesgo').update({
+            estado_intervencion: 'Remitido a Orientación', responsable_seguimiento: 'Orientación Escolar',
+            accion_realizada: `Remitido a Orientación el ${new Date().toLocaleDateString('es-CO')} por ${Suite.nombreUsuario()}: ${document.getElementById('remMotivo').value}.`,
+            updated_at: new Date().toISOString()
+          }).eq('id', est.id);
+        }
+        cerrarRemitir();
+        await cargarDatos();
+        Suite.aviso(`${est.nombre_completo} fue remitido(a) a Orientación.`, 'exito');
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove('hidden');
+      } finally { btn.disabled = false; }
     }
 
     function autocompletarEstudianteAlerta(doc) {
@@ -631,12 +780,15 @@
               <span class="font-semibold ${r.estado_intervencion === 'Sin intervenir' ? 'text-slate-400' : 'text-blue-800'}">
                 ${r.estado_intervencion}
               </span>
-              ${r.accion_realizada ? `<p class="text-[11px] text-slate-500 truncate max-w-[180px]">${r.accion_realizada}</p>` : ''}
+              ${r.accion_realizada ? `<p class="text-[11px] text-slate-500 truncate max-w-[180px]" title="${Suite.esc(r.accion_realizada)}">${Suite.esc(r.accion_realizada)}</p>` : ''}
+              ${remisionesAbiertas[String(r.documento).trim()] ? `<a href="remisiones.html?doc=${encodeURIComponent(r.documento)}" class="inline-block mt-1 text-[10px] font-bold bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded">📨 En Orientación · ${remisionesAbiertas[String(r.documento).trim()].estado}</a>` : ''}
             </td>
             <td class="p-3 text-right">
-              <button onclick="abrirModal('${r.id}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3 py-1.5 rounded-lg transition">
-                Intervenir
-              </button>
+              <div class="flex flex-col items-end gap-1.5">
+                <button onclick="abrirModal('${r.id}')" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold px-3 py-1.5 rounded-lg transition">Intervenir</button>
+                <button onclick="remitirRegistro('${r.id}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-lg transition whitespace-nowrap">📨 Remitir a orientación</button>
+                <button onclick="abrirConsolidado('${Suite.esc(r.documento)}')" class="w-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition">📄 Consolidado</button>
+              </div>
             </td>
           </tr>
         `;

@@ -527,6 +527,7 @@
         notebook: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
         message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
         form: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+        inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
         key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5"/>'
       };
       const icono = (n, cls) => `<svg class="${cls || ''}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONOS[n] || ''}</svg>`;
@@ -749,10 +750,17 @@
         conBoton('btnActivar', 'Activando…', async () => {
           try {
             const clave = document.getElementById('acClave').value;
-            if (esFamilia() && await entrarConClaveDelColegio(document.getElementById('acDocumento').value.trim(), document.getElementById('acCodigo').value.trim())) return;
+            const acDoc = document.getElementById('acDocumento').value.trim();
+            const acCod = document.getElementById('acCodigo').value.trim();
+            if (esFamilia() && await entrarConClaveDelColegio(acDoc, acCod)) return;
             validarClaves(clave, document.getElementById('acClave2').value);
-            await Suite.cuentas.activar(esFamilia() ? 'familia' : 'personal', document.getElementById('acDocumento').value,
-              document.getElementById('acCodigo').value, clave);
+            try {
+              await Suite.cuentas.activar(esFamilia() ? 'familia' : 'personal', acDoc, acCod, clave);
+            } catch (errActivar) {
+              // Familias: el código impreso del estudiante es de "Soy familia nueva"; se sigue por ahí sin hacerle repetir nada
+              if (esFamilia() && await seguirComoFamiliaNueva(acDoc, acCod, clave)) return;
+              throw errActivar;
+            }
             ['acClave', 'acClave2', 'acCodigo'].forEach(id => document.getElementById(id).value = '');
             Suite.aviso('¡Cuenta activada! Desde ahora entre con su documento y su contraseña.', 'exito');
             entrarTrasLogin();
@@ -779,6 +787,24 @@
 
       // ---- Registro de familia en dos pasos
       let rgEstudiante = null;
+      // La familia escribió en "Activar" el código de su hijo(a) (el de las tirillas): pasa al registro ya verificado
+      async function seguirComoFamiliaNueva(doc, cod, clave) {
+        if (!doc || !cod) return false;
+        let est;
+        try { est = await Suite.cuentas.verificarEstudiante(doc, cod); } catch (e) { return false; }
+        rgEstudiante = { documento: doc, codigo: cod };
+        document.getElementById('rgDocEst').value = doc;
+        document.getElementById('rgCodigo').value = cod;
+        document.getElementById('rgEstNombre').textContent = est.nombre;
+        document.getElementById('rgEstCurso').textContent = 'Curso ' + est.curso + ' · ¿Es su hijo(a)? Continúe con sus datos.';
+        document.getElementById('rgClave').value = clave || '';
+        document.getElementById('rgClave2').value = clave || '';
+        ['acClave', 'acClave2', 'acCodigo'].forEach(id => document.getElementById(id).value = '');
+        mostrarPanel('registro');
+        irPasoRegistro(2);
+        Suite.aviso('Código correcto. Solo falta escribir sus datos para crear su cuenta.', 'exito');
+        return true;
+      }
       function irPasoRegistro(n) {
         document.getElementById('formRgPaso1').classList.toggle('hidden', n !== 1);
         document.getElementById('formRgPaso2').classList.toggle('hidden', n !== 2);
@@ -949,6 +975,7 @@
         document.getElementById('asideActividades').classList.toggle('hidden', esFam);
 
         renderModulos('');
+        avisarRemisiones(s);
         cargarIndicadores(s);
         cargarActividades(s);
       }
@@ -1100,7 +1127,7 @@
               <h2 class="grupo-titulo text-xs font-bold uppercase tracking-[.14em] text-slate-500 mb-3">${g}</h2>
               <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 ${items.map(m => `
-                  <a href="${m.archivo}" class="modulo group bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3" style="--i:${n++}">
+                  <a href="${m.archivo}" data-modulo="${m.codigo}" class="modulo group bg-white border border-slate-200 rounded-2xl p-5 flex flex-col gap-3" style="--i:${n++}">
                     <div class="flex items-center justify-between">
                       <span class="modulo-icono" style="${COLOR_GRUPO[g]}"><span class="text-white">${icono(m.icono)}</span></span>
                       <span class="modulo-flecha text-slate-400">${'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'}</span>
@@ -1114,7 +1141,20 @@
             </div>`;
         }).join('');
       }
-      document.getElementById('buscarModulo').addEventListener('input', e => renderModulos(e.target.value));
+      document.getElementById('buscarModulo').addEventListener('input', e => { renderModulos(e.target.value); avisarRemisiones(Suite.sesion()); });
+
+      // Orientación / directivos: cuántas remisiones nuevas esperan en "Remisiones a Orientación"
+      async function avisarRemisiones(s) {
+        const mod = Suite.MODULOS.find(m => m.codigo === 'REM');
+        const cliente = Suite.db();
+        if (!s || !mod || !Suite.puedeAbrir(mod, s) || !cliente) return;
+        const { count, error } = await cliente.from(Suite.TABLA_REMISIONES).select('id', { count: 'exact', head: true })
+          .eq('colegio_id', Suite.colegioId()).eq('estado', 'Nueva');
+        const tarjeta = document.querySelector('a[data-modulo="REM"]');
+        if (error || !count || !tarjeta || tarjeta.querySelector('.aviso-rem')) return;
+        const flecha = tarjeta.querySelector('.modulo-flecha');
+        flecha.insertAdjacentHTML('beforebegin', `<span class="aviso-rem ml-auto mr-2 text-[11px] font-bold bg-rose-600 text-white rounded-full px-2.5 py-1 shadow">${count} ${count === 1 ? 'nueva' : 'nuevas'}</span>`);
+      }
 
       const ICONO_KPI = {
         'text-slate-900': ['bg-blue-50 text-blue-700', 'users'], 'text-amber-600': ['bg-amber-50 text-amber-600', 'heart'],

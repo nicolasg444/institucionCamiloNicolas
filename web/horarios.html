@@ -27,6 +27,15 @@
     .chip-curso span { transition: all .12s ease; }
     .chip-curso input:checked + span { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
     .doc-item.activo { background: #eff4ff; border-color: #93b4fd; }
+    /* Mover / arrastrar clases: verde = cabe, amarillo = rompe una restricción, rojo = choque */
+    #tabla-horario td.dest-ok { background: #dcfce7 !important; box-shadow: inset 0 0 0 2px #16a34a; cursor: pointer; }
+    #tabla-horario td.dest-blando { background: #fef3c7 !important; box-shadow: inset 0 0 0 2px #f59e0b; cursor: pointer; }
+    #tabla-horario td.dest-duro { background: #fee2e2 !important; cursor: not-allowed; }
+    #tabla-horario td.dest-duro > * { opacity: .55; }
+    #tabla-horario td.dest-origen { box-shadow: inset 0 0 0 3px #2563eb; }
+    .celda-clase[draggable="true"] { cursor: grab; }
+    .celda-clase[draggable="true"]:active { cursor: grabbing; }
+    .rej-celda { transition: background .1s ease; }
     #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
   </style>
   <script src="config.js"></script>
@@ -48,7 +57,7 @@
         </div>
         <div>
           <h1 id="hdr-titulo" class="text-xl font-bold tracking-tight">Horarios institucionales</h1>
-          <p id="hdr-sub" class="text-xs text-blue-200">Cursos, aulas, asignación docente y horario semanal</p>
+          <p id="hdr-sub" class="text-xs text-blue-200">Asignación docente, restricciones y horario semanal sin cruces</p>
         </div>
       </div>
       <div id="estado-guardado" class="hidden items-center gap-2 text-xs font-semibold bg-blue-800 border border-blue-600 px-3 py-1.5 rounded-full">
@@ -61,6 +70,7 @@
       <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto">
         <button onclick="cambiarTab('tablero')" id="tab-tablero" class="tab-btn px-5 py-3 text-sm whitespace-nowrap border-b-2">🗓️ Horarios</button>
         <button onclick="cambiarTab('asignacion')" id="tab-asignacion" class="tab-btn px-5 py-3 text-sm whitespace-nowrap border-b-2">👩‍🏫 Asignación docente</button>
+        <button onclick="cambiarTab('restricciones')" id="tab-restricciones" class="tab-btn px-5 py-3 text-sm whitespace-nowrap border-b-2">🧩 Restricciones</button>
         <button onclick="cambiarTab('espacios')" id="tab-espacios" class="tab-btn px-5 py-3 text-sm whitespace-nowrap border-b-2">🏫 Cursos y aulas</button>
         <button onclick="cambiarTab('jornadas')" id="tab-jornadas" class="tab-btn px-5 py-3 text-sm whitespace-nowrap border-b-2">⏰ Jornada y horas</button>
       </div>
@@ -123,7 +133,20 @@
       </div>
 
       <!-- Métricas -->
-      <div id="resumen-estado" class="grid grid-cols-2 md:grid-cols-5 gap-3 no-print"></div>
+      <div id="resumen-estado" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 no-print"></div>
+
+      <!-- Mover una clase -->
+      <!-- Flota abajo: no desplaza el horario mientras se arrastra -->
+      <div id="banner-mover" class="hidden no-print fixed bottom-4 left-1/2 -translate-x-1/2 w-[min(760px,calc(100vw-2rem))] z-40 bg-blue-950/95 text-white rounded-xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+        <div class="text-sm">
+          <strong id="banner-mover-titulo">Mover clase</strong>
+          <span class="block text-xs text-blue-200">Toque la nueva hora (o suelte la clase allí).
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-400 align-middle ml-1"></span> sin choques
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400 align-middle ml-2"></span> rompe una restricción
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-red-400 align-middle ml-2"></span> choque. Sobre otra clase = intercambiar.</span>
+        </div>
+        <button onclick="terminarMovimiento()" class="bg-white/10 hover:bg-white/20 border border-white/30 px-3 py-1.5 rounded-lg text-xs font-semibold">Cancelar (Esc)</button>
+      </div>
 
       <div class="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-5 items-start">
         <!-- Horario semanal (imprimible) -->
@@ -132,7 +155,7 @@
             <div>
               <p class="hidden print:block text-xs font-bold text-slate-500" id="print-colegio"></p>
               <h2 id="titulo-tablero" class="font-bold text-slate-900 text-base">Horario semanal</h2>
-              <p id="ayuda-tablero" class="text-xs text-slate-500 no-print">Clic en una celda vacía para asignar una clase. Clic en una clase para ver el detalle, cambiar el aula o quitarla.</p>
+              <p id="ayuda-tablero" class="text-xs text-slate-500 no-print">Clic en una celda vacía para asignar una clase. <strong>Arrastre una clase</strong> para moverla o intercambiarla: se pinta en verde dónde cabe sin choques.</p>
             </div>
             <span id="badge-horas-vista" class="text-xs font-semibold bg-blue-100 text-blue-800 px-3 py-1 rounded-full">0 horas</span>
           </div>
@@ -224,6 +247,82 @@
 
         <!-- Detalle del docente elegido -->
         <div id="panel-docente" class="bg-white rounded-xl border border-slate-200 p-5 space-y-5"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA: RESTRICCIONES (áreas, docentes, cursos y reglas)              -->
+    <!-- ===================================================================== -->
+    <section id="view-restricciones" class="tab-view hidden space-y-5">
+      <div class="bg-gradient-to-r from-blue-900 to-indigo-800 text-white rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-bold text-lg">Restricciones del horario</h2>
+          <p class="text-xs text-blue-100 max-w-2xl mt-1">Indique cuándo <strong>no</strong> se puede dictar clase y cuántos cursos de un área pueden estar a la vez.
+            El generador automático y el arrastre las respetan, y <strong>nunca cruzan</strong> a un docente, un curso ni un aula.</p>
+        </div>
+        <button onclick="cambiarTab('tablero'); generarHorarioAutomatico()" class="shrink-0 bg-amber-400 hover:bg-amber-300 text-blue-950 px-4 py-2.5 rounded-lg text-sm font-bold shadow">⚡ Generar horario con estas restricciones</button>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+        <div class="xl:col-span-2 space-y-5">
+          <!-- Áreas -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-blue-950">Áreas <span id="conteo-areas" class="text-slate-400 font-medium text-sm"></span></h3>
+                <p class="text-xs text-slate-500">Salen solas de la asignación académica. <strong>Horas ocupadas</strong>: por ejemplo la reunión de área; ningún curso tendrá esa área a esa hora.
+                  <strong>A la vez</strong>: con “1 curso” dos clases del área nunca coinciden (ej. una sola cancha para Educación Física).</p>
+              </div>
+            </div>
+            <div id="lista-areas-restr" class="divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- Docentes -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-blue-950">Docentes <span id="conteo-doc-restr" class="text-slate-400 font-medium text-sm"></span></h3>
+              <input id="buscar-doc-restr" type="search" oninput="renderRestricciones()" placeholder="Buscar docente…" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-48" />
+            </div>
+            <p class="text-xs text-slate-500">Marque las horas en que cada docente no puede (otra institución, estudio, cita fija) y, si quiere, su máximo de horas por día.</p>
+            <div id="lista-doc-restr" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Cursos -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <h3 class="font-bold text-blue-950">Cursos <span id="conteo-grp-restr" class="text-slate-400 font-medium text-sm"></span></h3>
+            <p class="text-xs text-slate-500">Bloquee horas en que un curso no recibe clase (izada de bandera, proyecto, salida temprana).</p>
+            <div id="lista-grp-restr" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <!-- Reglas generales -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+            <h3 class="font-bold text-blue-950">Reglas generales</h3>
+            <div>
+              <label for="regla-materia-dia" class="block text-xs font-semibold text-slate-700 mb-1">Máximo de horas de una misma materia al día (por curso)</label>
+              <select id="regla-materia-dia" onchange="cambiarRegla('max_materia_dia', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="0">Sin límite</option>
+              </select>
+              <p class="text-[11px] text-slate-400 mt-1">Evita, por ejemplo, 4 horas seguidas de Matemáticas el mismo día.</p>
+            </div>
+            <div>
+              <label for="regla-docente-dia" class="block text-xs font-semibold text-slate-700 mb-1">Máximo de horas de clase de un docente al día</label>
+              <select id="regla-docente-dia" onchange="cambiarRegla('docente_max_dia', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="0">Sin límite</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Revisión -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-blue-950">Revisión del horario</h3>
+              <span id="conteo-choques" class="text-xs font-bold"></span>
+            </div>
+            <div id="lista-choques" class="space-y-1.5 max-h-[420px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -453,7 +552,7 @@
       <div class="flex justify-between items-center border-b pb-2">
         <div>
           <h3 class="font-bold text-blue-900" id="disp-titulo">Disponibilidad</h3>
-          <p class="text-xs text-slate-500">Marque en <span class="text-red-600 font-bold">rojo</span> las horas en que el docente <strong>no</strong> puede dictar clase. El generador las respetará.</p>
+          <p id="disp-ayuda" class="text-xs text-slate-500">Toque una hora para marcarla en <span class="text-red-600 font-bold">rojo</span>. Toque el nombre del día o de la hora para marcar toda la columna o la fila.</p>
         </div>
         <button onclick="cerrarModal('modal-disponibilidad')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
       </div>
@@ -470,7 +569,7 @@
 // =============================================================================
 const PALETA = ['#2563eb', '#0891b2', '#0d9488', '#7c3aed', '#d97706', '#db2777', '#16a34a', '#4f46e5', '#ea580c', '#0284c7', '#9333ea', '#65a30d'];
 const STORAGE_KEY = 'gestor_horarios_cj_v4';
-const VACIO = () => ({ jornadas: [], franjas: [], aulas: [], grupos: [], docentes: [], asignaturas: [], cargas: [], horarios: [], horas_extra: [], notas: [] });
+const VACIO = () => ({ jornadas: [], franjas: [], aulas: [], grupos: [], docentes: [], asignaturas: [], cargas: [], horarios: [], horas_extra: [], notas: [], areas_cfg: {}, reglas: {} });
 const BLOQUES = {
   'hibrido-2': { modalidad_bloque: 'hibrido', tamano_bloque: 2, texto: 'Bloques de 2 h (y 1 h suelta si sobra)' },
   'bloque_estricto-2': { modalidad_bloque: 'bloque_estricto', tamano_bloque: 2, texto: 'Solo bloques de 2 h' },
@@ -518,8 +617,13 @@ document.addEventListener('click', e => { if (!e.target.closest('.relative')) oc
 
 function completarEstado(s) {
   const base = Object.assign(VACIO(), s || {});
-  Object.keys(VACIO()).forEach(k => { if (!Array.isArray(base[k])) base[k] = []; });
+  const vacio = VACIO();
+  Object.keys(vacio).forEach(k => {
+    if (Array.isArray(vacio[k])) { if (!Array.isArray(base[k])) base[k] = []; }
+    else if (!base[k] || typeof base[k] !== 'object' || Array.isArray(base[k])) base[k] = {};
+  });
   base.docentes.forEach(d => { if (!d.restricciones) d.restricciones = {}; if (!d.tope_horas_semanales) d.tope_horas_semanales = 22; });
+  base.grupos.forEach(g => { if (!g.restricciones) g.restricciones = {}; });
   return base;
 }
 
@@ -543,7 +647,7 @@ function marcarEstado(tipo, detalle) {
   caja.classList.remove('hidden'); caja.classList.add('flex');
   const m = {
     pendiente: ['bg-amber-400', 'Guardando cambios…'],
-    ok: ['bg-emerald-400', detalle || 'Guardado · visible para los docentes'],
+    ok: ['bg-emerald-400', detalle || 'Guardado en la nube'],
     error: ['bg-red-500', detalle || 'No se pudo guardar'],
     consulta: ['bg-sky-400', detalle || 'Solo consulta']
   }[tipo];
@@ -565,7 +669,7 @@ async function guardarEnNube() {
     updated_at: new Date().toISOString()
   }], { onConflict: 'colegio_id' });
   if (error) { marcarEstado('error', 'No se pudo guardar: ' + error.message); return; }
-  marcarEstado('ok', 'Guardado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) + ' · visible para los docentes');
+  marcarEstado('ok', 'Guardado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) + ' en la nube');
 }
 window.addEventListener('beforeunload', e => {
   if (temporizadorNube && document.getElementById('estado-texto').textContent.startsWith('Guardando')) { guardarEnNube(); e.preventDefault(); e.returnValue = ''; }
@@ -1133,7 +1237,7 @@ function renderPanelDocente() {
         <input value="${esc(d.nombre)}" onchange="editarDocente('${d.id}','nombre',this.value)" class="text-lg font-bold text-blue-950 border border-transparent hover:border-slate-300 rounded px-1 -ml-1 w-full" />
         <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
           <input value="${esc(d.especialidad || '')}" placeholder="Área / especialidad" onchange="editarDocente('${d.id}','especialidad',this.value)" class="border border-transparent hover:border-slate-300 rounded px-1 w-40" />
-          ${d.documento ? '<span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">✓ Tiene cuenta: verá su horario al entrar</span>' : '<span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full" title="Cree su cuenta en Usuarios y accesos con este mismo nombre">Sin cuenta en la plataforma</span>'}
+          ${d.documento ? '<span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">✓ Tiene cuenta en la plataforma</span>' : '<span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full" title="Cree su cuenta en Usuarios y accesos con este mismo nombre">Sin cuenta en la plataforma</span>'}
         </div>
       </div>
       <div class="flex flex-wrap gap-2 text-xs">
@@ -1415,29 +1519,321 @@ function aulaOcupada(aulaId, dia, fId, exceptoId, lista) {
     state.horas_extra.some(e => e.id !== exceptoId && e.aula_id === aulaId && e.dia_semana === dia && e.franja_id === fId);
 }
 
-function abrirDisponibilidad(docenteId) {
-  const d = docente(docenteId);
-  const j = jornadaActual();
-  if (!d || !j) return toast('Cree primero una jornada', 'warn');
-  document.getElementById('disp-titulo').textContent = `Horas no disponibles: ${d.nombre}`;
+// =============================================================================
+// RESTRICCIONES (al estilo aSc): docentes, cursos, áreas y reglas generales
+//  - Choque (duro): el docente, el curso o el aula ya tienen algo a esa hora. Nunca se permite.
+//  - Restricción (blanda): horas no disponibles, área ocupada o al máximo, topes por día.
+//    El generador nunca las rompe; a mano se puede, confirmando.
+// =============================================================================
+const REGLAS_BASE = { max_materia_dia: 2, docente_max_dia: 0 };
+const reglas = () => Object.assign({}, REGLAS_BASE, state.reglas || {});
+const areaDeCarga = c => String((c && (c.area || asignatura(c.asignatura_id)?.area)) || '').trim();
+const claveArea = a => norm(a);
+const cfgArea = nombre => (state.areas_cfg || {})[claveArea(nombre)] || null;
+function cfgAreaEditable(nombre) {
+  const k = claveArea(nombre);
+  if (!state.areas_cfg[k]) state.areas_cfg[k] = { nombre, restricciones: {}, max_simultaneo: 0 };
+  if (!state.areas_cfg[k].restricciones) state.areas_cfg[k].restricciones = {};
+  return state.areas_cfg[k];
+}
+const areaBloqueada = (area, dia, fId) => Boolean(cfgArea(area)?.restricciones?.[`${dia}_${fId}`]);
+const limiteArea = area => parseInt(cfgArea(area)?.max_simultaneo, 10) || 0;
+const grupoBloqueado = (gId, dia, fId) => Boolean(grupo(gId)?.restricciones?.[`${dia}_${fId}`]);
+const jsArg = s => encodeURIComponent(String(s)).replace(/'/g, '%27');
+
+// Áreas que existen en la asignación académica (más las que ya tienen restricciones)
+function listaAreas() {
+  const m = new Map();
+  state.cargas.forEach(c => {
+    const a = areaDeCarga(c); if (!a) return;
+    const k = claveArea(a);
+    if (!m.has(k)) m.set(k, { clave: k, nombre: cfgArea(a)?.nombre || a, cargas: [] });
+    m.get(k).cargas.push(c);
+  });
+  Object.entries(state.areas_cfg || {}).forEach(([k, v]) => {
+    if (!m.has(k) && (Object.keys(v.restricciones || {}).length || v.max_simultaneo)) m.set(k, { clave: k, nombre: v.nombre, cargas: [] });
+  });
+  return [...m.values()].sort((a, b) => ordenNatural(a.nombre, b.nombre));
+}
+
+// Ocupación de cada hora (índice rápido para el generador y las revisiones)
+function celdaOc(o, dia, fId) {
+  const k = dia + '|' + fId;
+  let c = o.celdas.get(k);
+  if (!c) { c = { doc: new Set(), grp: new Set(), aula: new Set(), area: new Map() }; o.celdas.set(k, c); }
+  return c;
+}
+const sumarMapa = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
+function ocupar(o, h) {
+  const k = celdaOc(o, h.dia_semana, h.franja_id);
+  k.doc.add(h.docente_id); k.grp.add(h.grupo_id);
+  if (h.aula_id) k.aula.add(h.aula_id);
+  const ar = claveArea(areaDeCarga(o.porId.get(h.carga_id)));
+  if (ar) sumarMapa(k.area, ar);
+  sumarMapa(o.docDia, h.docente_id + '|' + h.dia_semana);
+  sumarMapa(o.cargaDia, h.carga_id + '|' + h.dia_semana);
+}
+function crearOcupacion(lista, excluir) {
+  const o = { celdas: new Map(), docDia: new Map(), cargaDia: new Map(), porId: new Map(state.cargas.map(c => [c.id, c])) };
+  const ex = new Set(excluir || []);
+  lista.forEach(h => { if (!ex.has(h.id)) ocupar(o, h); });
+  state.horas_extra.forEach(e => {
+    if (ex.has(e.id)) return;
+    const k = celdaOc(o, e.dia_semana, e.franja_id);
+    k.doc.add(e.docente_id);
+    if (e.aula_id) k.aula.add(e.aula_id);
+  });
+  return o;
+}
+
+// ¿Cabe la carga c el día "dia" en las horas "seg"? → { duro: motivo, blando: motivo }
+function revisarCelda(c, dia, seg, o) {
+  const g = grupo(c.grupo_id), area = areaDeCarga(c), kA = claveArea(area), R = reglas();
+  for (const f of seg) {
+    if (!f || f.es_descanso) return { duro: 'Es hora de descanso', blando: '' };
+    if (g && g.jornada_id !== f.jornada_id) return { duro: 'El curso es de otra jornada', blando: '' };
+    const k = o.celdas.get(dia + '|' + f.id);
+    if (k && k.doc.has(c.docente_id)) return { duro: `${docente(c.docente_id)?.nombre || 'El docente'} ya tiene clase a esta hora`, blando: '' };
+    if (k && k.grp.has(c.grupo_id)) return { duro: `El curso ${g?.nombre || ''} ya tiene clase a esta hora`, blando: '' };
+  }
+  let blando = '';
+  for (const f of seg) {
+    const k = o.celdas.get(dia + '|' + f.id);
+    const lim = area ? limiteArea(area) : 0;
+    if (docenteBloqueado(c.docente_id, dia, f.id)) blando = `${docente(c.docente_id)?.nombre || 'El docente'} no está disponible a esta hora`;
+    else if (grupoBloqueado(c.grupo_id, dia, f.id)) blando = `El curso ${g?.nombre || ''} tiene esta hora bloqueada`;
+    else if (area && areaBloqueada(area, dia, f.id)) blando = `El área ${area} está ocupada a esta hora`;
+    else if (lim && k && (k.area.get(kA) || 0) >= lim) blando = `El área ${area} ya tiene ${lim === 1 ? 'un curso' : lim + ' cursos'} a esta hora (máximo ${lim} a la vez)`;
+    if (blando) break;
+  }
+  if (!blando && R.max_materia_dia) {
+    const maxMat = Math.max(R.max_materia_dia, parseInt(c.tamano_bloque, 10) || 1);
+    if ((o.cargaDia.get(c.id + '|' + dia) || 0) + seg.length > maxMat) blando = `${asignatura(c.asignatura_id)?.nombre || 'La materia'} ya tendría más de ${maxMat} h ese día en el curso`;
+  }
+  if (!blando) {
+    const maxDoc = parseInt(docente(c.docente_id)?.max_dia, 10) || R.docente_max_dia;
+    if (maxDoc && (o.docDia.get(c.docente_id + '|' + dia) || 0) + seg.length > maxDoc) blando = `${docente(c.docente_id)?.nombre || 'El docente'} pasaría de ${maxDoc} h de clase ese día`;
+  }
+  return { duro: '', blando };
+}
+
+// Aula para unas horas: la objetivo si está libre (false si no), o una libre (null = sin aula)
+function aulaParaSegmento(o, dia, seg, aulaObjetivo) {
+  const libre = id => seg.every(f => !o.celdas.get(dia + '|' + f.id)?.aula.has(id));
+  if (aulaObjetivo) return libre(aulaObjetivo) ? aulaObjetivo : false;
+  const fijas = new Set(state.grupos.map(g => g.aula_fija_id).filter(Boolean));
+  const candidatas = state.aulas.filter(a => !fijas.has(a.id)).sort((a, b) => (a.tipo === 'Salón' ? 0 : 1) - (b.tipo === 'Salón' ? 0 : 1));
+  for (const a of candidatas) if (libre(a.id)) return a.id;
+  return null;
+}
+function aulaParaClase(o, h, dia, fId) {
+  const objetivo = carga(h.carga_id)?.aula_preferida_id || grupo(h.grupo_id)?.aula_fija_id || null;
+  const libre = id => !o.celdas.get(dia + '|' + fId)?.aula.has(id);
+  if (h.aula_id && libre(h.aula_id) && (!objetivo || h.aula_id === objetivo)) return h.aula_id;
+  return aulaParaSegmento(o, dia, [franja(fId)], objetivo);
+}
+
+// ---- Rejilla de horas no disponibles (docente, curso o área)
+let rejilla = null; // { tipo, id }
+function objetoRejilla(tipo, id) {
+  if (tipo === 'docente') return docente(id);
+  if (tipo === 'grupo') { const g = grupo(id); if (g && !g.restricciones) g.restricciones = {}; return g; }
+  if (tipo === 'area') return cfgAreaEditable(id);
+  return null;
+}
+function abrirDisponibilidad(docenteId) { abrirRejilla('docente', docenteId); }
+function abrirRejillaArea(enc) { abrirRejilla('area', decodeURIComponent(enc)); }
+function abrirRejilla(tipo, id) {
+  const obj = objetoRejilla(tipo, id);
+  const j = tipo === 'grupo' ? state.jornadas.find(x => x.id === obj?.jornada_id) : jornadaActual();
+  if (!obj || !j) return toast('Cree primero una jornada', 'warn');
+  rejilla = { tipo, id };
+  const textos = {
+    docente: [`Horas no disponibles · ${obj.nombre}`, 'el docente no puede dictar clase'],
+    grupo: [`Horas bloqueadas · Curso ${obj.nombre}`, 'el curso no recibe clase'],
+    area: [`Horas ocupadas · Área ${obj.nombre}`, 'ningún curso tendrá esta área (ej. reunión de área)']
+  }[tipo];
+  document.getElementById('disp-titulo').textContent = textos[0];
+  document.getElementById('disp-ayuda').innerHTML = `Toque una hora para marcarla en <span class="text-red-600 font-bold">rojo</span>: ${textos[1]}. Toque el día o la hora para marcar toda la columna o la fila.`;
   const franjas = state.franjas.filter(f => f.jornada_id === j.id && !f.es_descanso).sort((a, b) => a.orden - b.orden);
-  let html = `<table class="w-full text-xs border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border text-left">Hora</th>${j.dias_activos.map(x => `<th class="p-2 border text-center">${x}</th>`).join('')}</tr></thead><tbody>`;
+  let html = `<table class="w-full text-xs border-collapse select-none"><thead><tr class="bg-slate-100"><th class="p-2 border text-left">Hora</th>${j.dias_activos.map(x => `<th onclick="toggleRejillaDia('${x}')" class="p-2 border text-center cursor-pointer hover:bg-slate-200" title="Marcar o desmarcar todo el ${x}">${x}</th>`).join('')}</tr></thead><tbody>`;
   franjas.forEach(f => {
-    html += `<tr><td class="p-2 border font-semibold bg-slate-50">${esc(f.etiqueta)} <span class="text-slate-400 font-normal">${esc(f.hora_inicio)}</span></td>`;
+    html += `<tr><td onclick="toggleRejillaFila('${f.id}')" class="p-2 border font-semibold bg-slate-50 cursor-pointer hover:bg-slate-100 whitespace-nowrap" title="Marcar o desmarcar esta hora toda la semana">${esc(f.etiqueta)} <span class="text-slate-400 font-normal">${esc(f.hora_inicio)}</span></td>`;
     j.dias_activos.forEach(dia => {
-      const key = `${dia}_${f.id}`, bloq = Boolean(d.restricciones[key]);
-      html += `<td onclick="toggleDisponibilidad('${d.id}','${key}')" class="p-2 border text-center cursor-pointer font-semibold ${bloq ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">${bloq ? '🚫 No' : '✓ Libre'}</td>`;
+      const key = `${dia}_${f.id}`, bloq = Boolean(obj.restricciones[key]);
+      html += `<td onclick="toggleRejilla('${key}')" class="rej-celda p-2 border text-center cursor-pointer font-semibold ${bloq ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">${bloq ? '🚫 No' : '✓ Libre'}</td>`;
     });
     html += '</tr>';
   });
   document.getElementById('disp-grid').innerHTML = html + '</tbody></table>';
   document.getElementById('modal-disponibilidad').classList.replace('hidden', 'flex');
 }
+function marcarRejilla(claves) {
+  const obj = rejilla && objetoRejilla(rejilla.tipo, rejilla.id); if (!obj) return;
+  const todas = claves.every(k => obj.restricciones[k]);
+  claves.forEach(k => { if (todas) delete obj.restricciones[k]; else obj.restricciones[k] = true; });
+  guardar(); abrirRejilla(rejilla.tipo, rejilla.id); refrescarTodo();
+}
+function toggleRejilla(key) { marcarRejilla([key]); }
+function toggleRejillaDia(dia) {
+  const f = franja(state.franjas.find(x => !x.es_descanso && x.jornada_id === (rejilla.tipo === 'grupo' ? grupo(rejilla.id)?.jornada_id : jornadaActual()?.id))?.id);
+  const jId = f ? f.jornada_id : null;
+  marcarRejilla(state.franjas.filter(x => x.jornada_id === jId && !x.es_descanso).map(x => `${dia}_${x.id}`));
+}
+function toggleRejillaFila(fId) {
+  const f = franja(fId);
+  const j = state.jornadas.find(x => x.id === f?.jornada_id);
+  if (j) marcarRejilla(j.dias_activos.map(d => `${d}_${fId}`));
+}
+// Compatibilidad
+function toggleDisponibilidad(docId, key) { rejilla = { tipo: 'docente', id: docId }; toggleRejilla(key); }
 
-function toggleDisponibilidad(docId, key) {
-  const d = docente(docId);
-  if (d.restricciones[key]) delete d.restricciones[key]; else d.restricciones[key] = true;
-  guardar(); abrirDisponibilidad(docId); refrescarTodo();
+// ---- Pestaña Restricciones
+function cambiarRegla(campo, valor) {
+  state.reglas = Object.assign(reglas(), { [campo]: parseInt(valor, 10) || 0 });
+  guardar(); refrescarTodo();
+  toast('Regla actualizada. Se aplica al generar o mover clases.', 'ok');
+}
+function cambiarLimiteArea(enc, valor) {
+  cfgAreaEditable(decodeURIComponent(enc)).max_simultaneo = parseInt(valor, 10) || 0;
+  guardar(); refrescarTodo();
+}
+function cambiarMaxDiaDocente(id, valor) {
+  const d = docente(id); if (!d) return;
+  d.max_dia = parseInt(valor, 10) || 0;
+  guardar(); refrescarTodo();
+}
+
+function renderRestricciones() {
+  const R = reglas();
+  const selM = document.getElementById('regla-materia-dia'), selD = document.getElementById('regla-docente-dia');
+  if (!selM) return;
+  selM.value = String(R.max_materia_dia); if (selM.selectedIndex < 0) selM.value = '2';
+  selD.value = String(R.docente_max_dia);
+  if (selD.selectedIndex < 0) { selD.insertAdjacentHTML('beforeend', `<option value="${R.docente_max_dia}">${R.docente_max_dia} horas</option>`); selD.value = String(R.docente_max_dia); }
+
+  // Áreas
+  const areas = listaAreas();
+  document.getElementById('conteo-areas').textContent = `(${areas.length})`;
+  document.getElementById('lista-areas-restr').innerHTML = areas.length ? areas.map(a => {
+    const cfg = cfgArea(a.nombre) || {};
+    const bloq = Object.keys(cfg.restricciones || {}).length;
+    const docs = new Set(a.cargas.map(c => c.docente_id)).size;
+    const cursos = new Set(a.cargas.map(c => c.grupo_id)).size;
+    const horas = a.cargas.reduce((s, c) => s + horasCarga(c), 0);
+    const color = asignatura(a.cargas[0]?.asignatura_id)?.color_hex || '#64748b';
+    const lim = parseInt(cfg.max_simultaneo, 10) || 0;
+    const opciones = [[0, 'Sin límite'], [1, '1 curso'], [2, '2 cursos'], [3, '3 cursos'], [4, '4 cursos'], [5, '5 cursos'], [6, '6 cursos']];
+    return `<div class="py-3 flex flex-col md:flex-row md:items-center justify-between gap-2">
+      <div class="min-w-0 flex items-start gap-2.5">
+        <span class="mt-1.5 w-3 h-3 rounded-full shrink-0" style="background:${color}"></span>
+        <div><div class="font-bold text-slate-900 text-sm">${esc(a.nombre)}</div>
+        <div class="text-[11px] text-slate-500">${docs} docente(s) · ${cursos} curso(s) · ${horas} h por semana</div></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button onclick="abrirRejillaArea('${jsArg(a.nombre)}')" class="border rounded-lg px-3 py-1.5 font-semibold ${bloq ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}">🚫 Horas ocupadas${bloq ? ` (${bloq})` : ''}</button>
+        <label class="flex items-center gap-1.5 text-slate-600">A la vez:
+          <select onchange="cambiarLimiteArea('${jsArg(a.nombre)}', this.value)" class="border rounded-lg px-2 py-1.5 font-semibold ${lim ? 'border-blue-300 bg-blue-50 text-blue-900' : 'border-slate-300 bg-white'}">${opciones.map(([v, tx]) => `<option value="${v}" ${v === lim ? 'selected' : ''}>${tx}</option>`).join('')}</select>
+        </label>
+      </div>
+    </div>`;
+  }).join('') : `<p class="text-xs text-slate-500 py-4 text-center">Aún no hay áreas: aparecen cuando asigna materias con su área en <button onclick="cambiarTab('asignacion')" class="text-blue-700 font-semibold underline">Asignación docente</button> o en la carga académica de Notas.</p>`;
+
+  // Docentes
+  const q = norm(document.getElementById('buscar-doc-restr').value);
+  const docs = [...state.docentes].sort((a, b) => ordenNatural(a.nombre, b.nombre)).filter(d => !q || norm(d.nombre).includes(q));
+  document.getElementById('conteo-doc-restr').textContent = `(${state.docentes.length})`;
+  document.getElementById('lista-doc-restr').innerHTML = docs.map(d => {
+    const bloq = Object.keys(d.restricciones || {}).length;
+    const r = resumenDocente(d);
+    return `<div class="py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0"><div class="font-semibold text-sm text-slate-900 truncate">${esc(d.nombre)}</div><div class="text-[11px] text-slate-500">${r.asignadas} h asignadas · ${r.ubicadas} en el horario</div></div>
+      <div class="flex items-center gap-2 text-xs">
+        <button onclick="abrirRejilla('docente','${d.id}')" class="border rounded-lg px-3 py-1.5 font-semibold ${bloq ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}">🚫 No disponible${bloq ? ` (${bloq})` : ''}</button>
+        <label class="flex items-center gap-1 text-slate-500" title="Máximo de horas de clase al día para este docente (vacío = regla general)">Máx./día
+          <input type="number" min="0" max="10" value="${d.max_dia || ''}" placeholder="${R.docente_max_dia || '—'}" onchange="cambiarMaxDiaDocente('${d.id}', this.value)" class="w-12 border border-slate-300 rounded px-1.5 py-1 text-center" /></label>
+      </div>
+    </div>`;
+  }).join('') || '<p class="text-xs text-slate-400 py-4 text-center">Sin docentes.</p>';
+
+  // Cursos
+  const grps = [...state.grupos].sort((a, b) => ordenNatural(a.nombre, b.nombre));
+  document.getElementById('conteo-grp-restr').textContent = `(${grps.length})`;
+  document.getElementById('lista-grp-restr').innerHTML = grps.map(g => {
+    const bloq = Object.keys(g.restricciones || {}).length;
+    return `<button onclick="abrirRejilla('grupo','${g.id}')" class="border rounded-lg px-3 py-1.5 text-xs font-semibold ${bloq ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}">${esc(g.nombre)}${bloq ? ` · 🚫 ${bloq}` : ''}</button>`;
+  }).join('') || '<p class="text-xs text-slate-400">Sin cursos.</p>';
+
+  // Revisión
+  const choques = revisarChoques();
+  const duros = choques.filter(x => x.tipo === 'duro').length;
+  const conteo = document.getElementById('conteo-choques');
+  conteo.textContent = choques.length ? `${duros ? duros + ' choque(s) · ' : ''}${choques.length - duros} aviso(s)` : '✓ Sin problemas';
+  conteo.className = 'text-xs font-bold ' + (duros ? 'text-red-600' : choques.length ? 'text-amber-600' : 'text-emerald-600');
+  document.getElementById('lista-choques').innerHTML = choques.length ? choques.slice(0, 200).map(x => `
+    <button onclick="verHorario('${x.modo}','${x.id}')" class="w-full text-left rounded-lg border px-3 py-2 text-xs ${x.tipo === 'duro' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-900'}">
+      <span class="font-bold">${x.tipo === 'duro' ? '⛔ Choque' : '⚠ Restricción'}</span> · ${esc(x.texto)}</button>`).join('')
+    : '<p class="text-xs text-emerald-700 font-semibold">✓ Ningún docente, curso ni aula está cruzado y se cumplen todas las restricciones.</p>';
+}
+
+// Todos los choques y restricciones incumplidas del horario actual
+function revisarChoques() {
+  const salida = [];
+  const porCelda = new Map();
+  state.horarios.forEach(h => { const k = h.dia_semana + '|' + h.franja_id; if (!porCelda.has(k)) porCelda.set(k, []); porCelda.get(k).push(h); });
+  porCelda.forEach((hs, k) => {
+    const [dia, fId] = k.split('|');
+    const lugar = `${dia} · ${franja(fId)?.etiqueta || ''}`;
+    const repetidos = (campo, nombre, modo) => {
+      const m = new Map();
+      hs.forEach(h => { if (h[campo]) { if (!m.has(h[campo])) m.set(h[campo], []); m.get(h[campo]).push(h); } });
+      m.forEach((lista, id) => { if (lista.length > 1) salida.push({ tipo: 'duro', modo, id, texto: `${nombre(id)} tiene ${lista.length} clases a la vez (${lugar})` }); });
+    };
+    repetidos('docente_id', id => docente(id)?.nombre || 'Docente', 'docente');
+    repetidos('grupo_id', id => 'El curso ' + (grupo(id)?.nombre || ''), 'grupo');
+    repetidos('aula_id', id => 'El aula ' + (aula(id)?.codigo || ''), 'aula');
+    const porArea = new Map();
+    hs.forEach(h => { const a = areaDeCarga(carga(h.carga_id)); if (a) { const ka = claveArea(a); if (!porArea.has(ka)) porArea.set(ka, { a, hs: [] }); porArea.get(ka).hs.push(h); } });
+    porArea.forEach(({ a, hs: lista }) => {
+      const lim = limiteArea(a);
+      if (lim && lista.length > lim) salida.push({ tipo: 'blando', modo: 'grupo', id: lista[0].grupo_id, texto: `${a}: ${lista.length} cursos a la vez (máximo ${lim}) · ${lugar}` });
+    });
+  });
+  state.horarios.forEach(h => {
+    const c = carga(h.carga_id), a = areaDeCarga(c), lugar = `${h.dia_semana} · ${franja(h.franja_id)?.etiqueta || ''}`;
+    const nom = `${asignatura(c?.asignatura_id)?.nombre || 'Clase'} · ${grupo(h.grupo_id)?.nombre || ''}`;
+    if (docenteBloqueado(h.docente_id, h.dia_semana, h.franja_id)) salida.push({ tipo: 'blando', modo: 'docente', id: h.docente_id, texto: `${nom}: ${docente(h.docente_id)?.nombre} no está disponible (${lugar})` });
+    else if (grupoBloqueado(h.grupo_id, h.dia_semana, h.franja_id)) salida.push({ tipo: 'blando', modo: 'grupo', id: h.grupo_id, texto: `${nom}: el curso tiene esa hora bloqueada (${lugar})` });
+    else if (a && areaBloqueada(a, h.dia_semana, h.franja_id)) salida.push({ tipo: 'blando', modo: 'grupo', id: h.grupo_id, texto: `${nom}: el área ${a} está ocupada (${lugar})` });
+  });
+  return salida.sort((x, y) => (x.tipo === 'duro' ? 0 : 1) - (y.tipo === 'duro' ? 0 : 1));
+}
+
+// Por qué una asignación quedó sin ubicar
+function diagnosticoPendiente(c) {
+  const d = docente(c.docente_id), g = grupo(c.grupo_id);
+  const j = state.jornadas.find(x => x.id === g?.jornada_id);
+  if (!j || !d) return '';
+  const franjasC = state.franjas.filter(f => f.jornada_id === j.id && !f.es_descanso);
+  const capacidad = franjasC.length * j.dias_activos.length;
+  const horasGrupo = state.cargas.filter(x => x.grupo_id === c.grupo_id).reduce((s, x) => s + horasCarga(x), 0);
+  if (horasGrupo > capacidad) return `El curso tiene ${horasGrupo} h asignadas y la jornada solo ${capacidad}.`;
+  const bloqDoc = Object.keys(d.restricciones || {}).filter(k => franjasC.some(f => k.endsWith('_' + f.id))).length;
+  const horasDoc = state.cargas.filter(x => x.docente_id === d.id).reduce((s, x) => s + horasCarga(x), 0);
+  if (horasDoc > capacidad - bloqDoc) return `El docente tiene ${horasDoc} h y solo ${capacidad - bloqDoc} h disponibles.`;
+  const area = areaDeCarga(c), lim = limiteArea(area);
+  if (lim) {
+    const horasArea = state.cargas.filter(x => claveArea(areaDeCarga(x)) === claveArea(area) && grupo(x.grupo_id)?.jornada_id === j.id).reduce((s, x) => s + horasCarga(x), 0);
+    const bloqA = Object.keys(cfgArea(area)?.restricciones || {}).filter(k => franjasC.some(f => k.endsWith('_' + f.id))).length;
+    const caben = (capacidad - bloqA) * lim;
+    if (horasArea > caben) return `El área ${area} necesita ${horasArea} h y, con ${lim} a la vez, solo caben ${caben}. Suba el límite del área.`;
+  }
+  const o = crearOcupacion(state.horarios);
+  let ok = 0, blandos = 0;
+  j.dias_activos.forEach(dia => franjasC.forEach(f => { const r = revisarCelda(c, dia, [f], o); if (!r.duro) { if (r.blando) blandos++; else ok++; } }));
+  if (ok) return `Cabe en ${ok} hora(s) libre(s): ábrala y póngala a mano, o vuelva a generar.`;
+  if (blandos) return `Solo cabe rompiendo una restricción (${blandos} hora(s)). Revise las restricciones o póngala a mano.`;
+  return 'No hay ninguna hora en que el docente y el curso estén libres a la vez: mueva otra clase para abrirle espacio.';
 }
 
 function cerrarModal(id) { document.getElementById(id).classList.replace('flex', 'hidden'); }
@@ -1499,44 +1895,126 @@ function generarHorarioAutomatico() {
   const tareasBase = [];
   cargasJ.forEach(c => descomponerEnPaquetes(c).forEach(tam => tareasBase.push({ c, tam })));
 
+  // Las tareas más difíciles primero: bloques grandes, áreas con límite y docentes con más restricciones
+  const dificultad = ({ c, tam }) => tam * 10 + (limiteArea(areaDeCarga(c)) ? 6 : 0) +
+    Object.keys(docente(c.docente_id)?.restricciones || {}).length / 4 + Object.keys(cfgArea(areaDeCarga(c))?.restricciones || {}).length / 4;
+  tareasBase.forEach(t => { t.dif = dificultad(t); });
   let mejor = null, mejorPuntaje = Infinity;
-  for (let intento = 0; intento < 40; intento++) {
+  const inicio = performance.now();
+  for (let intento = 0; intento < 80; intento++) {
+    if (intento >= 6 && performance.now() - inicio > 3500) break;
     const temp = [...otras];
-    const tareas = [...tareasBase].sort((a, b) => b.tam - a.tam || (Math.random() - 0.5));
+    const o = crearOcupacion(temp);
+    const tareas = [...tareasBase].sort((a, b) => b.dif - a.dif + (Math.random() - 0.5) * 4);
     let noUbicadas = 0;
+    const pendientesIntento = [];
     for (const { c, tam } of tareas) {
       const g = grupo(c.grupo_id);
       const aulaObjetivo = c.aula_preferida_id || g?.aula_fija_id || null;
-      const dias = [...jornada.dias_activos].sort((a, b) => {
-        const ya = d => temp.some(h => h.carga_id === c.id && h.dia_semana === d) ? 1 : 0;
-        return ya(a) - ya(b) || (Math.random() - 0.5);
-      });
+      const dias = [...jornada.dias_activos].sort((a, b) =>
+        (o.cargaDia.get(c.id + '|' + a) || 0) - (o.cargaDia.get(c.id + '|' + b) || 0) || (Math.random() - 0.5));
       let ok = false;
       for (const dia of dias) {
         if (ok) break;
-        for (let i = 0; i <= franjasOrd.length - tam; i++) {
+        const inicios = [...Array(Math.max(0, franjasOrd.length - tam + 1)).keys()].sort(() => Math.random() - 0.5);
+        for (const i of inicios) {
           const seg = franjasOrd.slice(i, i + tam);
-          if (!seg.every(f => !f.es_descanso)) continue;
-          const libre = seg.every(f => !docenteBloqueado(c.docente_id, dia, f.id) && !docenteTieneHoraExtra(c.docente_id, dia, f.id) &&
-            !temp.some(h => h.dia_semana === dia && h.franja_id === f.id && (h.docente_id === c.docente_id || h.grupo_id === c.grupo_id)));
-          if (!libre) continue;
-          const aulaId = buscarAulaLibre(temp, dia, seg, aulaObjetivo);
+          const r = revisarCelda(c, dia, seg, o);
+          if (r.duro || r.blando) continue;
+          const aulaId = aulaParaSegmento(o, dia, seg, aulaObjetivo);
           if (aulaId === false) continue;
-          seg.forEach(f => temp.push({ id: uid(), carga_id: c.id, dia_semana: dia, franja_id: f.id, docente_id: c.docente_id, grupo_id: c.grupo_id, aula_id: aulaId }));
+          seg.forEach(f => { const h = { id: uid(), carga_id: c.id, dia_semana: dia, franja_id: f.id, docente_id: c.docente_id, grupo_id: c.grupo_id, aula_id: aulaId }; temp.push(h); ocupar(o, h); });
           ok = true; break;
         }
       }
-      if (!ok) noUbicadas += tam;
+      if (!ok) { noUbicadas += tam; pendientesIntento.push({ c, tam }); }
     }
     const huecos = contarHuecosDocentes(temp, jornada, franjasClase);
     const puntaje = noUbicadas * 1000 + huecos;
-    if (puntaje < mejorPuntaje) { mejorPuntaje = puntaje; mejor = { temp, noUbicadas, huecos }; }
+    if (puntaje < mejorPuntaje) { mejorPuntaje = puntaje; mejor = { temp, noUbicadas, huecos, pendientes: pendientesIntento }; }
     if (puntaje === 0) break;
+  }
+  // Lo que no cupo: se le abre espacio moviendo una o dos clases que estorban (sin romper nada)
+  if (mejor.pendientes.length) {
+    const rep = repararPendientes(mejor.temp, mejor.pendientes, jornada, franjasOrd, 4000);
+    mejor.temp = rep.temp;
+    mejor.noUbicadas = rep.pendientes.reduce((s, p) => s + p.tam, 0);
+    mejor.huecos = contarHuecosDocentes(mejor.temp, jornada, franjasClase);
   }
   state.horarios = mejor.temp;
   guardar(); refrescarTodo();
-  if (mejor.noUbicadas === 0) toast(`✓ Horario generado: todas las clases ubicadas (${mejor.huecos} huecos de docentes)`, 'ok');
-  else toast(`Horario generado. ${mejor.noUbicadas} h no caben: revise el panel "Pendientes" (disponibilidad, horas del curso o del docente).`, 'warn');
+  if (mejor.noUbicadas === 0) toast(`✓ Horario generado sin cruces y respetando las restricciones (${mejor.huecos} horas libres entre clases de docentes)`, 'ok');
+  else toast(`Horario generado sin cruces. ${mejor.noUbicadas} h no caben con las restricciones: el panel "Pendientes" dice por qué.`, 'warn');
+}
+
+// Ubica las clases pendientes desplazando hasta 2 clases que les estorban a otra hora válida
+function repararPendientes(temp, pendientes, jornada, franjasOrd, limiteMs) {
+  const t0 = performance.now();
+  let lista = [...pendientes];
+  // Un bloque que no cabe entero se intenta también en horas sueltas
+  let progreso = true;
+  while (lista.length && progreso && performance.now() - t0 < limiteMs) {
+    progreso = false;
+    for (const p of [...lista]) {
+      if (performance.now() - t0 > limiteMs) break;
+      let res = intentarConDesplazamiento(temp, p, jornada, franjasOrd);
+      if (!res && p.tam > 1 && p.c.modalidad_bloque !== 'bloque_estricto') {
+        let prueba = temp, todas = true;
+        for (let k = 0; k < p.tam; k++) {
+          const r1 = intentarConDesplazamiento(prueba, { c: p.c, tam: 1 }, jornada, franjasOrd);
+          if (!r1) { todas = false; break; }
+          prueba = r1;
+        }
+        if (todas) res = prueba;
+      }
+      if (res) { temp = res; lista = lista.filter(x => x !== p); progreso = true; }
+    }
+  }
+  return { temp, pendientes: lista };
+}
+
+function intentarConDesplazamiento(temp, { c, tam }, jornada, franjasOrd) {
+  const g = grupo(c.grupo_id), aulaObj = c.aula_preferida_id || g?.aula_fija_id || null;
+  const opciones = [];
+  jornada.dias_activos.forEach(dia => { for (let i = 0; i + tam <= franjasOrd.length; i++) opciones.push([dia, i]); });
+  opciones.sort(() => Math.random() - 0.5);
+  const estricta = h => { const x = carga(h.carga_id); return x && x.modalidad_bloque === 'bloque_estricto' && Number(x.tamano_bloque) > 1; };
+  for (const [dia, i] of opciones) {
+    const seg = franjasOrd.slice(i, i + tam);
+    if (seg.some(f => f.es_descanso)) continue;
+    const ids = new Set(seg.map(f => f.id));
+    const estorban = temp.filter(h => h.dia_semana === dia && ids.has(h.franja_id) &&
+      (h.docente_id === c.docente_id || h.grupo_id === c.grupo_id || (aulaObj && h.aula_id === aulaObj)));
+    if (estorban.length > 2 || estorban.some(estricta)) continue;
+    const prueba = temp.filter(h => !estorban.includes(h));
+    const o = crearOcupacion(prueba);
+    const r = revisarCelda(c, dia, seg, o);
+    if (r.duro || r.blando) continue;
+    const aulaId = aulaParaSegmento(o, dia, seg, aulaObj);
+    if (aulaId === false) continue;
+    seg.forEach(f => { const h = { id: uid(), carga_id: c.id, dia_semana: dia, franja_id: f.id, docente_id: c.docente_id, grupo_id: c.grupo_id, aula_id: aulaId }; prueba.push(h); ocupar(o, h); });
+    let ok = true;
+    for (const b of estorban) {
+      const cb = carga(b.carga_id), gb = grupo(b.grupo_id);
+      const objB = cb?.aula_preferida_id || gb?.aula_fija_id || null;
+      let puesto = false;
+      for (const d2 of [...jornada.dias_activos].sort(() => Math.random() - 0.5)) {
+        for (const f2 of franjasOrd) {
+          if (f2.es_descanso || (d2 === b.dia_semana && f2.id === b.franja_id)) continue;
+          const r2 = revisarCelda(cb, d2, [f2], o);
+          if (r2.duro || r2.blando) continue;
+          const a2 = aulaParaSegmento(o, d2, [f2], objB);
+          if (a2 === false) continue;
+          const nb = { ...b, dia_semana: d2, franja_id: f2.id, aula_id: a2 };
+          prueba.push(nb); ocupar(o, nb); puesto = true; break;
+        }
+        if (puesto) break;
+      }
+      if (!puesto) { ok = false; break; }
+    }
+    if (ok) return prueba;
+  }
+  return null;
 }
 
 function limpiarHorarioJornada() {
@@ -1641,24 +2119,24 @@ function construirTabla(modo, entidadId, jornada, interactiva) {
         const nombreAula = aula(slot.aula_id)?.codigo || 'Sin aula';
         const linea2 = modo === 'docente' ? `👥 Curso ${esc(nombreGrp)}` : `👤 ${esc(nombreDoc)}`;
         const linea3 = modo === 'aula' ? `👥 ${esc(nombreGrp)}` : `📍 ${esc(nombreAula)}`;
-        html += `<td class="p-1.5 border border-slate-200 align-top" ${interactiva ? `onclick="abrirDetalle('${slot.id}')"` : ''}>
-          <div class="${interactiva ? 'celda-clase cursor-pointer' : ''} rounded-md p-2 h-full" style="background:${hexAlfa(asig?.color_hex, .1)};border-left:4px solid ${asig?.color_hex || '#2563eb'}">
+        html += `<td class="p-1.5 border border-slate-200 align-top" ${interactiva ? `${attrsCelda(dia, f.id)} onclick="clicCelda('${dia}','${f.id}','${slot.id}')"` : ''}>
+          <div class="${interactiva ? 'celda-clase cursor-pointer' : ''} rounded-md p-2 h-full" ${interactiva && esDirectivo() ? `draggable="true" ondragstart="empezarArrastre(event,'${slot.id}')" ondragend="terminarMovimiento()"` : ''} style="background:${hexAlfa(asig?.color_hex, .1)};border-left:4px solid ${asig?.color_hex || '#2563eb'}">
             <div class="font-bold text-slate-900 text-xs leading-tight">${esc(asig?.nombre || 'Clase')}</div>
             <div class="text-[11px] text-slate-700 mt-0.5 leading-tight">${linea2}</div>
             <div class="text-[10px] font-semibold text-slate-500 mt-0.5">${linea3}</div>
           </div></td>`;
       } else if (extra) {
         ext++;
-        html += `<td class="p-1.5 border border-slate-200 align-top" ${interactiva ? `onclick="abrirDetalleExtra('${extra.id}')"` : ''}>
+        html += `<td class="p-1.5 border border-slate-200 align-top" ${interactiva ? `${attrsCelda(dia, f.id)} onclick="arrastre ? clicCelda('${dia}','${f.id}','') : abrirDetalleExtra('${extra.id}')"` : ''}>
           <div class="${interactiva ? 'celda-clase cursor-pointer' : ''} border-l-4 border-amber-500 bg-amber-50 rounded-md p-2">
             <span class="text-[9px] font-bold uppercase text-amber-800 bg-amber-200/80 px-1.5 py-0.5 rounded">★ Extra</span>
             <div class="font-bold text-slate-900 text-xs mt-1 leading-tight">${esc(extra.descripcion)}</div>
             <div class="text-[10px] font-semibold text-amber-900 mt-0.5">${modo === 'aula' ? '👤 ' + esc(docente(extra.docente_id)?.nombre || '') : '📍 ' + esc(aula(extra.aula_id)?.codigo || 'Sin aula')}</div>
           </div></td>`;
-      } else if (modo === 'docente' && docenteBloqueado(entidadId, dia, f.id)) {
-        html += `<td class="p-2 border border-slate-200 bg-red-50/70 text-center text-[11px] font-semibold text-red-400">No disponible</td>`;
+      } else if (bloqueoVista(modo, entidadId, dia, f.id)) {
+        html += `<td ${interactiva && esDirectivo() ? `${attrsCelda(dia, f.id)} onclick="clicCelda('${dia}','${f.id}','')"` : ''} class="p-2 border border-slate-200 bg-red-50/70 text-center text-[11px] font-semibold text-red-400 ${interactiva && esDirectivo() ? 'cursor-pointer' : ''}">${bloqueoVista(modo, entidadId, dia, f.id)}</td>`;
       } else if (interactiva && esDirectivo()) {
-        html += `<td onclick="abrirModalManual('${dia}','${f.id}')" class="p-2 border border-slate-200 text-center cursor-pointer hover:bg-blue-50 group"><span class="text-slate-300 group-hover:text-blue-600 text-xs font-semibold">+ Asignar</span></td>`;
+        html += `<td ${attrsCelda(dia, f.id)} onclick="clicCelda('${dia}','${f.id}','')" class="p-2 border border-slate-200 text-center cursor-pointer hover:bg-blue-50 group"><span class="text-slate-300 group-hover:text-blue-600 text-xs font-semibold">+ Asignar</span></td>`;
       } else {
         html += `<td class="p-2 border border-slate-200"></td>`;
       }
@@ -1667,6 +2145,108 @@ function construirTabla(modo, entidadId, jornada, interactiva) {
   });
   return { html: html + '</tbody>', ord, ext };
 }
+
+// Celdas destino (para mover / arrastrar)
+const attrsCelda = (dia, fId) => `data-dia="${dia}" data-franja="${fId}" ondragover="sobreCelda(event)" ondrop="soltarEn(event,'${dia}','${fId}')"`;
+// Texto de una hora bloqueada en la vista actual (docente o curso)
+function bloqueoVista(modo, id, dia, fId) {
+  if (modo === 'docente' && docenteBloqueado(id, dia, fId)) return 'No disponible';
+  if (modo === 'grupo' && grupoBloqueado(id, dia, fId)) return 'Hora bloqueada';
+  return '';
+}
+
+// ---- Mover / intercambiar clases (arrastrar y soltar, o tocar "Mover")
+let arrastre = null; // { slotId }
+const slotEnVista = (dia, fId) => state.horarios.find(h => h.dia_semana === dia && h.franja_id === fId &&
+  ((vista.modo === 'grupo' && h.grupo_id === vista.entidad) || (vista.modo === 'docente' && h.docente_id === vista.entidad) || (vista.modo === 'aula' && h.aula_id === vista.entidad)));
+
+function estadoDestino(slotId, dia, fId) {
+  const h = state.horarios.find(x => x.id === slotId);
+  const f = franja(fId);
+  if (!h || !f) return { tipo: 'duro', motivo: 'Hora no válida' };
+  if (h.dia_semana === dia && h.franja_id === fId) return { tipo: 'mismo' };
+  const c = carga(h.carga_id);
+  const otro = slotEnVista(dia, fId);
+  const o = crearOcupacion(state.horarios, [h.id, otro?.id].filter(Boolean));
+  const r1 = revisarCelda(c, dia, [f], o);
+  if (r1.duro) return { tipo: 'duro', motivo: r1.duro };
+  if (aulaParaClase(o, h, dia, fId) === false) return { tipo: 'duro', motivo: `El aula ${aula(carga(h.carga_id)?.aula_preferida_id || grupo(h.grupo_id)?.aula_fija_id)?.codigo || ''} está ocupada a esta hora` };
+  let blando = r1.blando;
+  if (otro) {
+    ocupar(o, { ...h, dia_semana: dia, franja_id: fId });
+    const r2 = revisarCelda(carga(otro.carga_id), h.dia_semana, [franja(h.franja_id)], o);
+    if (r2.duro) return { tipo: 'duro', motivo: 'No se pueden intercambiar: ' + r2.duro };
+    if (aulaParaClase(o, otro, h.dia_semana, h.franja_id) === false) return { tipo: 'duro', motivo: 'No se pueden intercambiar: el aula de la otra clase está ocupada' };
+    blando = blando || r2.blando;
+  }
+  return { tipo: blando ? 'blando' : 'ok', motivo: blando, intercambio: otro ? otro.id : null };
+}
+
+function iniciarMovimiento(slotId) {
+  const h = state.horarios.find(x => x.id === slotId); if (!h) return;
+  arrastre = { slotId };
+  const c = carga(h.carga_id);
+  document.getElementById('banner-mover-titulo').textContent = `Mover ${asignatura(c?.asignatura_id)?.nombre || 'clase'} · ${grupo(h.grupo_id)?.nombre || ''} (${h.dia_semana}, ${franja(h.franja_id)?.etiqueta || ''})`;
+  document.getElementById('banner-mover').classList.remove('hidden');
+  document.querySelectorAll('#tabla-horario td[data-dia]').forEach(td => {
+    const e = estadoDestino(slotId, td.dataset.dia, td.dataset.franja);
+    td.classList.remove('dest-ok', 'dest-blando', 'dest-duro', 'dest-origen');
+    td.classList.add({ mismo: 'dest-origen', ok: 'dest-ok', blando: 'dest-blando', duro: 'dest-duro' }[e.tipo]);
+    td.title = e.tipo === 'mismo' ? 'Hora actual' : e.tipo === 'ok' ? (e.intercambio ? 'Intercambiar con esta clase' : 'Libre: sin choques') : e.motivo;
+  });
+}
+function terminarMovimiento() {
+  arrastre = null;
+  document.getElementById('banner-mover')?.classList.add('hidden');
+  document.querySelectorAll('#tabla-horario td[data-dia]').forEach(td => { td.classList.remove('dest-ok', 'dest-blando', 'dest-duro', 'dest-origen'); td.removeAttribute('title'); });
+}
+function empezarArrastre(ev, slotId) {
+  ev.dataTransfer.setData('text/plain', slotId);
+  ev.dataTransfer.effectAllowed = 'move';
+  arrastre = { slotId }; // ya se puede soltar; los colores se pintan enseguida
+  setTimeout(() => { if (arrastre && arrastre.slotId === slotId) iniciarMovimiento(slotId); }, 0);
+}
+function sobreCelda(ev) {
+  if (!arrastre || ev.currentTarget.classList.contains('dest-duro')) return;
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+}
+function soltarEn(ev, dia, fId) {
+  ev.preventDefault();
+  const s = arrastre && arrastre.slotId;
+  terminarMovimiento();
+  if (s) moverClase(s, dia, fId);
+}
+function clicCelda(dia, fId, slotId) {
+  if (arrastre) {
+    const s = arrastre.slotId;
+    terminarMovimiento();
+    if (s !== slotId) moverClase(s, dia, fId);
+    return;
+  }
+  if (slotId) return abrirDetalle(slotId);
+  abrirModalManual(dia, fId);
+}
+function moverClase(slotId, dia, fId) {
+  const e = estadoDestino(slotId, dia, fId);
+  if (e.tipo === 'mismo') return;
+  if (e.tipo === 'duro') return toast('No se puede: ' + e.motivo, 'err');
+  if (e.tipo === 'blando' && !confirm(`${e.motivo}.\n\n¿Ponerla ahí de todas formas?`)) return;
+  const h = state.horarios.find(x => x.id === slotId);
+  const otro = e.intercambio ? state.horarios.find(x => x.id === e.intercambio) : null;
+  const origen = { dia: h.dia_semana, fId: h.franja_id };
+  const o = crearOcupacion(state.horarios, [h.id, otro?.id].filter(Boolean));
+  h.aula_id = aulaParaClase(o, h, dia, fId) || null;
+  h.dia_semana = dia; h.franja_id = fId;
+  ocupar(o, h);
+  if (otro) {
+    otro.aula_id = aulaParaClase(o, otro, origen.dia, origen.fId) || null;
+    otro.dia_semana = origen.dia; otro.franja_id = origen.fId;
+  }
+  guardar(); refrescarTodo();
+  toast(otro ? 'Clases intercambiadas sin cruces' : `Clase movida al ${dia}, ${franja(fId)?.etiqueta || ''}`, 'ok');
+}
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && arrastre) terminarMovimiento(); });
 
 function nombreEntidad(modo, id) {
   if (modo === 'grupo') return 'Curso ' + (grupo(id)?.nombre || '');
@@ -1688,6 +2268,7 @@ function renderPasos() {
     { ok: gruposJ.length > 0, titulo: 'Cursos', det: gruposJ.length ? `${gruposJ.length} cursos` : 'Traer del directorio', tab: 'espacios' },
     { ok: state.aulas.length > 0, titulo: 'Aulas', det: state.aulas.length ? `${state.aulas.length} aulas` : 'Opcional', tab: 'espacios', opcional: true },
     { ok: cargasJ.length > 0, titulo: 'Asignación docente', det: cargasJ.length ? `${new Set(cargasJ.map(c => c.docente_id)).size} docentes · ${requeridas} h` : 'Asigne materias', tab: 'asignacion' },
+    { ok: hayRestricciones(), titulo: 'Restricciones', det: hayRestricciones() ? 'Configuradas' : 'Opcional', tab: 'restricciones', opcional: true },
     { ok: requeridas > 0 && ubicadas >= requeridas, titulo: 'Horario', det: requeridas ? `${ubicadas} de ${requeridas} h ubicadas` : '—', accion: 'generar' }
   ];
   const completo = pasos.every(p => p.ok || p.opcional);
@@ -1702,6 +2283,10 @@ function renderPasos() {
       </button>${i < pasos.length - 1 ? '<span class="text-slate-300">›</span>' : ''}`).join('')}
   </div>`;
 }
+
+const hayRestricciones = () => state.docentes.some(d => Object.keys(d.restricciones || {}).length || d.max_dia) ||
+  state.grupos.some(g => Object.keys(g.restricciones || {}).length) ||
+  Object.values(state.areas_cfg || {}).some(a => Object.keys(a.restricciones || {}).length || a.max_simultaneo);
 
 function renderResumen() {
   const cont = document.getElementById('resumen-estado');
@@ -1727,8 +2312,11 @@ function renderResumen() {
   const franjasJ = state.franjas.filter(f => f.jornada_id === j.id);
   const ext = state.horas_extra.filter(e => franjasJ.some(f => f.id === e.franja_id)).length;
   const huecos = contarHuecosDocentes(state.horarios, j, franjasJ.filter(f => !f.es_descanso).sort((a, b) => a.orden - b.orden));
+  const choques = revisarChoques();
+  const duros = choques.filter(x => x.tipo === 'duro').length;
   cont.innerHTML = tarjeta('Horas requeridas', `${req} h`, 'text-slate-800') + tarjeta('Ubicadas', `${ub} h`, 'text-blue-700') +
     tarjeta('Pendientes', `${Math.max(0, req - ub)} h`, req - ub > 0 ? 'text-amber-600' : 'text-emerald-600') +
+    `<button onclick="cambiarTab('restricciones')" class="text-left bg-white p-3 rounded-xl border shadow-sm ${duros ? 'border-red-300' : choques.length ? 'border-amber-300' : 'border-slate-200'}"><div class="text-xs text-slate-500">Cruces y restricciones</div><div class="text-xl font-bold ${duros ? 'text-red-600' : choques.length ? 'text-amber-600' : 'text-emerald-600'}">${duros ? duros + ' cruce(s)' : choques.length ? choques.length + ' aviso(s)' : '✓ Ninguno'}</div></button>` +
     tarjeta('★ Horas extra', `${ext} h`, 'text-amber-700', 'bg-amber-50/40') + tarjeta('Huecos docentes', huecos, huecos ? 'text-blue-800' : 'text-emerald-600');
 }
 
@@ -1758,11 +2346,13 @@ function renderPanelLateral() {
         const a = asignatura(c.asignatura_id);
         return `<li><button onclick="verHorario('grupo','${c.grupo_id}')" class="w-full text-left border border-slate-200 hover:border-blue-300 hover:bg-blue-50 rounded-lg px-2.5 py-2 text-xs">
           <div class="flex justify-between gap-2"><strong class="text-slate-900">${esc(a?.nombre)} · ${esc(grupo(c.grupo_id)?.nombre)}</strong><span class="text-amber-700 font-bold whitespace-nowrap">faltan ${horasCarga(c) - ubicadasCarga(c)} h</span></div>
-          <div class="text-slate-500">${esc(docente(c.docente_id)?.nombre)}</div></button></li>`;
+          <div class="text-slate-500">${esc(docente(c.docente_id)?.nombre)}</div>
+          <div class="text-[11px] text-amber-800 mt-1">${esc(diagnosticoPendiente(c))}</div></button></li>`;
       }).join('')}</ul>` : `<p class="text-xs text-emerald-700 font-semibold">${state.cargas.some(c => gruposJ.includes(c.grupo_id)) ? '✓ Todas las clases asignadas están en el horario.' : 'Cuando asigne materias a los docentes, aquí verá las que falten por ubicar.'}</p>`);
 }
 
 function renderTablero() {
+  if (arrastre) terminarMovimiento();
   renderPasos();
   renderResumen();
   renderPanelLateral();
@@ -1816,26 +2406,23 @@ function abrirModalManual(dia, franjaId) {
   if (vista.modo === 'aula') selAula.value = vista.entidad;
   document.getElementById('inp-extra-desc').value = '';
 
+  const ocup = crearOcupacion(state.horarios);
   const candidatas = state.cargas.filter(c => vista.modo === 'grupo' ? c.grupo_id === vista.entidad : vista.modo === 'docente' ? c.docente_id === vista.entidad : true)
     .map(c => {
       const g = grupo(c.grupo_id);
       const aulaObjetivo = vista.modo === 'aula' ? vista.entidad : (c.aula_preferida_id || g?.aula_fija_id || null);
-      const aulaLibre = buscarAulaLibre(state.horarios, dia, [f], aulaObjetivo);
-      const motivo = docenteBloqueado(c.docente_id, dia, franjaId) ? 'El docente no está disponible a esta hora'
-        : docenteTieneHoraExtra(c.docente_id, dia, franjaId) ? 'El docente tiene una hora extra'
-        : docenteOcupado(c.docente_id, dia, franjaId) ? `El docente ya dicta en otro curso a esta hora`
-        : state.horarios.some(h => h.dia_semana === dia && h.franja_id === franjaId && h.grupo_id === c.grupo_id) ? 'El curso ya tiene clase a esta hora'
-        : g?.jornada_id !== f.jornada_id ? 'El curso es de otra jornada'
-        : aulaLibre === false ? 'El aula está ocupada' : '';
-      return { c, g, aulaLibre, motivo, faltan: horasCarga(c) - ubicadasCarga(c) };
+      const aulaLibre = aulaParaSegmento(ocup, dia, [f], aulaObjetivo);
+      const r = revisarCelda(c, dia, [f], ocup);
+      const motivo = r.duro || (aulaLibre === false ? 'El aula está ocupada a esta hora' : '');
+      return { c, g, aulaLibre, motivo, aviso: motivo ? '' : r.blando, faltan: horasCarga(c) - ubicadasCarga(c) };
     })
-    .sort((a, b) => (a.motivo ? 1 : 0) - (b.motivo ? 1 : 0) || b.faltan - a.faltan);
+    .sort((a, b) => (a.motivo ? 2 : a.aviso ? 1 : 0) - (b.motivo ? 2 : b.aviso ? 1 : 0) || b.faltan - a.faltan);
 
   const cont = document.getElementById('modal-opciones');
   cont.innerHTML = candidatas.length ? '<p class="text-[11px] font-bold uppercase text-slate-500">Materias ya asignadas</p>'
     : `<p class="text-xs text-slate-600 bg-slate-50 rounded-lg p-3">${esc(nombreEntidad(vista.modo, vista.entidad))} aún no tiene materias. Créela aquí abajo: queda asignada y puesta en esta hora.</p>`;
   prepararCrearAqui(f, !candidatas.length);
-  candidatas.forEach(({ c, g, aulaLibre, motivo, faltan }) => {
+  candidatas.forEach(({ c, g, aulaLibre, motivo, aviso, faltan }) => {
     const a = asignatura(c.asignatura_id);
     const btn = document.createElement('button');
     btn.disabled = Boolean(motivo);
@@ -1843,9 +2430,10 @@ function abrirModalManual(dia, franjaId) {
     btn.innerHTML = `<div class="flex items-start gap-2"><span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0" style="background:${a?.color_hex}"></span><div>
         <div class="font-bold ${motivo ? '' : 'text-slate-900'}">${esc(a?.nombre)} · Curso ${esc(g?.nombre)}</div>
         <div class="text-[11px]">${esc(docente(c.docente_id)?.nombre)} · 📍 ${aulaLibre ? esc(aula(aulaLibre)?.codigo) : 'sin aula'}</div>
-        ${motivo ? `<div class="text-[10px] font-bold text-red-500 mt-0.5">${motivo}</div>` : ''}</div></div>
+        ${motivo ? `<div class="text-[10px] font-bold text-red-500 mt-0.5">⛔ ${esc(motivo)}</div>` : aviso ? `<div class="text-[10px] font-bold text-amber-600 mt-0.5">⚠ ${esc(aviso)}</div>` : ''}</div></div>
       <span class="font-semibold px-2 py-0.5 rounded whitespace-nowrap ${faltan > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${faltan > 0 ? `faltan ${faltan} h` : 'completa'}</span>`;
     btn.onclick = () => {
+      if (aviso && !confirm(`${aviso}.\n\n¿Ponerla aquí de todas formas?`)) return;
       state.horarios.push({ id: uid(), carga_id: c.id, dia_semana: dia, franja_id: franjaId, docente_id: c.docente_id, grupo_id: c.grupo_id, aula_id: aulaLibre || null });
       guardar(); cerrarModal('modal-manual'); refrescarTodo();
     };
@@ -1952,7 +2540,12 @@ function crearClaseAqui() {
   if (docenteOcupado(docId, dia, franjaId) || docenteTieneHoraExtra(docId, dia, franjaId)) return toast('El docente ya tiene clase a esta hora', 'err');
   if (state.horarios.some(h => h.dia_semana === dia && h.franja_id === franjaId && h.grupo_id === grupoId)) return toast(`El curso ${g.nombre} ya tiene clase a esta hora`, 'err');
   if (aulaId && aulaOcupada(aulaId, dia, franjaId)) return toast(`El aula ${aula(aulaId).codigo} está ocupada a esta hora`, 'err');
-  if (docenteBloqueado(docId, dia, franjaId) && !confirm('El docente marcó esta hora como no disponible. ¿Ponerla de todas formas?')) return;
+  {
+    const prueba = { id: '__nueva', docente_id: docId, grupo_id: grupoId, area, asignatura_id: (state.asignaturas.find(x => norm(x.nombre) === norm(materia)) || {}).id, tamano_bloque: 1 };
+    const r = revisarCelda(prueba, dia, [f], crearOcupacion(state.horarios));
+    if (r.duro) return toast(r.duro, 'err');
+    if (r.blando && !confirm(`${r.blando}.\n\n¿Ponerla de todas formas?`)) return;
+  }
 
   // Asignación: se reutiliza si ya existe la materia en ese curso
   const asig = obtenerOCrearAsignatura(materia);
@@ -1993,7 +2586,7 @@ function abrirDetalle(slotId) {
   const h = state.horarios.find(x => x.id === slotId); if (!h) return;
   const c = carga(h.carga_id), a = asignatura(c?.asignatura_id), f = franja(h.franja_id);
   document.getElementById('det-titulo').textContent = a?.nombre || 'Clase';
-  document.getElementById('det-sub').textContent = `${h.dia_semana} · ${f?.etiqueta} (${f?.hora_inicio} – ${f?.hora_fin})`;
+  document.getElementById('det-sub').textContent = `${h.dia_semana} · ${f?.etiqueta} (${f?.hora_inicio} – ${f?.hora_fin})${areaDeCarga(c) ? ' · Área ' + areaDeCarga(c) : ''}`;
   const aulasOpts = [...state.aulas].sort((x, y) => ordenNatural(x.codigo, y.codigo)).map(x => {
     const ocupada = aulaOcupada(x.id, h.dia_semana, h.franja_id, h.id);
     return `<option value="${x.id}" ${x.id === h.aula_id ? 'selected' : ''} ${ocupada ? 'disabled' : ''}>${esc(x.codigo)}${ocupada ? ' (ocupada)' : ''}</option>`;
@@ -2008,6 +2601,7 @@ function abrirDetalle(slotId) {
       <label class="block text-xs font-semibold text-slate-600 mb-1">Aula de esta clase</label>
       <select onchange="cambiarAulaSlot('${h.id}', this.value)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option value="">Sin aula</option>${aulasOpts}</select>
     </div>
+    <button onclick="cerrarModal('modal-detalle'); iniciarMovimiento('${h.id}')" class="w-full bg-blue-700 hover:bg-blue-800 text-white py-2 rounded-lg text-sm font-semibold">↔ Mover o intercambiar</button>
     <button onclick="eliminarSlot('${h.id}')" class="w-full bg-white border border-red-300 text-red-700 hover:bg-red-50 py-2 rounded-lg text-sm font-semibold">Quitar esta hora del horario</button>` :
     `<p class="text-xs text-slate-500">📍 Aula: <strong>${esc(aula(h.aula_id)?.codigo || 'Sin aula')}</strong></p>`}`;
   document.getElementById('modal-detalle').classList.replace('hidden', 'flex');
@@ -2121,7 +2715,7 @@ function refrescarTodo() {
   });
   if (docenteSel && !docente(docenteSel)) docenteSel = null;
   renderListaFranjas();
-  if (esDirectivo()) { renderEspacios(); renderAsignacion(); }
+  if (esDirectivo()) { renderEspacios(); renderAsignacion(); renderRestricciones(); }
   actualizarSelectoresVista();
   renderTablero();
 }
@@ -2130,7 +2724,7 @@ function refrescarTodo() {
 // INICIO
 // =============================================================================
 function modoConsulta() {
-  ['tab-asignacion', 'tab-espacios', 'tab-jornadas', 'btn-generar', 'btn-limpiar', 'btn-nota', 'btn-pdf-docentes', 'btn-pdf-cursos'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+  ['tab-asignacion', 'tab-restricciones', 'tab-espacios', 'tab-jornadas', 'btn-generar', 'btn-limpiar', 'btn-nota', 'btn-pdf-docentes', 'btn-pdf-cursos'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   document.getElementById('ayuda-tablero').textContent = 'Clic en una clase para ver el detalle.';
   document.getElementById('hdr-sub').textContent = 'Consulta del horario publicado por coordinación';
 }

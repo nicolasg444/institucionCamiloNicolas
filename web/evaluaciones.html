@@ -976,6 +976,12 @@
               <label class="field-label" for="cr-grado">Grado *</label>
               <select id="cr-grado">
                 <option value="">-- Seleccionar --</option>
+                <option value="Transición">Transición</option>
+                <option value="1°">1°</option>
+                <option value="2°">2°</option>
+                <option value="3°">3°</option>
+                <option value="4°">4°</option>
+                <option value="5°">5°</option>
                 <option value="6°">6°</option>
                 <option value="7°">7°</option>
                 <option value="8°">8°</option>
@@ -2636,15 +2642,28 @@
       return filas.filter(c => !grado || gradoEval(c) === grado);
     }
 
+    // Todos los grados del colegio: siempre se puede elegir cualquiera (Transición a 11°)
+    const GRADOS_EVAL = ["Transición", "1°", "2°", "3°", "4°", "5°", "6°", "7°", "8°", "9°", "10°", "11°"];
+    const ordenGradoEval = (a, b) => {
+      const ia = GRADOS_EVAL.indexOf(a), ib = GRADOS_EVAL.indexOf(b);
+      return (ia === -1 ? -1 : ia) - (ib === -1 ? -1 : ib) || ordenEval(a, b);
+    };
     function actualizarGradosEval() {
-      if (!cargaEval.length) return;
       const sel = document.getElementById("cr-grado");
       const previo = sel.value;
-      const grados = [...new Set(filasEval(document.getElementById("cr-asignatura").value).map(gradoEval).filter(Boolean))].sort(ordenEval);
-      const lista = grados.length ? grados : ["6°", "7°", "8°", "9°", "10°", "11°"];
-      sel.innerHTML = '<option value="">-- Seleccionar --</option>' + lista.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
-      if (previo && lista.includes(previo)) sel.value = previo;
-      else if (lista.length === 1) sel.value = lista[0];
+      // Arriba, los grados donde se dicta la materia según la carga académica; abajo, todos los demás
+      const conCarga = cargaEval.length
+        ? [...new Set(filasEval(document.getElementById("cr-asignatura").value).map(gradoEval).filter(Boolean))].sort(ordenGradoEval)
+        : [];
+      const resto = GRADOS_EVAL.filter(g => !conCarga.includes(g));
+      const opcion = g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`;
+      sel.innerHTML = '<option value="">-- Seleccionar --</option>' +
+        (conCarga.length
+          ? `<optgroup label="Grados donde se dicta">${conCarga.map(opcion).join("")}</optgroup><optgroup label="Otros grados">${resto.map(opcion).join("")}</optgroup>`
+          : resto.map(opcion).join(""));
+      const todos = conCarga.concat(resto);
+      if (previo && todos.includes(previo)) sel.value = previo;
+      else if (conCarga.length === 1) sel.value = conCarga[0];
       sugerirCursosEval();
     }
 
@@ -2922,7 +2941,7 @@ ${bloqueRecursos}`;
         document.getElementById("txt-json-input").value = JSON.stringify(jsonValidado, null, 2);
 
         const pref = (obj.meta?.asignatura || "EV").slice(0, 3).toUpperCase().replace(/[^A-Z]/g, "E");
-        const gr = (obj.meta?.grado || "7").replace(/\D/g, "") || "7";
+        const gr = (obj.meta?.grado || "7").replace(/\D/g, "") || "0"; // Transición → 0
         const rand = Math.random().toString(36).slice(2, 5).toUpperCase();
         document.getElementById("inp-codigo-corto").value = `${pref}${gr}-${rand}`;
 

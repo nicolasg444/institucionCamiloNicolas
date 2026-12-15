@@ -217,6 +217,24 @@
 
     <!-- VISTA 2: ACTA OFICIAL DE COMISIÓN DE EVALUACIÓN (IMPRIMIBLE) -->
     <div id="viewActa" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex flex-col lg:flex-row lg:items-end justify-between gap-3 no-print text-xs">
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label for="actaFiltroCurso" class="block text-[11px] font-bold uppercase text-slate-500">Curso</label>
+            <select id="actaFiltroCurso" onchange="cambiarCursoActa(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-blue-900 bg-blue-50"></select>
+          </div>
+          <div>
+            <label for="actaFiltroEst" class="block text-[11px] font-bold uppercase text-slate-500">Estudiante del curso</label>
+            <select id="actaFiltroEst" onchange="renderActa()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold bg-white max-w-xs sm:max-w-md"></select>
+          </div>
+          <button id="btnRemitirActa" onclick="remitirDesdeActa()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3.5 py-2 rounded-lg shadow disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Elija un estudiante para remitirlo a Orientación con el resumen de la comisión">
+            📨 Remitir a orientación
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-500 lg:max-w-xs">Con <strong>Todo el curso</strong> se imprime el acta general; eligiendo un estudiante se imprime su acta individual.</p>
+      </div>
+
       <div class="flex justify-end gap-3 no-print">
         <button onclick="guardarEncabezadoActa()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow">
           Guardar Datos del Acta
@@ -234,6 +252,7 @@
           </div>
           <div class="text-xs text-slate-600 sm:text-right">
             <p id="actaTituloCurso" class="font-bold text-blue-950 text-sm"></p>
+            <p id="actaTituloEst" class="hidden font-bold text-rose-800"></p>
             <p id="actaFechaHoy"></p>
           </div>
         </div>
@@ -279,20 +298,90 @@
           </table>
         </div>
 
-        <!-- Firmas del Acta -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-10 text-xs text-center">
-          <div class="border-t border-slate-400 pt-2">
-            <p class="font-bold text-slate-800">Coordinación Académica</p>
-            <p class="text-slate-500">Presidente de Comisión</p>
+        <!-- Firmas del Acta: a mano (en pantalla o celular) o electrónica con la cuenta -->
+        <div class="pt-6">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3 no-print">
+            <h4 class="text-xs font-bold text-blue-900 uppercase">Firmas</h4>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="firmasAviso" class="hidden text-[11px] font-semibold rounded px-2 py-1"></span>
+              <button onclick="agregarFirmante()" class="text-xs font-bold text-blue-800 hover:bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5">＋ Agregar firma de asistente</button>
+            </div>
           </div>
-          <div class="border-t border-slate-400 pt-2">
-            <p class="font-bold text-slate-800">Director(a) de Grupo</p>
-            <p class="text-slate-500">Secretario(a) de Comisión</p>
+          <div id="actaFirmas" class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs text-center"></div>
+          <p class="text-[10px] text-slate-400 mt-4 text-center">Firma electrónica: queda registrado quién firmó con su cuenta, su cargo, la fecha y hora y un código de verificación (Ley 527 de 1999 y Decreto 2364 de 2012).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: FIRMA A MANO -->
+    <div id="modalFirma" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 no-print">
+      <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-5 space-y-3">
+        <div class="flex justify-between items-start border-b pb-2">
+          <div>
+            <h3 class="text-base font-bold text-blue-900">✍️ Firmar a mano</h3>
+            <p id="firmaRol" class="text-[11px] text-slate-500"></p>
           </div>
-          <div class="border-t border-slate-400 pt-2">
-            <p class="font-bold text-slate-800">Representante Padres / Orientación</p>
-            <p class="text-slate-500">Veeduría SIEE</p>
+          <button onclick="cerrarFirma()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        </div>
+        <div>
+          <label for="firmaNombre" class="block text-xs font-bold text-slate-700 mb-1">Nombre de quien firma</label>
+          <input id="firmaNombre" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <p class="text-xs font-bold text-slate-700 mb-1">Firme dentro del recuadro (con el dedo, lápiz o mouse)</p>
+          <canvas id="firmaPad" width="460" height="150" class="w-full bg-slate-50 border-2 border-dashed border-slate-300 rounded-lg touch-none cursor-crosshair"></canvas>
+        </div>
+        <p id="firmaError" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+        <div class="flex justify-between gap-2">
+          <button onclick="limpiarPadFirma()" class="px-3 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Borrar trazo</button>
+          <div class="flex gap-2">
+            <button onclick="cerrarFirma()" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+            <button onclick="guardarFirmaMano()" class="bg-blue-800 hover:bg-blue-900 text-white px-4 py-2 rounded-lg text-xs font-bold">Guardar firma</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: REMITIR A ORIENTACIÓN -->
+    <div id="modalRemitir" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 no-print">
+      <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 space-y-4">
+        <div class="flex justify-between items-start border-b pb-2">
+          <div>
+            <h3 class="text-base font-bold text-blue-900">📨 Remitir a Orientación</h3>
+            <p class="text-[11px] text-slate-500">Le llega a Orientación en el módulo <strong>Remisiones</strong>. Solo la ven orientación y directivos.</p>
+          </div>
+          <button onclick="cerrarRemitir()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        </div>
+        <p id="remInfo" class="text-xs font-semibold text-slate-700 bg-blue-50 p-2.5 rounded-lg"></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label for="remMotivo" class="block font-bold text-slate-700 mb-1">Motivo</label>
+            <select id="remMotivo" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+              <option>Bajo rendimiento académico</option>
+              <option>Inasistencia reiterada</option>
+              <option>Convivencia / comportamiento</option>
+              <option>Situación familiar o psicosocial</option>
+              <option>Salud emocional</option>
+              <option>Posible deserción escolar</option>
+              <option>Necesidades educativas / PIAR</option>
+              <option>Otro</option>
+            </select>
+          </div>
+          <div>
+            <label for="remPrioridad" class="block font-bold text-slate-700 mb-1">Prioridad</label>
+            <select id="remPrioridad" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+              <option>Normal</option><option>Alta</option><option>Urgente</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="remDescripcion" class="block font-bold text-slate-700 mb-1">Resumen: por qué se remite (puede editarlo)</label>
+            <textarea id="remDescripcion" rows="7" class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea>
+          </div>
+        </div>
+        <p id="remError" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="cerrarRemitir()" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button id="btnEnviarRemision" onclick="enviarRemision()" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-xs font-bold">Remitir a Orientación</button>
         </div>
       </div>
     </div>
@@ -445,6 +534,7 @@
         nivelaciones = nvRes.data || [];
         evaluacionesLista = evRes.data || [];
         planes = pRes.data || [];
+        if (!firmasSinColumna) firmasClave = ''; // se vuelven a leer las firmas guardadas
         actasMeta = {};
         (cRes.data || []).forEach(c => { actasMeta[`${c.curso}_${c.periodo}`] = c; });
 
@@ -749,16 +839,77 @@
                 <option value="Superado en Nivelación" ${p.estado_cumplimiento === 'Superado en Nivelación' ? 'selected' : ''}>Superado en Nivelación</option>
                 <option value="No Presentó" ${p.estado_cumplimiento === 'No Presentó' ? 'selected' : ''}>No Presentó</option>
               </select>
+              <button onclick="abrirRemitirComision('${Suite.esc(p.documento)}')" class="block mt-1.5 text-[11px] font-bold text-rose-700 hover:underline">📨 Remitir a orientación</button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
+    // =========================================================================
+    // ACTA: FILTRO POR CURSO Y ESTUDIANTE, FIRMAS Y REMISIÓN A ORIENTACIÓN
+    // =========================================================================
+    const esc = v => Suite.esc(v);
+    const r1 = v => (Math.round(Number(v) * 10 + 1e-9) / 10).toFixed(1);
+    const nombrePeriodo = p => p === 'FINAL' ? 'Comisión final de promoción' : 'Periodo ' + String(p).replace('P', '');
+
+    function cambiarCursoActa(curso) {
+      document.getElementById('selCurso').value = curso;
+      document.getElementById('actaFiltroEst').value = '';
+      cambiarContexto();
+    }
+
+    function poblarFiltrosActa(curso, periodo) {
+      const fc = document.getElementById('actaFiltroCurso');
+      fc.innerHTML = document.getElementById('selCurso').innerHTML;
+      fc.value = curso;
+
+      const fe = document.getElementById('actaFiltroEst');
+      const previo = fe.value;
+      const enActa = [];
+      const vistos = new Set();
+      planes.filter(p => p.curso === curso && p.periodo === periodo).forEach(p => {
+        const d = String(p.documento);
+        if (!vistos.has(d)) { vistos.add(d); enActa.push({ doc: d, nombre: p.estudiante_nombre }); }
+      });
+      const otros = directorioEstudiantes.filter(e => e.curso === curso && !vistos.has(e.documento))
+        .map(e => ({ doc: e.documento, nombre: e.nombre_completo }));
+      const opcion = x => `<option value="${esc(x.doc)}">${esc(x.nombre)} · ${esc(x.doc)}</option>`;
+      fe.innerHTML = '<option value="">Todo el curso (acta general)</option>' +
+        (enActa.length ? `<optgroup label="En el acta (${enActa.length})">${enActa.map(opcion).join('')}</optgroup>` : '') +
+        (otros.length ? `<optgroup label="Otros estudiantes del curso (${otros.length})">${otros.map(opcion).join('')}</optgroup>` : '');
+      if ([...fe.options].some(o => o.value === previo)) fe.value = previo;
+      document.getElementById('btnRemitirActa').disabled = !fe.value;
+    }
+
+    function nombreEstudiante(doc) {
+      const p = planes.find(x => String(x.documento) === String(doc));
+      const e = directorioEstudiantes.find(x => x.documento === String(doc));
+      return (p && p.estudiante_nombre) || (e && e.nombre_completo) || '';
+    }
+
+    // Promedio y asignaturas perdidas de un estudiante según la planilla de notas
+    function resumenNotas(doc, periodo) {
+      const perNotas = MAPA_PERIODOS_NOTAS[periodo];
+      const filas = notasGlobales.filter(n => String(n.documento_estudiante) === String(doc) && (!perNotas || n.periodo === perNotas));
+      if (!filas.length) return null;
+      const por = {};
+      filas.forEach(n => { (por[n.asignatura] = por[n.asignatura] || []).push(Number(n.nota_definitiva)); });
+      const asigs = Object.entries(por).map(([a, v]) => ({ a, nota: v.reduce((x, y) => x + y, 0) / v.length }));
+      const prom = asigs.reduce((x, y) => x + y.nota, 0) / asigs.length;
+      return { prom, total: asigs.length, perdidas: asigs.filter(x => x.nota < 3).sort((x, y) => x.nota - y.nota) };
+    }
+
     function renderActa() {
       const curso = document.getElementById('selCurso').value;
       const periodo = document.getElementById('selPeriodo').value;
+      poblarFiltrosActa(curso, periodo);
+      const docFiltro = document.getElementById('actaFiltroEst').value;
+
       document.getElementById('actaTituloCurso').textContent = `CURSO ${curso} — PERIODO ${periodo}`;
+      const tEst = document.getElementById('actaTituloEst');
+      tEst.classList.toggle('hidden', !docFiltro);
+      tEst.textContent = docFiltro ? `ESTUDIANTE: ${nombreEstudiante(docFiltro)} · Doc. ${docFiltro}` : '';
       document.getElementById('actaFechaHoy').textContent = 'Fecha: ' + new Date().toLocaleDateString('es-CO');
 
       const meta = actasMeta[`${curso}_${periodo}`];
@@ -769,26 +920,287 @@
         document.getElementById('actaAsistentes').value = meta.asistentes_comision || '';
         document.getElementById('actaObsGeneral').value = meta.observaciones_generales_curso || '';
       } else {
-        document.getElementById('actaNumero').value = `ACTA-SIEE-2026-${curso}-${periodo}`;
+        document.getElementById('actaNumero').value = `ACTA-SIEE-${ANIO}-${curso}-${periodo}`;
         document.getElementById('actaDirector').value = directoresGrupo[curso] || '';
+        document.getElementById('actaCoordinador').value = '';
+        document.getElementById('actaAsistentes').value = '';
+        document.getElementById('actaObsGeneral').value = '';
       }
 
-      const lista = planes.filter(p => p.curso === curso && p.periodo === periodo);
+      const clave = `${curso}_${periodo}`;
+      if (clave !== firmasClave) {
+        firmasActa = normalizarFirmas(meta && meta.firmas);
+        firmasClave = clave;
+      }
+      renderFirmas();
+
+      let lista = planes.filter(p => p.curso === curso && p.periodo === periodo);
+      if (docFiltro) lista = lista.filter(p => String(p.documento) === docFiltro);
       const tbody = document.getElementById('actaTablaBody');
       if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="border border-slate-300 p-3 text-center text-slate-400">Sin casos registrados en este periodo.</td></tr>';
+        let texto = 'Sin casos registrados en este periodo.';
+        if (docFiltro) {
+          const rn = resumenNotas(docFiltro, periodo);
+          texto = 'Este estudiante no tiene acuerdos registrados en la comisión de este periodo.' +
+            (rn ? ` Según la planilla: promedio ${r1(rn.prom)}, ${rn.perdidas.length} asignatura(s) perdida(s)${rn.perdidas.length ? ': ' + rn.perdidas.map(x => `${x.a} (${r1(x.nota)})`).join(', ') : ''}.` : '');
+        }
+        tbody.innerHTML = `<tr><td colspan="5" class="border border-slate-300 p-3 text-center text-slate-500">${esc(texto)}</td></tr>`;
         return;
       }
 
       tbody.innerHTML = lista.map(p => `
         <tr>
-          <td class="border border-slate-300 p-2"><strong>${p.estudiante_nombre}</strong><br><span class="text-slate-500">${p.documento}</span></td>
-          <td class="border border-slate-300 p-2">Prom: ${p.promedio_periodo}<br>Perdidas: ${p.areas_perdidas}</td>
-          <td class="border border-slate-300 p-2 font-semibold">${p.decision_comision}</td>
-          <td class="border border-slate-300 p-2">${p.actividad_nivelacion} ${p.fecha_limite_entrega ? '(Límite: ' + p.fecha_limite_entrega + ')' : ''}</td>
-          <td class="border border-slate-300 p-2 font-bold">${p.estado_cumplimiento}</td>
+          <td class="border border-slate-300 p-2"><strong>${esc(p.estudiante_nombre)}</strong><br><span class="text-slate-500">${esc(p.documento)}</span></td>
+          <td class="border border-slate-300 p-2">Prom: ${esc(p.promedio_periodo)}<br>Perdidas: ${esc(p.areas_perdidas)}</td>
+          <td class="border border-slate-300 p-2 font-semibold">${esc(p.decision_comision)}</td>
+          <td class="border border-slate-300 p-2">${esc(p.actividad_nivelacion)} ${p.fecha_limite_entrega ? '(Límite: ' + esc(p.fecha_limite_entrega) + ')' : ''}</td>
+          <td class="border border-slate-300 p-2 font-bold">${esc(p.estado_cumplimiento)}
+            <button onclick="abrirRemitirComision('${esc(p.documento)}')" class="no-print block mt-1 text-[11px] font-bold text-rose-700 hover:underline">📨 Remitir a orientación</button>
+          </td>
         </tr>
       `).join('');
+    }
+
+    // ---------------- Firmas ----------------
+    const FIRMANTES_BASE = [
+      { rol: 'Coordinación Académica', sub: 'Presidente de Comisión' },
+      { rol: 'Director(a) de Grupo', sub: 'Secretario(a) de Comisión' },
+      { rol: 'Representante Padres / Orientación', sub: 'Veeduría SIEE' }
+    ];
+    let firmasActa = [];
+    let firmasClave = '';
+    let firmasSinColumna = false;
+    let firmaIdx = -1;
+
+    function normalizarFirmas(guardadas) {
+      const lista = Array.isArray(guardadas) && guardadas.length ? guardadas : [];
+      const base = FIRMANTES_BASE.map((f, i) => ({ rol: f.rol, sub: f.sub, firma: (lista[i] && lista[i].firma) || null }));
+      return base.concat(lista.slice(FIRMANTES_BASE.length).map(f => ({ rol: f.rol || 'Asistente', sub: f.sub || '', firma: f.firma || null })));
+    }
+
+    const fechaHora = iso => {
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleDateString('es-CO') + ' ' + d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    };
+
+    function renderFirmas() {
+      const box = document.getElementById('actaFirmas');
+      box.innerHTML = firmasActa.map((f, i) => {
+        const fi = f.firma;
+        let area = '<div class="h-16"></div>';
+        if (fi && fi.tipo === 'manuscrita' && /^data:image\/png;base64,/.test(fi.imagen || '')) {
+          area = `<img src="${fi.imagen}" alt="Firma de ${esc(fi.nombre)}" class="h-16 max-w-full mx-auto object-contain" />`;
+        } else if (fi && fi.tipo === 'electronica') {
+          area = `<div class="mx-auto max-w-[16rem] border-2 border-emerald-600 text-emerald-900 rounded-md px-2 py-1 text-[10px] leading-snug text-left">
+              <p class="font-extrabold">✔ FIRMADO ELECTRÓNICAMENTE</p>
+              <p>${esc(fi.nombre)}${fi.cargo ? ' · ' + esc(fi.cargo) : ''}</p>
+              <p>${esc(fechaHora(fi.fecha))} · Cód. <span class="font-mono">${esc(fi.codigo)}</span></p>
+            </div>`;
+        }
+        const extra = i >= FIRMANTES_BASE.length;
+        return `
+          <div class="flex flex-col" data-firma="${i}">
+            <div class="h-[4.5rem] flex items-end justify-center pb-1">${area}</div>
+            <div class="border-t border-slate-400 pt-2">
+              <p class="font-bold text-slate-900 min-h-[1rem]">${fi ? esc(fi.nombre) : ''}</p>
+              <p class="font-bold text-slate-800">${esc(f.rol)}</p>
+              <p class="text-slate-500">${esc(f.sub)}</p>
+            </div>
+            <div class="no-print flex flex-wrap justify-center gap-1 mt-2">
+              ${fi
+                ? `<button onclick="quitarFirma(${i})" class="text-[11px] font-bold text-slate-500 hover:text-red-700 px-2 py-1">Quitar firma</button>`
+                : `<button onclick="abrirFirma(${i})" class="text-[11px] font-bold bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 rounded px-2 py-1">✍️ Firmar a mano</button>
+                   <button onclick="firmarConCuenta(${i})" class="text-[11px] font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 rounded px-2 py-1">🔐 Firmar con mi cuenta</button>`}
+              ${extra && !fi ? `<button onclick="eliminarFirmante(${i})" title="Quitar este espacio de firma" class="text-[11px] font-bold text-slate-400 hover:text-red-700 px-1">✕</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function agregarFirmante() {
+      const rol = prompt('¿Quién firma? (ej.: Docente de Matemáticas, Orientación, Representante de padres)', 'Docente asistente');
+      if (!rol || !rol.trim()) return;
+      firmasActa.push({ rol: rol.trim(), sub: 'Asistente a la comisión', firma: null });
+      renderFirmas();
+      persistirFirmas();
+    }
+
+    function eliminarFirmante(i) {
+      firmasActa.splice(i, 1);
+      renderFirmas();
+      persistirFirmas();
+    }
+
+    function quitarFirma(i) {
+      if (!confirm('¿Quitar esta firma del acta?')) return;
+      firmasActa[i].firma = null;
+      renderFirmas();
+      persistirFirmas();
+    }
+
+    // Pad de firma a mano (mouse, dedo o lápiz)
+    let padFirmado = false;
+    function prepararPadFirma() {
+      const canvas = document.getElementById('firmaPad');
+      if (canvas.dataset.listo) return;
+      canvas.dataset.listo = '1';
+      const ctx = canvas.getContext('2d');
+      let dibujando = false;
+      const punto = e => {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+      };
+      canvas.addEventListener('pointerdown', e => {
+        dibujando = true; canvas.setPointerCapture(e.pointerId);
+        const p = punto(e); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+      });
+      canvas.addEventListener('pointermove', e => {
+        if (!dibujando) return;
+        const p = punto(e);
+        ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0f172a';
+        ctx.lineTo(p.x, p.y); ctx.stroke(); padFirmado = true;
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => canvas.addEventListener(ev, () => { dibujando = false; }));
+    }
+    function limpiarPadFirma() {
+      const c = document.getElementById('firmaPad');
+      c.getContext('2d').clearRect(0, 0, c.width, c.height);
+      padFirmado = false;
+    }
+    function abrirFirma(i) {
+      firmaIdx = i;
+      prepararPadFirma();
+      limpiarPadFirma();
+      const sugerido = i === 0 ? document.getElementById('actaCoordinador').value
+        : i === 1 ? document.getElementById('actaDirector').value : '';
+      document.getElementById('firmaNombre').value = /coordinaci[oó]n acad/i.test(sugerido) ? '' : sugerido;
+      document.getElementById('firmaRol').textContent = `Firma: ${firmasActa[i].rol}`;
+      document.getElementById('firmaError').classList.add('hidden');
+      document.getElementById('modalFirma').classList.remove('hidden');
+    }
+    function cerrarFirma() { document.getElementById('modalFirma').classList.add('hidden'); }
+    function guardarFirmaMano() {
+      const nombre = document.getElementById('firmaNombre').value.trim();
+      const err = document.getElementById('firmaError');
+      if (!nombre || !padFirmado) {
+        err.textContent = !nombre ? 'Escriba el nombre de quien firma.' : 'Dibuje la firma dentro del recuadro.';
+        err.classList.remove('hidden');
+        return;
+      }
+      firmasActa[firmaIdx].firma = {
+        tipo: 'manuscrita', nombre,
+        imagen: document.getElementById('firmaPad').toDataURL('image/png'),
+        fecha: new Date().toISOString()
+      };
+      cerrarFirma();
+      renderFirmas();
+      persistirFirmas();
+    }
+
+    async function codigoVerificacion(texto) {
+      try {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+        const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        return hex.slice(0, 4) + '-' + hex.slice(4, 8) + '-' + hex.slice(8, 12);
+      } catch (e) {
+        return Math.random().toString(36).slice(2, 10).toUpperCase();
+      }
+    }
+
+    async function firmarConCuenta(i) {
+      const s = Suite.sesion();
+      if (!s || !s.nombre) { Suite.aviso('Inicie sesión con su cuenta para firmar electrónicamente.', 'alerta'); return; }
+      const cargo = s.cargo || (Suite.ROLES[s.rol] ? Suite.ROLES[s.rol].corto : '');
+      if (!confirm(`¿Firmar electrónicamente como ${s.nombre}${cargo ? ' (' + cargo + ')' : ''} en "${firmasActa[i].rol}"?\n\nQuedan registrados su nombre, la fecha y la hora.`)) return;
+      const fecha = new Date().toISOString();
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+      const codigo = await codigoVerificacion([COLEGIO_ID, document.getElementById('actaNumero').value, curso, periodo, firmasActa[i].rol, s.nombre, fecha].join('|'));
+      firmasActa[i].firma = { tipo: 'electronica', nombre: s.nombre, cargo, usuario_id: s.id || null, fecha, codigo };
+      renderFirmas();
+      persistirFirmas();
+    }
+
+    function avisoFirmas(texto, tipo) {
+      const el = document.getElementById('firmasAviso');
+      el.textContent = texto || '';
+      el.className = texto ? 'text-[11px] font-semibold rounded px-2 py-1 ' + (tipo === 'error' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900') : 'hidden';
+    }
+
+    function persistirFirmas() { return guardarEncabezadoActa({ silencioso: true }); }
+
+    // ---------------- Remitir a orientación ----------------
+    let remisionActual = null;
+
+    function remitirDesdeActa() {
+      const doc = document.getElementById('actaFiltroEst').value;
+      if (!doc) { Suite.aviso('Elija primero el estudiante del curso.', 'info'); return; }
+      abrirRemitirComision(doc);
+    }
+
+    function abrirRemitirComision(doc) {
+      doc = String(doc);
+      const curso = document.getElementById('selCurso').value;
+      const periodo = document.getElementById('selPeriodo').value;
+      const plan = planes.find(p => String(p.documento) === doc && p.curso === curso && p.periodo === periodo);
+      const est = directorioEstudiantes.find(e => e.documento === doc);
+      const nombre = nombreEstudiante(doc);
+      const rn = resumenNotas(doc, periodo);
+
+      const lineas = [`Remitido desde la Comisión de Evaluación y Promoción · Curso ${curso} · ${nombrePeriodo(periodo)}.`];
+      let perdidas = 0;
+      if (plan) {
+        perdidas = Number(plan.areas_perdidas) || 0;
+        lineas.push(`Promedio del periodo: ${plan.promedio_periodo} · Áreas/asignaturas perdidas: ${plan.areas_perdidas}.`);
+        if (plan.detalle_areas_perdidas) lineas.push(`Detalle: ${plan.detalle_areas_perdidas}.`);
+        lineas.push(`Decisión de la comisión: ${plan.decision_comision}.`);
+        if (plan.actividad_nivelacion) lineas.push(`Plan de mejoramiento acordado: ${plan.actividad_nivelacion}${plan.fecha_limite_entrega ? ' (fecha límite ' + plan.fecha_limite_entrega + ')' : ''}.`);
+        if (plan.estado_cumplimiento) lineas.push(`Estado del plan: ${plan.estado_cumplimiento}.`);
+      } else if (rn) {
+        perdidas = rn.perdidas.length;
+        lineas.push(`Promedio según la planilla: ${r1(rn.prom)} · Asignaturas perdidas: ${rn.perdidas.length} de ${rn.total}.`);
+        if (rn.perdidas.length) lineas.push(`Detalle: ${rn.perdidas.map(x => `${x.a} (${r1(x.nota)})`).join(', ')}.`);
+      } else {
+        lineas.push('Sin calificaciones registradas para este periodo.');
+      }
+      if (est && est.tiene_piar) lineas.push('El estudiante tiene PIAR.');
+      lineas.push('Observación de la comisión: ');
+
+      remisionActual = { documento: doc, nombre, curso };
+      document.getElementById('remInfo').textContent = `${nombre} · Doc. ${doc} · Curso ${curso}`;
+      document.getElementById('remMotivo').value = (plan && /PIAR/i.test(plan.decision_comision || '')) || (est && est.tiene_piar && !perdidas)
+        ? 'Necesidades educativas / PIAR' : 'Bajo rendimiento académico';
+      document.getElementById('remPrioridad').value = perdidas >= 5 ? 'Urgente' : perdidas >= 3 ? 'Alta' : 'Normal';
+      document.getElementById('remDescripcion').value = lineas.join('\n');
+      document.getElementById('remError').classList.add('hidden');
+      document.getElementById('modalRemitir').classList.remove('hidden');
+      const ta = document.getElementById('remDescripcion');
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+
+    function cerrarRemitir() { document.getElementById('modalRemitir').classList.add('hidden'); }
+
+    async function enviarRemision() {
+      if (!remisionActual) return;
+      const btn = document.getElementById('btnEnviarRemision');
+      const err = document.getElementById('remError');
+      btn.disabled = true; btn.textContent = 'Enviando…';
+      try {
+        await Suite.remitirAOrientacion(Object.assign({}, remisionActual, {
+          motivo: document.getElementById('remMotivo').value,
+          prioridad: document.getElementById('remPrioridad').value,
+          descripcion: document.getElementById('remDescripcion').value.trim(),
+          origen: 'Comisión de evaluación'
+        }));
+        cerrarRemitir();
+        Suite.aviso(`${remisionActual.nombre} fue remitido(a) a Orientación.`, 'ok');
+      } catch (e) {
+        err.textContent = e.message || 'No se pudo enviar la remisión.';
+        err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Remitir a Orientación';
+      }
     }
 
     // =========================================================================
@@ -1052,7 +1464,8 @@
       await cargarDatos();
     }
 
-    async function guardarEncabezadoActa() {
+    async function guardarEncabezadoActa(opciones) {
+      const silencioso = opciones && opciones.silencioso;
       const curso = document.getElementById('selCurso').value;
       const periodo = document.getElementById('selPeriodo').value;
       const payload = {
@@ -1063,17 +1476,36 @@
         director_grupo: document.getElementById('actaDirector').value.trim(),
         coordinador_preside: document.getElementById('actaCoordinador').value.trim(),
         asistentes_comision: document.getElementById('actaAsistentes').value.trim(),
-        observaciones_generales_curso: document.getElementById('actaObsGeneral').value.trim()
+        observaciones_generales_curso: document.getElementById('actaObsGeneral').value.trim(),
+        firmas: firmasActa.map(f => ({ rol: f.rol, sub: f.sub, firma: f.firma }))
       };
 
       if (useCloud) {
-        const { error } = await supabaseClient.from('siee_comisiones').upsert([payload], { onConflict: 'colegio_id,curso,periodo' });
-        if (error) { alert('Error guardando acta: ' + error.message); return; }
+        let { error } = await supabaseClient.from('siee_comisiones').upsert([payload], { onConflict: 'colegio_id,curso,periodo' });
+        // Base sin la columna de firmas (falta 05): se guarda el resto y se avisa
+        const faltaColumna = error && /firmas/i.test(error.message || '') && /column|columna|schema cache/i.test(error.message || '');
+        if (faltaColumna) {
+          firmasSinColumna = true;
+          const sinFirmas = Object.assign({}, payload);
+          delete sinFirmas.firmas;
+          ({ error } = await supabaseClient.from('siee_comisiones').upsert([sinFirmas], { onConflict: 'colegio_id,curso,periodo' }));
+        }
+        if (error) {
+          if (silencioso) avisoFirmas('No se pudo guardar: ' + error.message, 'error');
+          else alert('Error guardando acta: ' + error.message);
+          return;
+        }
+        if (faltaColumna) {
+          avisoFirmas('Las firmas se ven en pantalla y salen al imprimir, pero aún no quedan guardadas: falta ejecutar supabase/05_firmas_y_remisiones_docentes.sql.', 'error');
+        } else {
+          firmasSinColumna = false;
+          if (silencioso) avisoFirmas('✓ Firmas guardadas');
+        }
         await cargarDatos();
       } else {
         actasMeta[`${curso}_${periodo}`] = payload;
       }
-      alert('Metadatos del Acta de Comisión guardados correctamente.');
+      if (!silencioso) alert('Metadatos del Acta de Comisión guardados correctamente.');
     }
   </script>
   <script>

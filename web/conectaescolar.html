@@ -194,21 +194,54 @@
     <!-- ==================== 3. VISTA ACUDIENTE ==================== -->
     <section id="vistaAcudiente" class="hidden max-w-md w-full mx-auto space-y-4 my-auto">
       <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 rounded-2xl shadow-md">
-        <span class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">Mis comunicados</span>
+        <span id="etiquetaPerfil" class="text-[11px] uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">Mis comunicados</span>
         <h2 id="nombreEstudianteActivo" class="text-lg font-extrabold mt-2">Estudiante</h2>
         <p id="detallesAcudienteActivo" class="text-xs text-blue-200">Acudiente • Curso</p>
       </div>
 
-      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+      <!-- ¿Quién usa la app? Acudiente o estudiante (se recuerda en este celular) -->
+      <div id="elegirPerfil" class="hidden bg-white p-5 rounded-2xl shadow-sm border border-blue-200 space-y-3 text-center">
+        <p class="font-bold text-slate-900">¿Quién usa la app en este celular?</p>
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" onclick="cambiarPerfilFamilia('acudiente')" class="p-4 rounded-xl border-2 border-blue-200 hover:border-blue-600 hover:bg-blue-50">
+            <span class="block text-3xl">👨‍👩‍👧</span><span class="block font-bold text-sm text-slate-900 mt-1">Acudiente</span>
+            <span class="block text-[11px] text-slate-500">Circulares, citaciones y mensajes a los docentes</span>
+          </button>
+          <button type="button" onclick="cambiarPerfilFamilia('estudiante')" class="p-4 rounded-xl border-2 border-emerald-200 hover:border-emerald-600 hover:bg-emerald-50">
+            <span class="block text-3xl">🎒</span><span class="block font-bold text-sm text-slate-900 mt-1">Estudiante</span>
+            <span class="block text-[11px] text-slate-500">Evaluaciones, actividades y comunicados</span>
+          </button>
+        </div>
+      </div>
+      <div id="selectorPerfil" class="hidden bg-white p-1 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 gap-1 text-xs font-bold">
+        <button type="button" data-perfil="acudiente" onclick="cambiarPerfilFamilia('acudiente')" class="py-2 rounded-xl">👨‍👩‍👧 Acudiente</button>
+        <button type="button" data-perfil="estudiante" onclick="cambiarPerfilFamilia('estudiante')" class="py-2 rounded-xl">🎒 Estudiante</button>
+      </div>
+
+      <!-- SECCIÓN ESTUDIANTE: evaluaciones y actividades (sin mensajes a docentes) -->
+      <div id="bloqueEstEvaluaciones" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
-          <i data-lucide="bell" class="w-4 h-4 text-amber-500"></i> Circulares, citaciones y comunicados
+          <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i> Mis evaluaciones
+        </h3>
+        <div id="listaEvaluacionesEst" class="space-y-2"></div>
+      </div>
+      <div id="bloqueEstActividades" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
+          <i data-lucide="calendar-days" class="w-4 h-4 text-blue-700"></i> Próximas actividades
+        </h3>
+        <div id="listaActividadesEst" class="space-y-2"></div>
+      </div>
+
+      <div id="bloqueComunicadosFamilia" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
+          <i data-lucide="bell" class="w-4 h-4 text-amber-500"></i> <span id="tituloComunicadosFamilia">Circulares, citaciones y comunicados</span>
           <span id="contadorSinLeer" class="hidden ml-auto shrink-0 whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-700 text-white"></span>
         </h3>
         <div id="avisoSustentacion" class="hidden"></div>
         <div id="listaComunicadosAcudiente" class="space-y-3"></div>
       </div>
 
-      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+      <div id="bloqueEscribirDocente" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
         <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
           <i data-lucide="message-square" class="w-4 h-4 text-blue-700"></i> Escribir a un docente
         </h3>
@@ -535,12 +568,104 @@
       Suite.refrescarCada(() => cargarDatosDesdeSupabase(), 30000);
     }
 
+    // ---------------- Perfil en la app de familias: acudiente o estudiante ----------------
+    // Se recuerda en este celular. El estudiante ve evaluaciones, actividades y comunicados,
+    // pero no puede escribir a los docentes ni confirmar lecturas (eso es del acudiente).
+    const CLAVE_PERFIL = 'suite_perfil_familia';
+    const perfilFamilia = () => { try { return localStorage.getItem(CLAVE_PERFIL) || ''; } catch (e) { return ''; } };
+    const esPerfilEstudiante = () => usuarioActual && usuarioActual.rol === 'acudiente' && perfilFamilia() === 'estudiante';
+
+    function cambiarPerfilFamilia(perfil) {
+      try { localStorage.setItem(CLAVE_PERFIL, perfil); } catch (e) {}
+      aplicarPerfilFamilia();
+      refrescarVistas();
+    }
+
+    function aplicarPerfilFamilia() {
+      const perfil = perfilFamilia();
+      const elegido = perfil === 'acudiente' || perfil === 'estudiante';
+      const est = perfil === 'estudiante';
+      document.getElementById('elegirPerfil').classList.toggle('hidden', elegido);
+      document.getElementById('selectorPerfil').classList.toggle('hidden', !elegido);
+      document.querySelectorAll('#selectorPerfil [data-perfil]').forEach(b => {
+        const activo = b.dataset.perfil === perfil;
+        b.className = 'py-2 rounded-xl ' + (activo ? (est ? 'bg-emerald-600 text-white' : 'bg-blue-700 text-white') : 'text-slate-600 hover:bg-slate-100');
+      });
+      // Los comunicados siempre se ven (aunque aún no se haya elegido quién usa la app)
+      document.getElementById('bloqueComunicadosFamilia').classList.remove('hidden');
+      document.getElementById('bloqueEscribirDocente').classList.toggle('hidden', !elegido || est);
+      if (est || !elegido) document.getElementById('bloqueMisMensajes').classList.add('hidden');
+      document.getElementById('bloqueEstEvaluaciones').classList.toggle('hidden', !est);
+      document.getElementById('bloqueEstActividades').classList.toggle('hidden', !est);
+      document.getElementById('etiquetaPerfil').textContent = est ? 'Estudiante' : 'Familia · Acudiente';
+      document.getElementById('tituloComunicadosFamilia').textContent = est ? 'Comunicados del colegio y de tus profes' : 'Circulares, citaciones y comunicados';
+    }
+
+    // Evaluaciones en línea habilitadas para el curso del estudiante
+    let cacheEvalEst = { clave: '', hora: 0 };
+    async function cargarEvaluacionesEst(est) {
+      const caja = document.getElementById('listaEvaluacionesEst');
+      const clave = String(est.codigo) + '|' + String(est.curso);
+      if (cacheEvalEst.clave === clave && Date.now() - cacheEvalEst.hora < 60000) return;
+      cacheEvalEst = { clave, hora: Date.now() };
+      if (!supabaseClient) { caja.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Sin conexión.</p>'; return; }
+      const { data, error } = await supabaseClient.from('evaluaciones')
+        .select('codigo_corto, titulo, asignatura, grado, created_at, meta:contenido_json->meta')
+        .eq('activa', true).order('created_at', { ascending: false }).limit(300);
+      if (error) { caja.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">No se pudieron cargar las evaluaciones.</p>'; return; }
+      const curso = String(est.curso || '').trim().toUpperCase();
+      const grado = Suite.gradoDeCurso(est.curso);
+      const mias = (data || []).filter(ev => {
+        const cursos = ev.meta && Array.isArray(ev.meta.cursos_habilitados) ? ev.meta.cursos_habilitados.map(c => String(c).trim().toUpperCase()) : [];
+        if (cursos.length) return cursos.includes(curso);
+        return grado !== '' && String(ev.grado || '').replace(/\D/g, '') === String(grado);
+      });
+      caja.innerHTML = mias.length ? mias.map(ev => `
+        <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-bold text-sm text-slate-900 truncate">${Suite.esc(ev.titulo || ev.asignatura || 'Evaluación')}</p>
+            <p class="text-[11px] text-slate-500">${Suite.esc(ev.asignatura || '')}${ev.meta && ev.meta.tiempo_minutos ? ' · ' + Suite.esc(ev.meta.tiempo_minutos) + ' min' : ''} · Código ${Suite.esc(ev.codigo_corto)}</p>
+          </div>
+          <a href="evaluaciones.html?eval=${encodeURIComponent(ev.codigo_corto)}&doc=${encodeURIComponent(est.codigo)}"
+            class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg">Presentar</a>
+        </div>`).join('')
+        : '<p class="text-xs text-slate-400 text-center py-3">No tienes evaluaciones disponibles por ahora.</p>';
+    }
+
+    // Actividades del calendario institucional (las de docentes no se muestran)
+    let cacheActEst = 0;
+    async function cargarActividadesEst() {
+      const caja = document.getElementById('listaActividadesEst');
+      if (Date.now() - cacheActEst < 60000) return;
+      cacheActEst = Date.now();
+      if (!supabaseClient) { caja.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Sin conexión.</p>'; return; }
+      const hoy = new Date();
+      const hoyIso = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const { data, error } = await supabaseClient.from('cronograma_actividades')
+        .select('titulo, descripcion, fecha_inicio, fecha_fin, hora_actividad, lugar, publico_objetivo, categoria')
+        .eq('colegio_id', COLEGIO_ID).gte('fecha_inicio', hoyIso).order('fecha_inicio', { ascending: true }).limit(30);
+      if (error) { caja.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">No se pudo cargar el calendario.</p>'; return; }
+      const lista = (data || []).filter(a => !/docente/i.test(a.publico_objetivo || '')).slice(0, 8);
+      const fecha = f => { const d = new Date(f + 'T12:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      caja.innerHTML = lista.length ? lista.map(a => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-0.5">
+          <div class="flex justify-between gap-2">
+            <span class="font-bold text-slate-900">${Suite.esc(a.titulo)}</span>
+            <span class="shrink-0 font-semibold text-blue-800">${Suite.esc(fecha(a.fecha_inicio))}</span>
+          </div>
+          ${a.hora_actividad || a.lugar ? `<p class="text-slate-500">${Suite.esc([a.hora_actividad, a.lugar].filter(Boolean).join(' · '))}</p>` : ''}
+          ${a.descripcion ? `<p class="text-slate-600">${Suite.esc(a.descripcion)}</p>` : ''}
+        </div>`).join('')
+        : '<p class="text-xs text-slate-400 text-center py-3">No hay actividades programadas.</p>';
+    }
+
     function iniciarSesionAcudiente(fam) {
       const encontrado = estudiantes.find(e => String(e.codigo) === String(fam.documento)) || {
         codigo: fam.documento, estudiante: fam.nombre, curso: fam.curso, acudiente: Suite.nombreUsuario()
       };
       usuarioActual = { rol: 'acudiente', datos: encontrado };
       mostrarVistaRol('vistaAcudiente');
+      aplicarPerfilFamilia();
       refrescarVistas();
     }
 
@@ -614,7 +739,7 @@
     }
 
     async function confirmarLecturaAcudiente(idComunicado) {
-      if (!usuarioActual || usuarioActual.rol !== 'acudiente') return;
+      if (!usuarioActual || usuarioActual.rol !== 'acudiente' || esPerfilEstudiante()) return;
       const est = usuarioActual.datos;
       const com = comunicados.find(c => c.id === idComunicado);
       if (!com) return;
@@ -674,6 +799,7 @@
     }
 
     async function enviarMensajePadreSupabase() {
+      if (esPerfilEstudiante()) return; // el estudiante no escribe a los docentes desde la app
       const texto = document.getElementById('txtMensajePadre').value.trim();
       const sel = document.getElementById('selDocentePadre');
       const hayLista = sel && sel.options.length > 1;
@@ -815,11 +941,15 @@
 
       if (usuarioActual && usuarioActual.rol === 'acudiente') {
         const est = usuarioActual.datos;
+        const modoEst = esPerfilEstudiante();
         document.getElementById('nombreEstudianteActivo').textContent = est.estudiante;
-        document.getElementById('detallesAcudienteActivo').textContent = `Acudiente: ${est.acudiente} • Curso ${est.curso} • Doc: ${est.codigo}`;
-        poblarDocentesPadre();
+        document.getElementById('detallesAcudienteActivo').textContent = modoEst
+          ? `Curso ${est.curso} • Doc: ${est.codigo}`
+          : `Acudiente: ${est.acudiente} • Curso ${est.curso} • Doc: ${est.codigo}`;
+        if (modoEst) { cargarEvaluacionesEst(est); cargarActividadesEst(); }
+        else poblarDocentesPadre();
         const enviados = mensajesPadres.filter(m => String(m.codigo_estudiante) === String(est.codigo)).slice(0, 10);
-        document.getElementById('bloqueMisMensajes').classList.toggle('hidden', !enviados.length);
+        document.getElementById('bloqueMisMensajes').classList.toggle('hidden', modoEst || !perfilFamilia() || !enviados.length);
         document.getElementById('listaMisMensajes').innerHTML = enviados.map(m => `
           <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1">
             <div class="flex justify-between gap-2">
@@ -858,7 +988,9 @@
                   <div class="pt-2">
                     ${yaLeido
                       ? `<div class="w-full py-2 text-center rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs">✔️ Lectura Confirmada Oficialmente</div>`
-                      : `<button type="button" onclick="confirmarLecturaAcudiente(${c.id})" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow">✍️ Confirmar Enterado / Recibido</button>`
+                      : modoEst
+                        ? `<div class="w-full py-2 text-center rounded-lg bg-slate-100 text-slate-600 font-semibold text-[11px]">Muéstraselo a tu acudiente: él o ella confirma la lectura.</div>`
+                        : `<button type="button" onclick="confirmarLecturaAcudiente(${c.id})" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow">✍️ Confirmar Enterado / Recibido</button>`
                     }
                   </div>
                 </div>

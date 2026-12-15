@@ -43,11 +43,13 @@
       titulo: 'Usuarios y accesos', descripcion: 'Cuentas del personal, estudiantes con acceso para sus familias y contraseñas.',
       roles: ['directivo'] },
     { codigo: 'HOR', archivo: 'horarios.html', grupo: GRUPOS[0], icono: 'clock',
-      titulo: 'Horarios', descripcion: 'Arme el horario sin cruces: restricciones por área, docente y curso, generador automático y arrastrar y soltar.',
-      // Solo rectoría / coordinación arman y consultan el horario
-      roles: ['directivo'] },
+      titulo: 'Horarios', descripcion: 'Horario semanal por docente, curso y aula sin cruces, y qué docentes están libres a cada hora.',
+      // Rectoría / coordinación lo arman; docentes y orientación solo lo consultan (no pueden editar)
+      roles: ['directivo', 'orientacion', 'docente'] },
     { codigo: 'CAR', archivo: 'cartera.html', grupo: GRUPOS[0], icono: 'wallet',
       titulo: 'Cartera y pagos', descripcion: 'Estados de cuenta, mensualidades y registro de pagos.',
+      // Oculto por ahora (el módulo sigue en la plataforma; quite esta línea para mostrarlo de nuevo)
+      oculto: true,
       roles: ['directivo', 'acudiente'] },
     { codigo: 'CAL', archivo: 'calendario.html', grupo: GRUPOS[0], icono: 'calendar',
       titulo: 'Calendario institucional', descripcion: 'Cronograma anual por periodos con exportación a Excel.',
@@ -236,7 +238,8 @@
   var TABLA_REMISIONES = 'orientacion_remisiones';
   /** ¿El error indica que la tabla de remisiones aún no se creó en la base de datos? */
   function faltaTablaRemisiones(error) {
-    return !!(error && (error.code === 'PGRST205' || error.code === '42P01' || /orientacion_remisiones/.test(error.message || '')));
+    if (!error || error.code === '42501' || /row-level security/i.test(error.message || '')) return false;
+    return error.code === 'PGRST205' || error.code === '42P01' || /orientacion_remisiones/.test(error.message || '');
   }
   /** Remite un estudiante a Orientación. datos: { documento, nombre, curso, motivo, descripcion, prioridad, origen, nivel, indice } */
   function remitirAOrientacion(datos) {
@@ -260,11 +263,18 @@
       seguimiento: []
     };
     if (!fila.documento || !fila.motivo) return Promise.reject(new Error('Falta el estudiante o el motivo de la remisión.'));
-    return cliente.from(TABLA_REMISIONES).insert([fila]).select().then(function (r) {
+    // Docentes y directores de grupo pueden remitir, pero no leer las remisiones (son confidenciales)
+    var puedeLeer = s.rol === 'directivo' || s.rol === 'orientacion';
+    var consulta = cliente.from(TABLA_REMISIONES).insert([fila]);
+    if (puedeLeer) consulta = consulta.select();
+    return consulta.then(function (r) {
       if (r.error) {
+        var sinPermiso = r.error.code === '42501' || /row-level security/i.test(r.error.message || '');
         var e = new Error(faltaTablaRemisiones(r.error)
           ? 'Las remisiones aún no están activadas en la base de datos: falta ejecutar supabase/04_remisiones.sql en Supabase (1 minuto).'
-          : r.error.message);
+          : sinPermiso
+            ? 'Su perfil todavía no puede enviar remisiones: falta ejecutar supabase/05_firmas_y_remisiones_docentes.sql en Supabase (1 minuto).'
+            : r.error.message);
         e.faltaTabla = faltaTablaRemisiones(r.error);
         throw e;
       }
@@ -742,7 +752,7 @@
     // Línea de soporte por WhatsApp: solo personal del colegio (no familias ni estudiantes)
     var soporte = (s && s.rol !== 'acudiente' && CFG.SOPORTE_WHATSAPP)
       ? '<a class="suite-barra__soporte" target="_blank" rel="noopener" title="Escribir a la línea de soporte por WhatsApp" href="https://wa.me/' +
-          esc(String(CFG.SOPORTE_WHATSAPP).replace(/D/g, '')) + '?text=' +
+          esc(String(CFG.SOPORTE_WHATSAPP).replace(/\D/g, '')) + '?text=' +
           esc(encodeURIComponent((CFG.SOPORTE_MENSAJE || 'Hola, necesito ayuda con la plataforma.') + (modulo ? ' (Módulo: ' + modulo.titulo + ')' : ''))) + '">' +
           '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.9zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>' +
           '<span>Línea de soporte</span></a>'

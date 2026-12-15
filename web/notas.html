@@ -12,7 +12,10 @@
       .no-print { display: none !important; }
       body { background: #ffffff !important; color: #000000 !important; font-size: 10px !important; }
       .print-clean { box-shadow: none !important; border: 1px solid #94a3b8 !important; }
+      #boletinDocumento.varios { border: none !important; padding: 0 !important; }
+      .boletin-hoja + .boletin-hoja { break-before: page; page-break-before: always; }
     }
+    .boletin-hoja + .boletin-hoja { margin-top: 2.5rem; padding-top: 2rem; border-top: 2px dashed #cbd5e1; }
   </style>
   <script src="config.js"></script>
   <script src="assets/suite.js"></script>
@@ -366,8 +369,14 @@
     <div id="viewBoletin" class="hidden space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap justify-between items-center gap-3 no-print text-xs">
         <div class="flex flex-wrap items-center gap-2">
-          <label class="font-bold text-slate-600">Estudiante:</label>
-          <select id="selEstudianteBoletin" onchange="renderBoletin()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-blue-900 bg-blue-50"></select>
+          <span id="filtrosBoletinPersonal" class="flex flex-wrap items-center gap-2">
+            <label for="selCursoBoletin" class="font-bold text-slate-600">Curso:</label>
+            <select id="selCursoBoletin" onchange="actualizarSelectorBoletin()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-blue-900 bg-white"></select>
+            <input id="buscaBoletin" type="search" oninput="actualizarSelectorBoletin()" placeholder="Buscar nombre o documento"
+              class="border border-slate-300 rounded-lg px-3 py-1.5 w-52 bg-white" />
+          </span>
+          <label for="selEstudianteBoletin" class="font-bold text-slate-600">Estudiante:</label>
+          <select id="selEstudianteBoletin" onchange="renderBoletin()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-blue-900 bg-blue-50 max-w-md"></select>
           <select id="selPeriodoBoletin" onchange="renderBoletin()" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-blue-900 bg-white">
             <option value="PERIODO I">PERIODO I</option>
             <option value="PERIODO II">PERIODO II</option>
@@ -1461,51 +1470,99 @@
     // =========================================================================
     function abrirBoletinEstudiante(doc, per) {
       switchTab('boletin');
-      document.getElementById('selEstudianteBoletin').value = doc;
+      const n = todasLasNotas.find(x => String(x.documento_estudiante) === String(doc));
+      const selCurso = document.getElementById('selCursoBoletin');
+      if (n && selCurso && [...selCurso.options].some(o => o.value === n.curso)) selCurso.value = n.curso;
+      document.getElementById('buscaBoletin').value = '';
       document.getElementById('selPeriodoBoletin').value = per;
-      renderBoletin();
+      actualizarSelectorBoletin(String(doc));
     }
 
-    function actualizarSelectorBoletin() {
+    // Opción "Todos": imprime un boletín por hoja para todos los estudiantes del filtro
+    const TODOS_BOLETIN = '__todos__';
+    const ordenCurso = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
+
+    function actualizarSelectorBoletin(docElegido) {
       const sel = document.getElementById('selEstudianteBoletin');
+      const selCurso = document.getElementById('selCursoBoletin');
+      const previo = typeof docElegido === 'string' ? docElegido : sel.value;
       const mapaEst = {};
-      todasLasNotas.forEach(n => { mapaEst[n.documento_estudiante] = `${n.nombre_estudiante} (Curso ${n.curso} • Doc: ${n.documento_estudiante})`; });
+      todasLasNotas.forEach(n => { mapaEst[n.documento_estudiante] = { nombre: n.nombre_estudiante || '', curso: n.curso || '' }; });
       let docs = Object.keys(mapaEst);
+      const etiqueta = d => `${Suite.esc(mapaEst[d].nombre)} (Curso ${Suite.esc(mapaEst[d].curso)} • Doc: ${Suite.esc(d)})`;
+
       if (currentRole === 'acudiente') {
+        document.getElementById('filtrosBoletinPersonal').classList.add('hidden');
         const fam = Suite.estudianteFamilia();
         docs = fam ? docs.filter(d => String(d) === String(fam.documento)) : [];
         if (!docs.length && fam) {
-          sel.innerHTML = `<option value="${fam.documento}">${fam.nombre} (Curso ${fam.curso})</option>`;
-          renderBoletin();
-          return;
+          sel.innerHTML = `<option value="${Suite.esc(fam.documento)}">${Suite.esc(fam.nombre)} (Curso ${Suite.esc(fam.curso)})</option>`;
+        } else {
+          sel.innerHTML = docs.length ? docs.map(d => `<option value="${Suite.esc(d)}">${etiqueta(d)}</option>`).join('') : '<option value="">Sin estudiantes calificados</option>';
         }
+        renderBoletin();
+        return;
       }
 
+      // Filtro por curso
+      const cursos = [...new Set(docs.map(d => mapaEst[d].curso).filter(Boolean))].sort(ordenCurso);
+      const cursoPrevio = selCurso.value;
+      selCurso.innerHTML = '<option value="">Todos los cursos</option>' +
+        cursos.map(c => `<option value="${Suite.esc(c)}">${Suite.esc(c)}</option>`).join('');
+      if (cursos.includes(cursoPrevio)) selCurso.value = cursoPrevio;
+      const curso = selCurso.value;
+
+      // Búsqueda por nombre o documento
+      const q = Suite.claveTexto(document.getElementById('buscaBoletin').value || '');
+      docs = docs.filter(d => (!curso || mapaEst[d].curso === curso) &&
+        (!q || Suite.claveTexto(mapaEst[d].nombre).includes(q) || String(d).includes(q)));
+      docs.sort((a, b) => ordenCurso(mapaEst[a].curso, mapaEst[b].curso) || mapaEst[a].nombre.localeCompare(mapaEst[b].nombre, 'es'));
+
       if (!docs.length) {
-        sel.innerHTML = '<option value="">Sin estudiantes calificados</option>';
+        sel.innerHTML = `<option value="">${todasLasNotas.length ? 'Ningún estudiante coincide' : 'Sin estudiantes calificados'}</option>`;
       } else {
-        sel.innerHTML = docs.map(d => `<option value="${d}">${mapaEst[d]}</option>`).join('');
+        const todos = docs.length > 1
+          ? `<option value="${TODOS_BOLETIN}">— Todos (${docs.length} estudiantes${curso ? ' del curso ' + Suite.esc(curso) : ''}) —</option>`
+          : '';
+        sel.innerHTML = todos + docs.map(d => `<option value="${Suite.esc(d)}">${etiqueta(d)}</option>`).join('');
+        sel.value = (previo === TODOS_BOLETIN && docs.length > 1) || docs.includes(previo) ? previo : docs[0];
       }
       renderBoletin();
     }
 
     function renderBoletin() {
-      const doc = document.getElementById('selEstudianteBoletin').value;
+      const sel = document.getElementById('selEstudianteBoletin');
+      const doc = sel.value;
       const per = document.getElementById('selPeriodoBoletin').value;
       const box = document.getElementById('boletinDocumento');
 
-      const notasEst = todasLasNotas.filter(n => n.documento_estudiante === doc && n.periodo === per);
-
-      if (!notasEst.length) {
-        box.innerHTML = '<p class="text-center text-slate-400 py-10">No hay calificaciones registradas para este estudiante en el periodo seleccionado.</p>';
+      if (doc === TODOS_BOLETIN) {
+        const docs = [...sel.options].map(o => o.value).filter(v => v && v !== TODOS_BOLETIN);
+        const hojas = docs.map(d => htmlBoletin(d, per)).filter(Boolean);
+        const sinNotas = docs.length - hojas.length;
+        box.classList.add('varios');
+        box.innerHTML = hojas.length
+          ? `<p class="no-print mb-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-lg px-3 py-2 font-semibold">
+               ${hojas.length} boletín(es) listos para imprimir, uno por hoja${sinNotas ? ` · ${sinNotas} estudiante(s) sin calificaciones en ${per} no se incluyen` : ''}.
+             </p>` + hojas.map(h => `<div class="boletin-hoja">${h}</div>`).join('')
+          : '<p class="text-center text-slate-400 py-10">No hay calificaciones registradas para estos estudiantes en el periodo seleccionado.</p>';
         return;
       }
+
+      box.classList.remove('varios');
+      box.innerHTML = htmlBoletin(doc, per) ||
+        '<p class="text-center text-slate-400 py-10">No hay calificaciones registradas para este estudiante en el periodo seleccionado.</p>';
+    }
+
+    function htmlBoletin(doc, per) {
+      const notasEst = todasLasNotas.filter(n => n.documento_estudiante === doc && n.periodo === per);
+      if (!notasEst.length) return '';
 
       const est = notasEst[0];
       const promGeneral = (notasEst.reduce((acc, x) => acc + Number(x.nota_definitiva), 0) / notasEst.length).toFixed(2);
       const totalFallas = notasEst.reduce((acc, x) => acc + Number(x.fallas || 0), 0);
 
-      box.innerHTML = `
+      return `
         <div class="border-b-2 border-blue-900 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div>
             <p class="font-bold text-blue-800 uppercase">${window.SUITE_CONFIG.NOMBRE_INSTITUCION.toUpperCase()} • INFORME ACADÉMICO POR LOGROS</p>

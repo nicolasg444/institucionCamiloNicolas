@@ -99,6 +99,11 @@
     // Los estudiantes se leen del directorio institucional (nunca se incrustan en la página)
     const INITIAL_STUDENTS = [];
 
+    // Una anotación es del estudiante por su identificador o por su documento
+    // (así no se pierden si cambia de curso en el Directorio)
+    const esDelEstudiante = (r, st) =>
+      r.studentId === st.id || Boolean(st.doc && String(r.studentId || "").endsWith("-" + String(st.doc).trim()));
+
     const INITIAL_TEACHERS = [];
 
     const INITIAL_DIRECTORES_GRUPO = {};
@@ -347,7 +352,8 @@
         sede: "SEDE A",
         rolInstitucional: "Docente de Área"
       });
-      const [grupoAsignarDir, setGrupoAsignarDir] = useState("703");
+      const [grupoAsignarDir, setGrupoAsignarDir] = useState("");
+      const [docentesPlataforma, setDocentesPlataforma] = useState([]);
       const [docenteAsignarDir, setDocenteAsignarDir] = useState(NOMBRE_SESION);
 
       // Respaldo continuo en LocalStorage
@@ -488,40 +494,41 @@
           // 1. Consultar directorio central (core_estudiantes) y tabla específica (obs_estudiantes)
           const [coreRes, obsRes] = await Promise.all([
             supabase.from("core_estudiantes").select("*").eq("colegio_id", COLEGIO_ID).eq("estado", "Activo"),
-            supabase.from("obs_estudiantes").select("*").order("nombre_completo", { ascending: true })
+            supabase.from("obs_estudiantes").select("*").eq("colegio_id", COLEGIO_ID).order("nombre_completo", { ascending: true })
           ]);
 
           const listaObs = (!obsRes.error && obsRes.data) ? obsRes.data.map(mapStudentFromDB) : [];
           const listaCore = (!coreRes.error && coreRes.data) ? coreRes.data.map(mapCoreStudentToObs) : [];
 
+          // El Directorio de estudiantes (matrícula SIMAT) es la fuente: curso, grado y estado salen de ahí.
+          // La ficha del observador (obs_estudiantes) solo agrega datos (EPS, barrio, acudiente 2...).
+          // Si el Directorio aún está vacío se muestran los del observador.
+          const mapaObs = new Map();
+          listaObs.forEach((s) => mapaObs.set(String(s.doc).trim(), s));
           const mapaUnificado = new Map();
-          listaObs.forEach((s) => mapaUnificado.set(String(s.doc).trim(), s));
-          listaCore.forEach((c) => {
-            const docKey = String(c.doc).trim();
-            if (!mapaUnificado.has(docKey)) {
-              mapaUnificado.set(docKey, c);
-            } else {
-              // Actualizar curso y acudiente si cambiaron en el directorio
-              const existente = mapaUnificado.get(docKey);
-              mapaUnificado.set(docKey, {
+          if (listaCore.length) {
+            listaCore.forEach((c) => {
+              const docKey = String(c.doc).trim();
+              const existente = mapaObs.get(docKey);
+              mapaUnificado.set(docKey, existente ? {
                 ...existente,
+                nombreCompleto: c.nombreCompleto || existente.nombreCompleto,
                 grupo: c.grupo || existente.grupo,
                 gradoCod: c.gradoCod || existente.gradoCod,
                 acudiente1: c.acudiente1 !== "SIN REGISTRAR" ? c.acudiente1 : existente.acudiente1,
-                telefonos: c.telefonos || existente.telefonos
-              });
-            }
-          });
+                telefonos: c.telefonos || existente.telefonos,
+                discapacidad: c.discapacidad !== "NO APLICA" ? c.discapacidad : existente.discapacidad
+              } : c);
+            });
+          } else {
+            listaObs.forEach((s) => mapaUnificado.set(String(s.doc).trim(), s));
+          }
 
           const estudiantesCombinados = Array.from(mapaUnificado.values()).sort((a, b) =>
             (a.nombreCompleto || "").localeCompare(b.nombreCompleto || "")
           );
 
-          if (estudiantesCombinados.length > 0) {
-            setStudents(estudiantesCombinados);
-          } else if (!obsRes.error) {
-            await supabase.from("obs_estudiantes").upsert(INITIAL_STUDENTS.map(mapStudentToDB));
-          }
+          if (!coreRes.error || !obsRes.error) setStudents(estudiantesCombinados);
 
           // 2. Consultar docentes
           const { data: docDB, error: errDoc } = await supabase
@@ -560,12 +567,13 @@
           // 3. Consultar directores de grupo
           const { data: dirDB, error: errDir } = await supabase
             .from("obs_directores_grupo")
-            .select("*");
+            .select("*")
+            .eq("colegio_id", COLEGIO_ID);
 
           if (!errDir && dirDB) {
             if (dirDB.length > 0) {
               const mapaDir = {};
-              dirDB.forEach((item) => { mapaDir[item.grupo] = item.docente_nombre; });
+              dirDB.forEach((item) => { mapaDir[String(item.grupo || item.curso || "").trim()] = item.docente_nombre || item.director_nombre; });
               setDirectoresGrupo(mapaDir);
             } else {
               const filasDir = Object.entries(INITIAL_DIRECTORES_GRUPO).map(([grupo, docente_nombre]) => ({
@@ -589,6 +597,11 @@
             } else {
               await supabase.from("obs_registros").upsert(INITIAL_RECORDS.map(mapRecordToDB));
             }
+          }
+
+          // 5. Docentes con cuenta o con carga académica (para asignar direcciones de curso)
+          if (ROL_OBSERVADOR !== "acudiente" && window.Suite && Suite.docentesPlataforma) {
+            Suite.docentesPlataforma().then((lista) => setDocentesPlataforma(lista.map((d) => d.nombre))).catch(() => {});
           }
 
           setCloudStatus("online");
@@ -658,8 +671,38 @@
 
       const currentStudentRecords = useMemo(() => {
         if (!currentStudent) return [];
-        return records.filter((r) => r.studentId === currentStudent.id);
+        return records.filter((r) => esDelEstudiante(r, currentStudent));
       }, [records, currentStudent]);
+
+      // Cursos reales del colegio (Directorio) agrupados por grado, y docentes para dirección de curso
+      const estructuraCursos = useMemo(() => {
+        const cursos = new Set();
+        students.forEach((st) => { if (st.grupo) cursos.add(String(st.grupo).trim()); });
+        Object.keys(directoresGrupo || {}).forEach((g) => { if (g) cursos.add(String(g).trim()); });
+        const porGrado = new Map();
+        [...cursos].sort((a, b) => a.localeCompare(b, "es", { numeric: true })).forEach((c) => {
+          const nombre = (window.Suite && Suite.etiquetaGrado(c)) || "Otros cursos";
+          const num = window.Suite ? Suite.gradoDeCurso(c) : "";
+          if (!porGrado.has(nombre)) porGrado.set(nombre, { nombreGrado: nombre, orden: num === "" ? 99 : Number(num), grupos: [] });
+          porGrado.get(nombre).grupos.push(c);
+        });
+        return [...porGrado.values()].sort((a, b) => a.orden - b.orden);
+      }, [students, directoresGrupo]);
+
+      const docentesDireccion = useMemo(() => {
+        const set = new Map();
+        teachers.forEach((t) => { if (t.nombre) set.set(t.nombre.trim().toUpperCase(), { nombre: t.nombre, area: t.area }); });
+        docentesPlataforma.forEach((n) => { if (n && !set.has(n.trim().toUpperCase())) set.set(n.trim().toUpperCase(), { nombre: n, area: "" }); });
+        return [...set.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+      }, [teachers, docentesPlataforma]);
+
+      useEffect(() => {
+        const primero = estructuraCursos[0] && estructuraCursos[0].grupos[0];
+        if (primero && !estructuraCursos.some((g) => g.grupos.includes(grupoAsignarDir))) setGrupoAsignarDir(primero);
+      }, [estructuraCursos, grupoAsignarDir]);
+      useEffect(() => {
+        if (docentesDireccion.length && !docentesDireccion.some((d) => d.nombre === docenteAsignarDir)) setDocenteAsignarDir(docentesDireccion[0].nombre);
+      }, [docentesDireccion, docenteAsignarDir]);
 
       const directorCursoActual = useMemo(() => {
         if (!currentStudent) return "Por Asignar";
@@ -667,7 +710,8 @@
       }, [currentStudent, directoresGrupo]);
 
       const calcularRiesgo = (studentId) => {
-        const recs = records.filter((r) => r.studentId === studentId);
+        const st = students.find((x) => x.id === studentId);
+        const recs = records.filter((r) => (st ? esDelEstudiante(r, st) : r.studentId === studentId));
         const t23 = recs.filter((r) => r.tipo === "Tipo II" || r.tipo === "Tipo III").length;
         const t1 = recs.filter((r) => r.tipo === "Tipo I" || r.tipo === "Llamado Pedagógico").length;
         if (t23 > 0 || t1 >= 3) return { texto: "Riesgo Alto (Ruta)", clase: "bg-red-100 text-red-800 border-red-300" };
@@ -1037,6 +1081,7 @@
 
       const handleAsignarDirector = async (e) => {
         e.preventDefault();
+        if (!grupoAsignarDir || !docenteAsignarDir) { alert("Elija el curso y el docente."); return; }
         setDirectoresGrupo({ ...directoresGrupo, [grupoAsignarDir]: docenteAsignarDir });
         if (supabase && cloudStatus === "online") {
           await supabase.from("obs_directores_grupo").upsert([{
@@ -1125,7 +1170,6 @@
               <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1 py-2">
                 {[
                   { id: "dashboard", label: "1. Directorio Curso & Semáforo SAT" },
-                  { id: "excel", label: "2. 📥 Subir Cualquier Curso desde Excel" },
                   { id: "ficha", label: "3. Ficha Integral (18 Campos) & Matrícula" },
                   { id: "docentes", label: "4. Profesores & Directores de Curso" },
                   { id: "registro", label: "5. Diligenciar Observador & Firmas" },
@@ -1165,8 +1209,8 @@
                   className="border border-slate-300 rounded-lg px-2.5 py-1.5 font-extrabold bg-slate-50 text-blue-950"
                 >
                   <option value="Todos">Todos los Cursos ({students.length} estudiantes)</option>
-                  {ESTRUCTURA_GRADOS.map((g) => (
-                    <optgroup key={g.gradoCod} label={`${g.nivel} - ${g.nombreGrado}`}>
+                  {estructuraCursos.map((g) => (
+                    <optgroup key={g.nombreGrado} label={g.nombreGrado}>
                       {g.grupos.map((gr) => {
                         const cant = conteoPorCurso[gr] || 0;
                         return (
@@ -1229,12 +1273,15 @@
                       </button>
                     ))}
                   </div>
-                  <button
-                    onClick={() => setActiveTab("excel")}
-                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow"
-                  >
-                    + Subir otro curso desde Excel
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] text-slate-500">Cursos, grados y estudiantes vienen del <strong>Directorio de estudiantes</strong>.</span>
+                    <button
+                      onClick={exportarDirectorioCompletoExcel}
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3 py-1.5 rounded-lg"
+                    >
+                      Exportar a Excel
+                    </button>
+                  </div>
                 </div>
 
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
@@ -1261,16 +1308,14 @@
                       <p className="text-sm font-bold text-slate-700">
                         El curso {grupoFiltro} aún no tiene estudiantes cargados.
                       </p>
-                      <button
-                        onClick={() => {
-                          setCursoDestinoExcel(grupoFiltro !== "Todos" ? grupoFiltro : "701");
-                          setModoAsignacionCurso("forzar");
-                          setActiveTab("excel");
-                        }}
-                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow"
-                      >
-                        📥 Subir listado del Curso {grupoFiltro} desde Excel
-                      </button>
+                      <p className="text-xs text-slate-500">
+                        Los estudiantes se matriculan en el <strong>Directorio de estudiantes</strong> (SIMAT); el observador los toma de ahí automáticamente.
+                      </p>
+                      {(ROL_OBSERVADOR === "admin" || ROL_OBSERVADOR === "orientacion") && (
+                        <a href="directorio.html" className="inline-block bg-blue-900 hover:bg-blue-950 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow">
+                          Ir al Directorio de estudiantes
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
@@ -1352,183 +1397,6 @@
               </div>
             )}
 
-            {/* PESTAÑA 2: CARGA MASIVA DESDE EXCEL HACIA SUPABASE */}
-            {activeTab === "excel" && (
-              <div className="space-y-6">
-                <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
-                  <div className="flex flex-wrap justify-between items-start gap-4 border-b border-slate-200 pb-4">
-                    <div>
-                      <span className="bg-emerald-100 text-emerald-900 text-xs font-extrabold px-2.5 py-1 rounded">
-                        IMPORTADOR UNIVERSAL DE CURSOS (.XLSX / .XLS / .CSV) → SUPABASE CLOUD
-                      </span>
-                      <h2 className="text-lg font-black text-blue-950 mt-2">
-                        Subir Base de Datos de Cualquier Curso desde Excel
-                      </h2>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        Al confirmar la importación, los estudiantes quedan guardados en la plataforma y disponibles para todos los profesores del colegio.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={descargarPlantillaExcel}
-                        className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3.5 py-2 rounded-lg"
-                      >
-                        📄 Descargar Plantilla Excel (18 Columnas)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={exportarDirectorioCompletoExcel}
-                        className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow"
-                      >
-                        📊 Exportar Base Actual a Excel (.xlsx)
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid md:grid-cols-3 gap-5 text-xs">
-                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-300 space-y-3">
-                      <h3 className="font-extrabold text-blue-950 uppercase">Paso 1. Seleccionar Archivo Excel</h3>
-                      <input
-                        type="file"
-                        accept=".xlsx,.xls,.csv"
-                        onChange={handleSeleccionarArchivoExcel}
-                        className="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-blue-950 file:text-white hover:file:bg-blue-800 cursor-pointer"
-                      />
-                      {excelFileName && (
-                        <div className="p-2 bg-emerald-50 border border-emerald-200 rounded text-emerald-900 font-semibold">
-                          ✓ Archivo cargado: {excelFileName}
-                        </div>
-                      )}
-                      {excelSheets.length > 1 && (
-                        <div>
-                          <label className="font-bold block mb-1 text-slate-700">Hoja a importar:</label>
-                          <select
-                            value={selectedSheet}
-                            onChange={(e) => setSelectedSheet(e.target.value)}
-                            className="w-full border border-slate-300 rounded-lg p-2 font-bold bg-white"
-                          >
-                            <option value="__ALL__">📚 Importar TODAS las hojas ({excelSheets.length} hojas)</option>
-                            {excelSheets.map((sh) => (
-                              <option key={sh} value={sh}>Hoja: {sh}</option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-300 space-y-3">
-                      <h3 className="font-extrabold text-blue-950 uppercase">Paso 2. ¿A qué curso pertenecen?</h3>
-                      <label className="flex items-start gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="modoCurso"
-                          checked={modoAsignacionCurso === "auto"}
-                          onChange={() => setModoAsignacionCurso("auto")}
-                          className="mt-0.5"
-                        />
-                        <span><strong>Automático:</strong> Leer desde columna <code>GRUPO</code>.</span>
-                      </label>
-                      <label className="flex items-start gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="modoCurso"
-                          checked={modoAsignacionCurso === "forzar"}
-                          onChange={() => setModoAsignacionCurso("forzar")}
-                          className="mt-0.5"
-                        />
-                        <span><strong>Asignar a un Curso Específico:</strong></span>
-                      </label>
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <div>
-                          <label className="font-bold block mb-1">Curso Destino:</label>
-                          <select
-                            value={cursoDestinoExcel}
-                            onChange={(e) => setCursoDestinoExcel(e.target.value)}
-                            className="w-full border border-slate-300 rounded-lg p-2 font-extrabold bg-white text-blue-950"
-                          >
-                            {ESTRUCTURA_GRADOS.map((g) => (
-                              <optgroup key={g.gradoCod} label={g.nombreGrado}>
-                                {g.grupos.map((gr) => (
-                                  <option key={gr} value={gr}>Curso {gr}</option>
-                                ))}
-                              </optgroup>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="font-bold block mb-1">Sede:</label>
-                          <select
-                            value={sedeDestinoExcel}
-                            onChange={(e) => setSedeDestinoExcel(e.target.value)}
-                            className="w-full border border-slate-300 rounded-lg p-2 font-bold bg-white"
-                          >
-                            <option value="SEDE A">SEDE A</option>
-                            <option value="SEDE B">SEDE B</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-300 flex flex-col justify-between space-y-3">
-                      <div className="space-y-2.5">
-                        <h3 className="font-extrabold text-blue-950 uppercase">Paso 3. Modo de Actualización</h3>
-                        <label className="flex items-start gap-2 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="modoComb"
-                            checked={modoCombinacion === "merge"}
-                            onChange={() => setModoCombinacion("merge")}
-                            className="mt-0.5"
-                          />
-                          <span><strong>Combinar / Actualizar:</strong> Conserva todos los cursos existentes.</span>
-                        </label>
-                        <label className="flex items-start gap-2 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="modoComb"
-                            checked={modoCombinacion === "replace_course"}
-                            onChange={() => setModoCombinacion("replace_course")}
-                            className="mt-0.5"
-                          />
-                          <span><strong>Reemplazar listado del curso importado.</strong></span>
-                        </label>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={previewStudentsExcel.length === 0 || isSyncingExcel}
-                        onClick={confirmarCargueExcel}
-                        className={`w-full py-3 px-4 rounded-xl font-black text-xs shadow-lg transition ${
-                          previewStudentsExcel.length > 0
-                            ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                            : "bg-slate-300 text-slate-500 cursor-not-allowed"
-                        }`}
-                      >
-                        {isSyncingExcel
-                          ? "Guardando..."
-                          : `✓ Confirmar e Importar ${previewStudentsExcel.length} Estudiantes`}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs">
-                  <div>
-                    <h3 className="font-extrabold text-blue-950 text-sm">Personalizar Imagen del Escudo del Colegio (Opcional)</h3>
-                    <p className="text-slate-500">Carga un archivo <code>.png</code> o <code>.jpg</code> si deseas reemplazar el escudo vectorial:</p>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleLogoUpload}
-                    className="text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-200 file:text-slate-800"
-                  />
-                </div>
-              </div>
-            )}
-
             {/* PESTAÑA 3: FICHA INTEGRAL DE 18 CAMPOS Y MATRÍCULA MANUAL */}
             {activeTab === "ficha" && (
               <div className="grid lg:grid-cols-3 gap-6">
@@ -1573,62 +1441,20 @@
                   )}
                 </div>
 
-                <div className={`bg-white p-5 rounded-xl shadow-sm border border-slate-200${FAMILIA_DOC ? " hidden" : ""}`}>
-                  <h3 className="font-extrabold text-blue-950 text-sm mb-1">Matricular Alumno Individualmente</h3>
-                  <form onSubmit={handleCrearEstudiante} className="space-y-2.5 text-xs mt-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      <select value={nuevoEst.sede} onChange={(e) => setNuevoEst({ ...nuevoEst, sede: e.target.value })} className="border rounded p-1.5">
-                        <option value="SEDE A">SEDE A</option>
-                        <option value="SEDE B">SEDE B</option>
-                      </select>
-                      <select
-                        value={nuevoEst.grupo}
-                        onChange={(e) => {
-                          const gr = e.target.value;
-                          setNuevoEst({ ...nuevoEst, grupo: gr, gradoCod: inferirGradoDesdeGrupo(gr) });
-                        }}
-                        className="border rounded p-1.5 font-bold"
-                      >
-                        {ESTRUCTURA_GRADOS.map((g) => (
-                          <optgroup key={g.gradoCod} label={g.nombreGrado}>
-                            {g.grupos.map((gr) => (<option key={gr} value={gr}>Curso {gr}</option>))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input type="text" required placeholder="Primer Apellido *" value={nuevoEst.apellido1} onChange={(e) => setNuevoEst({ ...nuevoEst, apellido1: e.target.value })} className="border rounded p-1.5" />
-                      <input type="text" placeholder="Segundo Apellido" value={nuevoEst.apellido2} onChange={(e) => setNuevoEst({ ...nuevoEst, apellido2: e.target.value })} className="border rounded p-1.5" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input type="text" required placeholder="Primer Nombre *" value={nuevoEst.nombre1} onChange={(e) => setNuevoEst({ ...nuevoEst, nombre1: e.target.value })} className="border rounded p-1.5" />
-                      <input type="text" placeholder="Segundo Nombre" value={nuevoEst.nombre2} onChange={(e) => setNuevoEst({ ...nuevoEst, nombre2: e.target.value })} className="border rounded p-1.5" />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <input type="text" required placeholder="Documento *" value={nuevoEst.doc} onChange={(e) => setNuevoEst({ ...nuevoEst, doc: e.target.value })} className="border rounded p-1.5" />
-                      <select value={nuevoEst.genero} onChange={(e) => setNuevoEst({ ...nuevoEst, genero: e.target.value })} className="border rounded p-1.5">
-                        <option value="MASCULINO">MASCULINO</option>
-                        <option value="FEMENINO">FEMENINO</option>
-                      </select>
-                      <input type="number" placeholder="Edad" value={nuevoEst.edad} onChange={(e) => setNuevoEst({ ...nuevoEst, edad: Number(e.target.value) })} className="border rounded p-1.5" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input type="text" placeholder="Fecha Nac. (DD/MM/AAAA)" value={nuevoEst.fechaNacimiento} onChange={(e) => setNuevoEst({ ...nuevoEst, fechaNacimiento: e.target.value })} className="border rounded p-1.5" />
-                      <input type="text" placeholder="EPS" value={nuevoEst.eps} onChange={(e) => setNuevoEst({ ...nuevoEst, eps: e.target.value })} className="border rounded p-1.5" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input type="text" required placeholder="Acudiente 1 *" value={nuevoEst.acudiente1} onChange={(e) => setNuevoEst({ ...nuevoEst, acudiente1: e.target.value })} className="border rounded p-1.5" />
-                      <input type="text" placeholder="Acudiente 2" value={nuevoEst.acudiente2} onChange={(e) => setNuevoEst({ ...nuevoEst, acudiente2: e.target.value })} className="border rounded p-1.5" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input type="text" placeholder="Teléfonos" value={nuevoEst.telefonos} onChange={(e) => setNuevoEst({ ...nuevoEst, telefonos: e.target.value })} className="border rounded p-1.5" />
-                      <input type="text" placeholder="Barrio" value={nuevoEst.barrio} onChange={(e) => setNuevoEst({ ...nuevoEst, barrio: e.target.value })} className="border rounded p-1.5" />
-                    </div>
-                    <input type="text" placeholder="Correo electrónico" value={nuevoEst.correo} onChange={(e) => setNuevoEst({ ...nuevoEst, correo: e.target.value })} className="w-full border rounded p-1.5" />
-                    <button type="submit" className="w-full bg-blue-950 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg shadow">
-                      Guardar estudiante (Curso {nuevoEst.grupo})
-                    </button>
-                  </form>
+                <div className={`bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3 text-xs${FAMILIA_DOC ? " hidden" : ""}`}>
+                  <h3 className="font-extrabold text-blue-950 text-sm">Curso, grado y director</h3>
+                  <p className="text-slate-600">
+                    El estudiante, su <strong>curso</strong> y su <strong>grado</strong> vienen del <strong>Directorio de estudiantes</strong> (matrícula SIMAT).
+                    Si cambia de curso allí, el observador se actualiza solo y conserva todas sus anotaciones.
+                  </p>
+                  <p className="text-slate-600">
+                    El <strong>director(a) de curso</strong> se asigna en la pestaña <strong>Profesores &amp; Directores de Curso</strong> y se usa también en Comisiones de evaluación.
+                  </p>
+                  {(ROL_OBSERVADOR === "admin" || ROL_OBSERVADOR === "orientacion") && (
+                    <a href="directorio.html" className="block text-center bg-blue-950 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg shadow">
+                      Matricular o cambiar de curso en el Directorio
+                    </a>
+                  )}
                 </div>
               </div>
             )}
@@ -1665,21 +1491,24 @@
                     <h2 className="font-extrabold text-blue-950 text-base mb-1">Asignar Director(a) de Curso por Grupo</h2>
                     <form onSubmit={handleAsignarDirector} className="space-y-3 text-xs mt-3">
                       <select value={grupoAsignarDir} onChange={(e) => setGrupoAsignarDir(e.target.value)} className="w-full border rounded-lg p-2.5 font-bold bg-slate-50">
-                        {ESTRUCTURA_GRADOS.map((g) => (
-                          <optgroup key={g.gradoCod} label={`${g.nivel} - ${g.nombreGrado}`}>
+                        {estructuraCursos.length === 0 && <option value="">No hay cursos en el Directorio de estudiantes</option>}
+                        {estructuraCursos.map((g) => (
+                          <optgroup key={g.nombreGrado} label={g.nombreGrado}>
                             {g.grupos.map((gr) => (
                               <option key={gr} value={gr}>
-                                Curso {gr} ({g.nombreGrado}) — Dir: {directoresGrupo[gr] || "Sin asignar"}
+                                Curso {gr} — Dir: {directoresGrupo[gr] || "Sin asignar"}
                               </option>
                             ))}
                           </optgroup>
                         ))}
                       </select>
                       <select value={docenteAsignarDir} onChange={(e) => setDocenteAsignarDir(e.target.value)} className="w-full border rounded-lg p-2.5 font-bold">
-                        {teachers.map((t) => (
-                          <option key={t.id} value={t.nombre}>{t.nombre} ({t.area})</option>
+                        {docentesDireccion.length === 0 && <option value="">Aún no hay docentes registrados</option>}
+                        {docentesDireccion.map((t) => (
+                          <option key={t.nombre} value={t.nombre}>{t.nombre}{t.area ? ` (${t.area})` : ""}</option>
                         ))}
                       </select>
+                      <p className="text-[11px] text-slate-500">Aparecen los docentes con cuenta en la plataforma, los de la carga académica y los registrados aquí. La dirección de curso se usa en el observador y en Comisiones de evaluación.</p>
                       <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-lg">
                         Guardar Dirección del Curso {grupoAsignarDir}
                       </button>

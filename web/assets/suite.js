@@ -22,7 +22,8 @@
     directivo:   { etiqueta: 'Rectoría · Coordinación · Secretaría', corto: 'Directivo' },
     orientacion: { etiqueta: 'Orientación Escolar', corto: 'Orientación' },
     docente:     { etiqueta: 'Docente · Director de grupo', corto: 'Docente' },
-    acudiente:   { etiqueta: 'Familia · Acudiente', corto: 'Familia' }
+    acudiente:   { etiqueta: 'Familia · Acudiente', corto: 'Familia' },
+    estudiante:  { etiqueta: 'Estudiante', corto: 'Estudiante' }
   };
 
   // ---------------------------------------------------------------------------
@@ -73,6 +74,12 @@
     { codigo: 'EST', archivo: 'analizador.html', grupo: GRUPOS[1], icono: 'chart',
       titulo: 'Analítica académica', descripcion: 'Consolidados por periodo, promedios, riesgo por curso e informe académico.',
       roles: ['directivo', 'orientacion', 'docente'] },
+    { codigo: 'AUL', archivo: 'aula.html', grupo: GRUPOS[1], icono: 'book',
+      titulo: 'Aula virtual', descripcion: 'Publique tareas, materiales y anuncios por curso; reciba entregas y califique con comentarios.',
+      roles: ['directivo', 'docente'] },
+    { codigo: 'ALU', archivo: 'estudiante.html', grupo: GRUPOS[1], icono: 'book',
+      titulo: 'Mi aula', descripcion: 'Materias, tareas, evaluaciones y notas del estudiante.',
+      roles: ['estudiante'] },
     { codigo: 'COM', archivo: 'comisiones.html', grupo: GRUPOS[1], icono: 'team',
       titulo: 'Comisiones de evaluación', descripcion: 'Análisis por curso, planes de mejoramiento y actas (Decreto 1290).',
       roles: ['directivo', 'docente'] },
@@ -650,6 +657,16 @@
 
   var cuentas = {
     ingresar: function (tipo, documento, clave) {
+      if (tipo === 'estudiante') {
+        return llamar('suite_login_estudiante', { p_colegio: colegioId(), p_documento: String(documento || '').trim(), p_clave: clave })
+          .catch(function (e) {
+            if (/suite_login_estudiante|schema cache|Could not find the function/i.test(e.message || '')) {
+              throw new Error('El ingreso de estudiantes aún no está activo en el colegio. Avise a coordinación.');
+            }
+            throw e;
+          })
+          .then(guardarSesionCuentas);
+      }
       return llamar('suite_login', { p_colegio: colegioId(), p_tipo: tipo, p_documento: String(documento || '').trim(), p_clave: clave })
         .then(guardarSesionCuentas);
     },
@@ -801,7 +818,7 @@
     var fin = function () {
       localStorage.removeItem(CLAVE_SESION);
       // Las familias vuelven a su propio ingreso (app de familias), no al del personal
-      location.href = (s && s.rol === 'acudiente') ? PORTAL + '?app=familias' : PORTAL;
+      location.href = (s && (s.rol === 'acudiente' || s.rol === 'estudiante')) ? PORTAL + '?app=familias' : PORTAL;
     };
     var cliente = db();
     if (s && s.modo === 'cuentas' && cliente) {
@@ -814,10 +831,13 @@
   // App de familias / estudiantes: solo ven lo que les escriben el colegio y los docentes
   // (circulares, citaciones y comunicados). Para devolverles otro módulo, agregue su código aquí.
   var MODULOS_FAMILIAS = ['MSG'];
+  // Estudiantes: su aula (materias, tareas, evaluaciones y notas)
+  var MODULOS_ESTUDIANTES = ['ALU'];
 
   function puedeAbrir(modulo, s) {
     if (!modulo || !s || modulo.oculto || modulo.roles.indexOf(s.rol) === -1) return false;
     if (s.rol === 'acudiente' && MODULOS_FAMILIAS.indexOf(modulo.codigo) === -1) return false;
+    if (s.rol === 'estudiante' && MODULOS_ESTUDIANTES.indexOf(modulo.codigo) === -1) return false;
     return true;
   }
 
@@ -835,7 +855,7 @@
       ? '<span class="suite-barra__usuario" title="' + esc(ROLES[s.rol].etiqueta) + '">' +
           '<span class="suite-barra__avatar">' + esc(iniciales(s.nombre)) + '</span>' +
           '<span class="suite-barra__nombre">' + esc(s.nombre) + '<small>' + esc(s.cargo || ROLES[s.rol].corto) +
-          (s.estudiante && !(s.estudiantes && s.estudiantes.length > 1) ? ' · ' + esc(s.estudiante.nombre) : '') + '</small></span>' +
+          (s.estudiante && s.rol !== 'estudiante' && !(s.estudiantes && s.estudiantes.length > 1) ? ' · ' + esc(s.estudiante.nombre) + '' : (s.rol === 'estudiante' && s.estudiante ? ' · Curso ' + esc(s.estudiante.curso) : '')) + '</small></span>' +
           (s.estudiantes && s.estudiantes.length > 1
             ? '<select class="suite-barra__hijo" data-suite-hijo title="Estudiante">' + s.estudiantes.map(function (e) {
                 return '<option value="' + esc(e.documento) + '"' + (s.estudiante && s.estudiante.documento === e.documento ? ' selected' : '') +
@@ -845,7 +865,7 @@
         '<button type="button" class="suite-barra__salir" data-suite-salir>Salir</button>'
       : '<a class="suite-barra__salir" href="' + PORTAL + '?volver=' + encodeURIComponent(paginaActual() + location.search) + '">Iniciar sesión</a>';
     // Línea de soporte por WhatsApp: solo personal del colegio (no familias ni estudiantes)
-    var soporte = (s && s.rol !== 'acudiente' && CFG.SOPORTE_WHATSAPP)
+    var soporte = (s && s.rol !== 'acudiente' && s.rol !== 'estudiante' && CFG.SOPORTE_WHATSAPP)
       ? '<a class="suite-barra__soporte" target="_blank" rel="noopener" title="Escribir a la línea de soporte por WhatsApp" href="https://wa.me/' +
           esc(String(CFG.SOPORTE_WHATSAPP).replace(/\D/g, '')) + '?text=' +
           esc(encodeURIComponent((CFG.SOPORTE_MENSAJE || 'Hola, necesito ayuda con la plataforma.') + (modulo ? ' (Módulo: ' + modulo.titulo + ')' : ''))) + '">' +
@@ -854,10 +874,10 @@
       : '';
     barra.innerHTML =
       '<div class="suite-barra__izq">' +
-        (s ? '<a class="suite-barra__volver" href="' + PORTAL + (s.rol === 'acudiente' ? '?cuenta=1' : '') + '" title="' +
-          (s.rol === 'acudiente' ? 'Datos del estudiante y de su cuenta' : 'Volver al portal') + '">' +
+        (s && !(s.rol === 'estudiante' && paginaActual() === 'estudiante.html') ? '<a class="suite-barra__volver" href="' + (s.rol === 'estudiante' ? 'estudiante.html' : PORTAL + (s.rol === 'acudiente' ? '?cuenta=1' : '')) + '" title="' +
+          (s.rol === 'acudiente' ? 'Datos del estudiante y de su cuenta' : s.rol === 'estudiante' ? 'Volver a mi aula' : 'Volver al portal') + '">' +
           '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>' +
-          '<span>' + (s.rol === 'acudiente' ? 'Mi cuenta' : 'Portal') + '</span></a>' : '') +
+          '<span>' + (s.rol === 'acudiente' ? 'Mi cuenta' : s.rol === 'estudiante' ? 'Mi aula' : 'Portal') + '</span></a>' : '') +
         '<span class="suite-barra__marca">' + esc(CFG.SIGLA_INSTITUCION || 'SE') + '</span>' +
         '<span class="suite-barra__titulo">' + esc(modulo ? modulo.titulo : 'Suite Escolar') + '</span>' +
       '</div>' +
@@ -878,6 +898,7 @@
   function mostrarSinPermiso(modulo, s) {
     // Una familia que abre otro módulo (enlace viejo, favorito) va directo a sus comunicados
     if (s && s.rol === 'acudiente') { location.replace('conectaescolar.html'); return; }
+    if (s && s.rol === 'estudiante') { location.replace('estudiante.html'); return; }
     if (modulo && modulo.oculto) {
       document.body.innerHTML =
         '<div class="suite-sinpermiso">' +

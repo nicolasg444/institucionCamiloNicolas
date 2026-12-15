@@ -202,6 +202,7 @@
               <button type="button" id="btnIrOlvido" class="text-sm font-semibold text-blue-700 hover:underline">¿Olvidó su contraseña?</button>
               <button type="button" id="btnIrActivar" class="text-sm font-semibold text-blue-700 hover:underline">Tengo un código de activación</button>
             </div>
+            <p id="ayudaEstudiante" class="hidden text-sm text-slate-500">¿No tiene contraseña o la olvidó? Pídala a su director(a) de grupo o a coordinación.</p>
             <button type="button" id="btnIrEmergencia" class="hidden block mx-auto text-xs text-slate-500 hover:text-slate-800 hover:underline">Acceso de emergencia para administración</button>
             <button type="button" id="btnIrRegistro" class="hidden w-full border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold py-2.5 rounded-xl transition">
               Soy familia nueva: crear mi cuenta
@@ -549,14 +550,18 @@
       // Con cuentas individuales el perfil exacto lo sabe la base de datos
       const PERFILES_CUENTAS = [
         { id: 'personal', titulo: 'Personal del colegio', sub: 'Directivos, docentes y orientación', icono: 'staff' },
-        { id: 'familia',  titulo: 'Acudientes',           sub: 'Madres, padres y estudiantes', icono: 'familia' }
+        { id: 'familia',  titulo: 'Acudientes',           sub: 'Madres, padres y acudientes', icono: 'familia' },
+        { id: 'estudiante', titulo: 'Estudiantes',         sub: 'Mis materias, tareas y notas', icono: 'estudiante' }
       ];
       const ICONO_PERFIL = {
         staff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+        estudiante: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
         familia: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
       };
       let MODO = 'local';
-      const listaPerfiles = () => MODO === 'cuentas' ? PERFILES_CUENTAS : PERFILES;
+      const listaPerfiles = () => MODO === 'cuentas'
+        ? (APP_FAMILIAS ? PERFILES_CUENTAS.filter(p => p.id !== 'personal') : PERFILES_CUENTAS)
+        : PERFILES;
 
       // ---------------------------------------------------------------------
       // Datos institucionales en la interfaz
@@ -602,11 +607,12 @@
       let perfilSel = 'docente';
       function normalizarPerfil() {
         const guardado = localStorage.getItem('suite_ultimo_perfil') || '';
-        if (APP_FAMILIAS) { perfilSel = MODO === 'cuentas' ? 'familia' : 'acudiente'; return; }
-        if (MODO === 'cuentas') perfilSel = (guardado === 'familia' || guardado === 'acudiente') ? 'familia' : 'personal';
+        if (APP_FAMILIAS) { perfilSel = MODO === 'cuentas' ? (guardado === 'estudiante' ? 'estudiante' : 'familia') : 'acudiente'; return; }
+        if (MODO === 'cuentas') perfilSel = (guardado === 'familia' || guardado === 'acudiente') ? 'familia' : guardado === 'estudiante' ? 'estudiante' : 'personal';
         else perfilSel = PERFILES.some(p => p.id === guardado) ? guardado : 'docente';
       }
       const esFamilia = () => perfilSel === 'familia' || perfilSel === 'acudiente';
+      const esEstudiante = () => perfilSel === 'estudiante';
 
       function pintarPerfiles() {
         document.getElementById('perfiles').innerHTML = listaPerfiles().map(p => `
@@ -616,7 +622,8 @@
             <span class="min-w-0"><span class="block text-sm font-bold">${p.titulo}</span>
             <span class="perfil-sub block text-[11px] text-slate-500 leading-snug mt-0.5">${p.sub}</span></span>
           </button>`).join('');
-        document.getElementById('grupoPerfiles').classList.toggle('hidden', APP_FAMILIAS);
+        document.getElementById('grupoPerfiles').classList.toggle('hidden', APP_FAMILIAS && MODO !== 'cuentas');
+        document.getElementById('perfiles').className = 'grid gap-2.5 ' + (listaPerfiles().length === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2');
         document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
           perfilSel = b.dataset.perfil;
           pintarPerfiles();
@@ -633,12 +640,17 @@
         document.getElementById('grupoCorreo').classList.add('hidden');
         document.getElementById('ayudaLocal').classList.toggle('hidden', cuentas);
         document.getElementById('ayudaCuentas').classList.toggle('hidden', !cuentas);
+        const est = esEstudiante();
         document.getElementById('btnIrRegistro').classList.toggle('hidden', !(cuentas && fam));
         const etiqueta = fam ? 'Su número de cédula' : 'Su número de documento';
-        document.getElementById('lblDocPropio').textContent = fam ? 'Documento del estudiante' : 'Su documento o correo';
-        document.getElementById('inDocPropio').placeholder = fam ? 'Tarjeta de identidad o registro civil del estudiante' : 'Documento sin puntos, o su correo';
-        document.getElementById('inDocPropio').inputMode = fam ? 'numeric' : 'text';
-        document.getElementById('btnIrEmergencia').classList.toggle('hidden', !cuentas || fam);
+        document.getElementById('lblDocPropio').textContent = est ? 'Su documento (tarjeta de identidad)' : fam ? 'Documento del estudiante' : 'Su documento o correo';
+        document.getElementById('inDocPropio').placeholder = est ? 'Número de su documento, sin puntos' : fam ? 'Tarjeta de identidad o registro civil del estudiante' : 'Documento sin puntos, o su correo';
+        document.getElementById('inDocPropio').inputMode = (fam || est) ? 'numeric' : 'text';
+        document.getElementById('btnIrEmergencia').classList.toggle('hidden', !cuentas || fam || est);
+        // Estudiantes: la contraseña la da el colegio (director de grupo); no hay activación ni correo
+        document.getElementById('btnIrOlvido').classList.toggle('hidden', est);
+        document.getElementById('btnIrActivar').classList.toggle('hidden', est);
+        document.getElementById('ayudaEstudiante').classList.toggle('hidden', !(cuentas && est));
         document.getElementById('lblAcDocumento').textContent = etiqueta;
         document.getElementById('inClave').placeholder = cuentas ? 'Su contraseña' : (fam ? 'Clave de familias' : '••••••••••');
         ocultarError();
@@ -653,7 +665,7 @@
         document.getElementById('formOlvido').classList.toggle('hidden', panel !== 'olvido');
         document.getElementById('formRestablecer').classList.toggle('hidden', panel !== 'restablecer');
         const textos = {
-          login: ['Bienvenido a NexoAula', APP_FAMILIAS ? 'Portal de familias: ingrese con el documento del estudiante y su contraseña.' : 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          login: ['Bienvenido a NexoAula', APP_FAMILIAS ? 'Portal de familias y estudiantes: elija cómo entra e ingrese con el documento del estudiante y su contraseña.' : 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
           activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
           registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.'],
           emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.'],
@@ -882,9 +894,10 @@
             const doc = document.getElementById('inDocPropio').value.trim();
             if (!doc) throw new Error('Escriba su número de documento.');
             if (!document.getElementById('inClave').value) throw new Error('Escriba su contraseña.');
-            await Suite.cuentas.ingresar(esFamilia() ? 'familia' : 'personal', doc, document.getElementById('inClave').value);
+            await Suite.cuentas.ingresar(esFamilia() ? 'familia' : esEstudiante() ? 'estudiante' : 'personal', doc, document.getElementById('inClave').value);
             document.getElementById('inClave').value = '';
             localStorage.setItem('suite_ultimo_documento', doc);
+            localStorage.setItem('suite_ultimo_perfil', perfilSel);
             entrarTrasLogin();
             return;
           }
@@ -954,6 +967,7 @@
         // "Mi cuenta" (index.html?cuenta=1) muestra los datos del estudiante, contraseña y agregar hijo(a).
         if (esPaginaLibre(destinoValido)) { location.replace(destinoValido); return; }
         if (s.rol === 'acudiente' && !params.has('cuenta')) { location.replace('conectaescolar.html'); return; }
+        if (s.rol === 'estudiante') { location.replace('estudiante.html'); return; }
         document.getElementById('vistaLogin').classList.add('hidden');
         document.getElementById('vistaPortal').classList.remove('hidden');
 

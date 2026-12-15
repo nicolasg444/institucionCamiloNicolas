@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aula virtual</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+  <style>
+    .clase { transition: transform .12s ease, box-shadow .12s ease; }
+    .clase:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(15, 23, 42, .1); }
+    .clase[aria-current="true"] { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <header class="bg-gradient-to-r from-blue-950 to-blue-800 text-white">
+    <div class="max-w-7xl mx-auto px-4 py-5">
+      <h1 class="text-xl font-extrabold">Aula virtual</h1>
+      <p class="text-xs text-blue-200">Tareas, materiales y anuncios por curso · entregas y calificaciones · cada estudiante recibe aviso en su aula</p>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-5">
+    <div id="sinTablas" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 text-sm">
+      El aula virtual aún no está activa en la base de datos: falta ejecutar <strong>supabase/07_estudiantes_y_aula.sql</strong> en Supabase (1 minuto).
+    </div>
+
+    <!-- Mis clases -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wide text-slate-500">Mis clases</h2>
+          <p id="ayudaClases" class="text-xs text-slate-500"></p>
+        </div>
+        <input id="buscarClase" type="search" placeholder="Buscar curso o asignatura…" class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-64 bg-white" />
+      </div>
+      <div id="clases" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- Clase elegida -->
+    <section id="panelClase" class="hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-5 items-start">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="tituloClase" class="font-extrabold text-slate-900"></h2>
+            <p id="subClase" class="text-xs text-slate-500"></p>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnClaves" class="text-sm font-bold border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 px-3 py-2 rounded-xl" title="Crea la contraseña de los estudiantes del curso que aún no tengan">🎒 Contraseñas</button>
+            <button id="btnNueva" class="bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold px-4 py-2 rounded-xl">+ Nueva</button>
+          </div>
+        </div>
+        <div id="listaTareas" class="divide-y divide-slate-100"></div>
+      </div>
+
+      <div id="detalle" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-sm text-slate-500">
+        Elija una tarea para ver las entregas y calificar.
+      </div>
+    </section>
+  </main>
+
+  <!-- Nueva / editar -->
+  <div id="modalTarea" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="formTarea" class="bg-white rounded-2xl shadow-xl w-full max-w-xl p-6 space-y-3 text-sm max-h-[92vh] overflow-y-auto" novalidate>
+      <div class="flex justify-between items-start">
+        <h3 id="tituloModal" class="text-lg font-bold text-slate-900">Nueva publicación</h3>
+        <button type="button" data-cerrar class="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2" role="radiogroup" id="tipos">
+        <label class="border rounded-xl p-2.5 text-center cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50"><input type="radio" name="tipo" value="tarea" class="sr-only" checked /><span class="block text-xl">📝</span><b>Tarea</b><span class="block text-[11px] text-slate-500">Con entrega y nota</span></label>
+        <label class="border rounded-xl p-2.5 text-center cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50"><input type="radio" name="tipo" value="material" class="sr-only" /><span class="block text-xl">📚</span><b>Material</b><span class="block text-[11px] text-slate-500">Guía, lectura, video</span></label>
+        <label class="border rounded-xl p-2.5 text-center cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50"><input type="radio" name="tipo" value="anuncio" class="sr-only" /><span class="block text-xl">📣</span><b>Anuncio</b><span class="block text-[11px] text-slate-500">Aviso a la clase</span></label>
+      </div>
+      <div>
+        <label for="tTitulo" class="block font-semibold text-slate-700 mb-1">Título</label>
+        <input id="tTitulo" class="w-full border border-slate-300 rounded-lg px-3 py-2" maxlength="160" placeholder="Ej.: Taller de fracciones" />
+      </div>
+      <div>
+        <label for="tInstrucciones" class="block font-semibold text-slate-700 mb-1">Instrucciones</label>
+        <textarea id="tInstrucciones" rows="5" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Qué deben hacer, cómo entregar y cómo se calificará."></textarea>
+      </div>
+      <div>
+        <label for="tEnlace" class="block font-semibold text-slate-700 mb-1">Enlace (opcional)</label>
+        <input id="tEnlace" type="url" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="https:// (guía en Drive, video, lectura…)" />
+      </div>
+      <div id="camposEntrega" class="grid grid-cols-3 gap-2">
+        <div class="col-span-3 sm:col-span-1">
+          <label for="tFecha" class="block font-semibold text-slate-700 mb-1">Fecha de entrega</label>
+          <input id="tFecha" type="datetime-local" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+        </div>
+        <div>
+          <label for="tMaxima" class="block font-semibold text-slate-700 mb-1">Nota máxima</label>
+          <input id="tMaxima" type="number" min="1" max="100" step="0.1" value="5" class="w-full border border-slate-300 rounded-lg px-2 py-2" />
+        </div>
+        <div>
+          <label for="tPeriodo" class="block font-semibold text-slate-700 mb-1">Periodo</label>
+          <select id="tPeriodo" class="w-full border border-slate-300 rounded-lg px-2 py-2 bg-white">
+            <option>PERIODO I</option><option>PERIODO II</option><option>PERIODO III</option><option>PERIODO IV</option>
+          </select>
+        </div>
+      </div>
+      <label class="flex items-center gap-2 font-semibold text-slate-700"><input id="tPublicada" type="checkbox" checked /> Publicar ya (los estudiantes la ven y reciben aviso)</label>
+      <p id="errorTarea" class="hidden text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-cerrar class="px-4 py-2 rounded-lg font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button id="btnGuardarTarea" type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-bold px-5 py-2 rounded-lg">Publicar</button>
+      </div>
+    </form>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => Suite.esc(v);
+const CFG = window.SUITE_CONFIG || {};
+let cliente = null, carga = [], clases = [], claseSel = null, tareas = [], entregas = [], alumnos = [], tareaSel = null, editando = null;
+
+const COLORES = ['#1d4ed8', '#047857', '#b45309', '#be123c', '#7c3aed', '#0e7490', '#4d7c0f', '#c2410c', '#9d174d', '#334155'];
+const colorDe = txt => COLORES[[...String(txt || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORES.length];
+const ICONO = { tarea: '📝', material: '📚', anuncio: '📣' };
+const fecha = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+const vencida = t => t.fecha_entrega && new Date(t.fecha_entrega) < new Date();
+const f1 = v => (Math.round(Number(v) * 10 + 1e-9) / 10).toFixed(1);
+const esUrl = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim());
+const faltaTabla = e => e && (e.code === 'PGRST205' || e.code === '42P01' || /aula_tareas|aula_entregas/.test(e.message || ''));
+
+async function iniciar() {
+  cliente = Suite.db();
+  if (!cliente) return Suite.aviso('Sin conexión con la base de datos institucional.', 'error');
+  const s = Suite.sesion();
+  try { carga = await Suite.cargaAcademica(); } catch (e) { carga = []; }
+  const mias = carga.filter(c => Suite.claveTexto(c.docente_nombre) === Suite.claveTexto(s.nombre));
+  const base = s.rol === 'docente' && mias.length ? mias : carga;
+  const mapa = new Map();
+  base.forEach(c => {
+    const k = `${String(c.curso).trim()}|${String(c.asignatura).trim()}`;
+    if (!mapa.has(k)) mapa.set(k, { curso: String(c.curso).trim(), asignatura: String(c.asignatura).trim(), area: c.area || '', docente: c.docente_nombre || '' });
+  });
+  clases = [...mapa.values()].sort((a, b) => a.curso.localeCompare(b.curso, 'es', { numeric: true }) || a.asignatura.localeCompare(b.asignatura, 'es'));
+  $('ayudaClases').textContent = s.rol === 'docente'
+    ? (mias.length ? 'Sus cursos y asignaturas según la carga académica.' : 'No encontramos su nombre en la carga académica: se muestran todas las clases. Coordinación las asigna en "Notas y boletines".')
+    : 'Todas las clases del colegio (carga académica).';
+  pintarClases();
+  try { alumnos = await Suite.estudiantes(); } catch (e) { alumnos = []; }
+  // Abrir directo una tarea (desde una notificación)
+  const idTarea = new URLSearchParams(location.search).get('tarea');
+  if (idTarea) {
+    const { data } = await cliente.from('aula_tareas').select('*').eq('id', idTarea).limit(1);
+    const t = data && data[0];
+    if (t) {
+      const c = clases.find(x => x.curso === t.curso && x.asignatura === t.asignatura) || { curso: t.curso, asignatura: t.asignatura, docente: t.docente_nombre };
+      await elegirClase(c);
+      abrirTarea(t.id);
+    }
+  }
+}
+
+function pintarClases() {
+  const q = Suite.claveTexto($('buscarClase').value);
+  const lista = clases.filter(c => !q || Suite.claveTexto(`${c.curso} ${c.asignatura} ${c.docente}`).includes(q));
+  $('clases').innerHTML = lista.length ? lista.map((c, i) => `
+    <button class="clase text-left rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm" data-clase="${clases.indexOf(c)}"
+      aria-current="${claseSel && claseSel.curso === c.curso && claseSel.asignatura === c.asignatura}">
+      <div class="h-16 p-3 text-white" style="background:linear-gradient(135deg, ${colorDe(c.asignatura)}, ${colorDe(c.asignatura)}cc)">
+        <p class="font-extrabold leading-tight truncate">${esc(c.asignatura)}</p>
+        <p class="text-xs opacity-90">Curso ${esc(c.curso)}</p>
+      </div>
+      <p class="px-3 py-2 text-[11px] text-slate-500 truncate">${esc(c.docente || c.area || '')}</p>
+    </button>`).join('')
+    : '<p class="text-sm text-slate-500 col-span-full">No hay clases en la carga académica. Coordinación las asigna en "Notas y boletines".</p>';
+}
+
+async function elegirClase(c) {
+  claseSel = c; tareaSel = null;
+  pintarClases();
+  $('panelClase').classList.remove('hidden');
+  $('tituloClase').textContent = `${c.asignatura} · Curso ${c.curso}`;
+  const n = alumnos.filter(a => String(a.curso) === c.curso).length;
+  $('subClase').textContent = `${n} estudiante(s) · ${c.docente || ''}`;
+  $('detalle').innerHTML = 'Elija una tarea para ver las entregas y calificar.';
+  await cargarTareas();
+}
+
+async function cargarTareas() {
+  const c = claseSel;
+  const r = await cliente.from('aula_tareas').select('*').eq('colegio_id', Suite.colegioId()).eq('curso', c.curso).eq('asignatura', c.asignatura).order('created_at', { ascending: false });
+  if (r.error) {
+    if (faltaTabla(r.error)) $('sinTablas').classList.remove('hidden');
+    tareas = [];
+  } else tareas = r.data || [];
+  const ids = tareas.filter(t => t.tipo === 'tarea').map(t => t.id);
+  if (ids.length) {
+    const e = await cliente.from('aula_entregas').select('id, tarea_id, documento, estado, nota').in('tarea_id', ids);
+    entregas = e.data || [];
+  } else entregas = [];
+  pintarTareas();
+}
+
+function pintarTareas() {
+  const total = alumnos.filter(a => String(a.curso) === claseSel.curso).length;
+  $('listaTareas').innerHTML = tareas.length ? tareas.map(t => {
+    const ent = entregas.filter(e => e.tarea_id === t.id);
+    const porCalificar = ent.filter(e => e.estado === 'Entregada').length;
+    return `<button class="w-full text-left p-4 hover:bg-slate-50 ${tareaSel === t.id ? 'bg-blue-50' : ''}" data-tarea="${t.id}">
+      <div class="flex items-start gap-3">
+        <span class="text-xl">${ICONO[t.tipo] || '📝'}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-bold text-slate-900 truncate">${esc(t.titulo)} ${t.publicada ? '' : '<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded">Borrador</span>'}</span>
+          <span class="block text-xs text-slate-500">${t.tipo === 'tarea'
+            ? `${t.fecha_entrega ? (vencida(t) ? 'Cerró ' : 'Entrega ') + esc(fecha(t.fecha_entrega)) : 'Sin fecha límite'} · ${esc(t.periodo || '')}`
+            : esc(fecha(t.created_at))}</span>
+        </span>
+        ${t.tipo === 'tarea' ? `<span class="text-right shrink-0">
+          <span class="block text-sm font-extrabold text-slate-900">${ent.length}/${total}</span>
+          <span class="block text-[10px] text-slate-500">entregas</span>
+          ${porCalificar ? `<span class="inline-block mt-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">${porCalificar} por calificar</span>` : ''}
+        </span>` : ''}
+      </div></button>`;
+  }).join('') : '<p class="p-6 text-sm text-slate-500 text-center">Aún no hay publicaciones en esta clase. Use <b>+ Nueva</b> para crear la primera tarea.</p>';
+}
+
+async function abrirTarea(id) {
+  tareaSel = id;
+  pintarTareas();
+  const t = tareas.find(x => x.id === id);
+  if (!t) return;
+  const det = $('detalle');
+  const cabecera = `
+    <div class="flex flex-wrap justify-between gap-2 items-start border-b border-slate-100 pb-3 mb-3">
+      <div class="min-w-0">
+        <p class="text-[11px] font-bold uppercase text-blue-700">${ICONO[t.tipo]} ${esc(t.tipo)} · ${esc(t.asignatura)} · ${esc(t.curso)}</p>
+        <h3 class="text-lg font-extrabold text-slate-900">${esc(t.titulo)}</h3>
+        ${t.tipo === 'tarea' ? `<p class="text-xs text-slate-500">${t.fecha_entrega ? 'Entrega: ' + esc(fecha(t.fecha_entrega)) : 'Sin fecha límite'} · Nota máxima ${esc(f1(t.nota_maxima || 5))}</p>` : ''}
+      </div>
+      <div class="flex gap-2">
+        <button data-editar="${t.id}" class="text-xs font-bold border border-slate-300 hover:bg-slate-50 px-3 py-1.5 rounded-lg">Editar</button>
+        <button data-borrar="${t.id}" class="text-xs font-bold text-red-700 border border-red-200 hover:bg-red-50 px-3 py-1.5 rounded-lg">Eliminar</button>
+      </div>
+    </div>
+    ${t.instrucciones ? `<p class="whitespace-pre-line text-slate-700 mb-2">${esc(t.instrucciones)}</p>` : ''}
+    ${esUrl(t.enlace) ? `<a href="${esc(t.enlace)}" target="_blank" rel="noopener" class="inline-block text-blue-700 font-semibold underline mb-3">🔗 Abrir enlace</a>` : ''}`;
+  if (t.tipo !== 'tarea') { det.innerHTML = cabecera; det.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-sm'; return; }
+  det.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 text-sm';
+  det.innerHTML = cabecera + '<p class="text-slate-400">Cargando entregas…</p>';
+  const r = await cliente.from('aula_entregas').select('*').eq('tarea_id', t.id);
+  const lista = r.data || [];
+  const delCurso = alumnos.filter(a => String(a.curso) === t.curso).sort((a, b) => String(a.nombre_completo).localeCompare(String(b.nombre_completo), 'es'));
+  const filas = delCurso.map(a => ({ a, e: lista.find(x => String(x.documento) === String(a.documento)) }));
+  const entregaron = filas.filter(f => f.e).length;
+  det.innerHTML = cabecera + `
+    <div class="flex flex-wrap gap-2 text-xs font-bold mb-3">
+      <span class="bg-emerald-100 text-emerald-800 px-2 py-1 rounded">${entregaron} entregaron</span>
+      <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded">${filas.length - entregaron} sin entregar</span>
+      <span class="bg-amber-100 text-amber-800 px-2 py-1 rounded">${lista.filter(e => e.estado === 'Entregada').length} por calificar</span>
+    </div>
+    <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+      ${filas.map(({ a, e }) => `
+        <div class="p-3 space-y-2" data-fila="${esc(a.documento)}">
+          <div class="flex flex-wrap justify-between gap-2">
+            <span class="font-bold text-slate-900">${esc(a.nombre_completo)}</span>
+            ${!e ? `<span class="text-xs font-bold ${vencida(t) ? 'text-red-700' : 'text-slate-500'}">${vencida(t) ? 'No entregó' : 'Pendiente'}</span>`
+              : `<span class="text-xs font-bold ${e.estado === 'Calificada' ? 'text-emerald-700' : e.estado === 'Devuelta' ? 'text-amber-700' : 'text-blue-700'}">${esc(e.estado)}${e.estado === 'Calificada' && e.nota != null ? ' · ' + esc(f1(e.nota)) : ''}
+                  <span class="font-normal text-slate-500">· ${esc(fecha(e.entregada_en))}${t.fecha_entrega && new Date(e.entregada_en) > new Date(t.fecha_entrega) ? ' <b class="text-red-700">(tarde)</b>' : ''}</span></span>`}
+          </div>
+          ${e ? `
+            ${e.texto ? `<p class="whitespace-pre-line text-slate-700 bg-slate-50 rounded-lg p-2">${esc(e.texto)}</p>` : ''}
+            ${esUrl(e.enlace) ? `<a href="${esc(e.enlace)}" target="_blank" rel="noopener" class="text-blue-700 font-semibold underline text-xs">🔗 Ver lo que entregó</a>` : ''}
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="number" min="0" max="${esc(t.nota_maxima || 5)}" step="0.1" value="${e.nota != null ? esc(e.nota) : ''}" placeholder="Nota" data-nota class="w-24 border border-slate-300 rounded-lg px-2 py-1.5" />
+              <input type="text" value="${esc(e.comentario || '')}" placeholder="Comentario para el estudiante" data-comentario class="flex-1 min-w-[10rem] border border-slate-300 rounded-lg px-2 py-1.5" />
+              <button data-calificar="${e.id}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg">Calificar</button>
+              <button data-devolver="${e.id}" class="text-xs font-bold text-amber-700 hover:underline">Devolver para corregir</button>
+            </div>` : ''}
+        </div>`).join('') || '<p class="p-4 text-slate-500">No hay estudiantes activos en este curso.</p>'}
+    </div>`;
+}
+
+async function calificar(idEntrega, estado) {
+  const fila = document.querySelector(`[data-calificar="${idEntrega}"]`).closest('[data-fila]');
+  const t = tareas.find(x => x.id === tareaSel);
+  const notaTxt = fila.querySelector('[data-nota]').value.trim();
+  const nota = notaTxt === '' ? null : Number(notaTxt);
+  if (estado === 'Calificada' && (nota === null || isNaN(nota) || nota < 0 || nota > Number(t.nota_maxima || 5))) {
+    return Suite.aviso(`Escriba una nota entre 0 y ${f1(t.nota_maxima || 5)}.`, 'alerta');
+  }
+  const { error } = await cliente.from('aula_entregas').update({
+    estado, nota: estado === 'Calificada' ? nota : null, comentario: fila.querySelector('[data-comentario]').value.trim() || null,
+    calificada_por: Suite.nombreUsuario(), calificada_en: new Date().toISOString()
+  }).eq('id', idEntrega);
+  if (error) return Suite.aviso('No se pudo guardar: ' + error.message, 'error');
+  Suite.aviso(estado === 'Calificada' ? 'Calificación guardada: el estudiante recibe el aviso.' : 'Devuelta al estudiante para corregir.', 'ok');
+  await cargarTareas();
+  abrirTarea(tareaSel);
+}
+
+// ---------------- Nueva / editar
+function abrirModal(t) {
+  editando = t || null;
+  $('tituloModal').textContent = t ? 'Editar publicación' : `Nueva publicación · ${claseSel.asignatura} ${claseSel.curso}`;
+  document.querySelector(`input[name=tipo][value="${t ? t.tipo : 'tarea'}"]`).checked = true;
+  $('tTitulo').value = t ? t.titulo : '';
+  $('tInstrucciones').value = t ? (t.instrucciones || '') : '';
+  $('tEnlace').value = t ? (t.enlace || '') : '';
+  const local = iso => { const d = new Date(iso); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  $('tFecha').value = t && t.fecha_entrega ? local(t.fecha_entrega) : '';
+  $('tMaxima').value = t ? (t.nota_maxima || 5) : 5;
+  $('tPeriodo').value = t && t.periodo ? t.periodo : (/IV/.test(CFG.PERIODO_ACTUAL || '') ? 'PERIODO IV' : /III/.test(CFG.PERIODO_ACTUAL || '') ? 'PERIODO III' : /II/.test(CFG.PERIODO_ACTUAL || '') ? 'PERIODO II' : 'PERIODO I');
+  $('tPublicada').checked = t ? t.publicada : true;
+  $('btnGuardarTarea').textContent = t ? 'Guardar cambios' : 'Publicar';
+  $('errorTarea').classList.add('hidden');
+  tipoCambio();
+  $('modalTarea').classList.remove('hidden');
+  setTimeout(() => $('tTitulo').focus(), 50);
+}
+function tipoCambio() {
+  const tipo = document.querySelector('input[name=tipo]:checked').value;
+  $('camposEntrega').classList.toggle('hidden', tipo !== 'tarea');
+}
+document.querySelectorAll('input[name=tipo]').forEach(r => r.addEventListener('change', tipoCambio));
+document.querySelectorAll('#modalTarea [data-cerrar]').forEach(b => b.addEventListener('click', () => $('modalTarea').classList.add('hidden')));
+
+$('formTarea').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('errorTarea');
+  const tipo = document.querySelector('input[name=tipo]:checked').value;
+  const titulo = $('tTitulo').value.trim();
+  const enlace = $('tEnlace').value.trim();
+  if (!titulo) { err.textContent = 'Escriba el título.'; err.classList.remove('hidden'); return; }
+  if (enlace && !esUrl(enlace)) { err.textContent = 'El enlace debe empezar por https://'; err.classList.remove('hidden'); return; }
+  const s = Suite.sesion();
+  const fila = {
+    colegio_id: Suite.colegioId(), anio: Number(CFG.ANIO_LECTIVO) || new Date().getFullYear(),
+    curso: claseSel.curso, asignatura: claseSel.asignatura, tipo, titulo,
+    instrucciones: $('tInstrucciones').value.trim() || null, enlace: enlace || null,
+    fecha_entrega: tipo === 'tarea' && $('tFecha').value ? new Date($('tFecha').value).toISOString() : null,
+    nota_maxima: tipo === 'tarea' ? Number($('tMaxima').value) || 5 : null,
+    periodo: tipo === 'tarea' ? $('tPeriodo').value : null,
+    publicada: $('tPublicada').checked,
+    updated_at: new Date().toISOString()
+  };
+  $('btnGuardarTarea').disabled = true;
+  let r;
+  if (editando) r = await cliente.from('aula_tareas').update(fila).eq('id', editando.id);
+  else r = await cliente.from('aula_tareas').insert([{ ...fila, docente_nombre: s.nombre, docente_documento: s.documento || null }]);
+  $('btnGuardarTarea').disabled = false;
+  if (r.error) {
+    err.textContent = faltaTabla(r.error) ? 'Falta ejecutar supabase/07_estudiantes_y_aula.sql en Supabase.' : 'No se pudo guardar: ' + r.error.message;
+    err.classList.remove('hidden');
+    return;
+  }
+  $('modalTarea').classList.add('hidden');
+  Suite.aviso(editando ? 'Cambios guardados.' : (fila.publicada && tipo !== 'material' ? 'Publicada: los estudiantes del curso recibieron el aviso.' : 'Publicada.'), 'ok');
+  await cargarTareas();
+  if (editando) abrirTarea(editando.id);
+});
+
+// ---------------- Eventos
+$('buscarClase').addEventListener('input', pintarClases);
+$('btnNueva').addEventListener('click', () => abrirModal(null));
+// Contraseñas de los estudiantes del curso (para que entren a su aula)
+$('btnClaves').addEventListener('click', async () => {
+  const curso = claseSel.curso;
+  if (!confirm(`¿Crear la contraseña de cada estudiante del curso ${curso} que aún no tenga?
+Los que ya tienen no cambian. Se imprimen tirillas para entregar.`)) return;
+  try {
+    const lista = await Suite.llamar('suite_staff_claves_curso', { p_curso: curso, p_todos: false }) || [];
+    if (!lista.length) return Suite.aviso(`Todos los estudiantes del curso ${curso} ya tienen contraseña. Si alguno la olvidó, coordinación le crea una nueva.`, 'info');
+    const url = location.origin + location.pathname.replace(/aula(\.html)?$/, '') + '?app=familias';
+    const w = window.open('', '_blank');
+    if (!w) return Suite.aviso('Permita las ventanas emergentes para imprimir las tirillas.', 'alerta');
+    w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Contraseñas ${esc(curso)}</title></head><body style="font-family:Arial,sans-serif;padding:16px">
+      <h2 style="margin:0 0 4px">${esc(CFG.NOMBRE_INSTITUCION || '')}</h2><p style="margin:0 0 12px;color:#475569">Acceso de estudiantes del curso ${esc(curso)} a su aula virtual</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${lista.map(a => `<div style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px;break-inside:avoid">
+        <strong style="font-size:13px">${esc(a.nombre)}</strong><br>Documento: <strong>${esc(a.documento)}</strong><br>
+        Contraseña: <span style="font:800 20px monospace;letter-spacing:3px">${esc(a.clave)}</span><br>
+        <span style="color:#475569">Entre a ${esc(url)} → "Estudiantes" → documento y contraseña.</span></div>`).join('')}</div>
+      <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);
+    w.document.close();
+    Suite.aviso(`${lista.length} contraseña(s) creadas.`, 'ok');
+  } catch (e) {
+    Suite.aviso(/suite_staff_claves_curso|schema cache|Could not find/i.test(e.message || '') ? 'Falta ejecutar supabase/07_estudiantes_y_aula.sql en Supabase.' : e.message, 'error');
+  }
+});
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-clase],[data-tarea],[data-editar],[data-borrar],[data-calificar],[data-devolver]');
+  if (!b) return;
+  if (b.dataset.clase !== undefined) return elegirClase(clases[Number(b.dataset.clase)]);
+  if (b.dataset.tarea) return abrirTarea(b.dataset.tarea);
+  if (b.dataset.editar) return abrirModal(tareas.find(t => t.id === b.dataset.editar));
+  if (b.dataset.borrar) {
+    if (!confirm('¿Eliminar esta publicación? También se borran sus entregas y calificaciones.')) return;
+    const { error } = await cliente.from('aula_tareas').delete().eq('id', b.dataset.borrar);
+    if (error) return Suite.aviso('No se pudo eliminar: ' + error.message, 'error');
+    tareaSel = null; $('detalle').innerHTML = 'Elija una tarea para ver las entregas y calificar.';
+    return cargarTareas();
+  }
+  if (b.dataset.calificar) return calificar(b.dataset.calificar, 'Calificada');
+  if (b.dataset.devolver) return calificar(b.dataset.devolver, 'Devuelta');
+});
+
+Suite.integrar({ entrar: () => iniciar() });
+</script>
+</body>
+</html>

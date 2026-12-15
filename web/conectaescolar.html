@@ -578,7 +578,8 @@
     // Se recuerda en este celular. El estudiante ve evaluaciones, actividades y comunicados,
     // pero no puede escribir a los docentes ni confirmar lecturas (eso es del acudiente).
     const CLAVE_PERFIL = 'suite_perfil_familia';
-    const perfilFamilia = () => { try { return localStorage.getItem(CLAVE_PERFIL) || ''; } catch (e) { return ''; } };
+    // Los estudiantes ya tienen su propio ingreso y su aula (estudiante.html): esta app es del acudiente
+    const perfilFamilia = () => 'acudiente';
     const esPerfilEstudiante = () => usuarioActual && usuarioActual.rol === 'acudiente' && perfilFamilia() === 'estudiante';
 
     function cambiarPerfilFamilia(perfil) {
@@ -592,7 +593,7 @@
       const elegido = perfil === 'acudiente' || perfil === 'estudiante';
       const est = perfil === 'estudiante';
       document.getElementById('elegirPerfil').classList.toggle('hidden', elegido);
-      document.getElementById('selectorPerfil').classList.toggle('hidden', !elegido);
+      document.getElementById('selectorPerfil').classList.add('hidden');
       document.querySelectorAll('#selectorPerfil [data-perfil]').forEach(b => {
         const activo = b.dataset.perfil === perfil;
         b.className = 'py-2 rounded-xl ' + (activo ? (est ? 'bg-emerald-600 text-white' : 'bg-blue-700 text-white') : 'text-slate-600 hover:bg-slate-100');

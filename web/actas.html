@@ -425,7 +425,7 @@
       try {
         (await Suite.estudiantes()).forEach(e => {
           const n = e.nombre_completo || `${e.apellidos || ''} ${e.nombres || ''}`.trim();
-          mapa.set(`${n} · Estudiante ${e.curso}`, { nombre: n, cargo: `Estudiante ${e.curso}`, para_tipo: 'familia', para: String(e.documento) });
+          mapa.set(`${n} · Estudiante ${e.curso}`, { nombre: n, cargo: `Estudiante ${e.curso}`, para_tipo: 'estudiante', para: String(e.documento) });
           mapa.set(`Acudiente de ${n} · ${e.curso}`, { nombre: `Acudiente de ${n}`, cargo: `Acudiente · ${e.curso}`, para_tipo: 'familia', para: String(e.documento) });
         });
       } catch (e) {}

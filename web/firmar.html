@@ -148,7 +148,7 @@ document.addEventListener('click', ev => {
 
 Suite.integrar({
   entrar: (rol, s) => {
-    $('btnVolver').href = s && s.rol === 'acudiente' ? 'conectaescolar.html' : 'actas.html';
+    $('btnVolver').href = !s ? 'index.html' : s.rol === 'acudiente' ? 'conectaescolar.html' : s.rol === 'estudiante' ? 'estudiante.html' : 'actas.html';
     cargar();
   }
 });

@@ -104,7 +104,9 @@
     <!-- ================= FAMILIAS ================= -->
     <section id="vistaFamilias" class="hidden space-y-4">
       <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-sm text-blue-950 leading-relaxed">
-        <strong>¿Cómo entran las familias?</strong> Con el <strong>documento del estudiante</strong> y una contraseña.
+        <strong>¿Cómo entran?</strong> La <strong>familia</strong> y el <strong>estudiante</strong> entran con el documento del estudiante, cada uno con <strong>su propia contraseña</strong>
+        (el estudiante elige "Estudiantes" al ingresar y ve su aula: materias, tareas y notas).<br>
+        <strong>Familia:</strong> con el documento del estudiante y una contraseña.
         Use <strong>"+ Crear estudiante"</strong> o <strong>"Asignar contraseña"</strong> y entregue esos datos a la familia (impresos o por WhatsApp).
         <span data-solo-directivo><br>También puede entregar el <strong>código</strong> del estudiante: con él, la familia crea su propia contraseña en
         <strong>Familias → "Soy familia nueva"</strong> (hasta 4 acudientes por estudiante).</span>
@@ -124,6 +126,7 @@
           <div class="flex flex-wrap gap-2">
             <button id="btnExcelCodigos" data-solo-directivo class="text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3 py-2">Descargar en Excel</button>
             <button id="btnImprimirCodigos" data-solo-directivo class="text-sm font-semibold border border-slate-300 hover:bg-slate-50 rounded-lg px-3 py-2">Imprimir códigos</button>
+            <button id="btnClavesCurso" class="text-sm font-semibold border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 rounded-lg px-3 py-2" title="Crea la contraseña de cada estudiante del curso que aún no tenga">🎒 Contraseñas de estudiantes del curso</button>
             <button id="btnCrearEstudiante" class="text-sm font-semibold bg-[#10224a] hover:bg-[#17306a] text-white rounded-lg px-4 py-2">+ Crear estudiante</button>
           </div>
         </div>
@@ -133,7 +136,8 @@
               <tr>
                 <th class="text-left p-3">Estudiante</th>
                 <th class="text-left p-3">Curso</th>
-                <th class="text-left p-3">Acceso con documento</th>
+                <th class="text-left p-3">Acceso de la familia</th>
+                <th class="text-left p-3">Acceso del estudiante</th>
                 <th class="text-left p-3" data-solo-directivo>Código</th>
                 <th class="text-left p-3">Acudientes con cuenta propia</th>
                 <th class="text-right p-3">Acciones</th>
@@ -545,7 +549,18 @@
       // FAMILIAS
       // ------------------------------------------------------------------
       const esDirectivo = () => (Suite.sesion() || {}).rol === 'directivo';
+      // Estudiantes con cuenta propia (aula del estudiante)
+      let accesosAlumnos = new Set();
+      let alumnosActivo = null;
+      async function cargarAccesosAlumnos() {
+        try {
+          const lista = await Suite.llamar('suite_staff_accesos_alumnos') || [];
+          accesosAlumnos = new Set(lista.map(a => String(a.documento)));
+          alumnosActivo = true;
+        } catch (e) { alumnosActivo = false; }
+      }
       async function cargarFamilias(regenerar) {
+        await cargarAccesosAlumnos();
         const base = await Suite.llamar('suite_staff_estudiantes') || [];
         let codigos = [];
         if (esDirectivo()) codigos = await Suite.llamar('suite_admin_codigos_familias', { p_regenerar: regenerar || null }) || [];
@@ -578,7 +593,7 @@
           tarjeta('Cobertura', familias.length ? Math.round(con * 100 / familias.length) + '%' : '—', 'Familias conectadas', 'text-blue-700');
         const lista = familiasFiltradas();
         if (!lista.length) {
-          $('tablaFamilias').innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">${familias.length ? 'No hay resultados con ese filtro.' : 'No hay estudiantes activos en el Directorio. Primero importe el SIMAT en "Directorio de estudiantes".'}</td></tr>`;
+          $('tablaFamilias').innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">${familias.length ? 'No hay resultados con ese filtro.' : 'No hay estudiantes activos en el Directorio. Primero importe el SIMAT en "Directorio de estudiantes".'}</td></tr>`;
           return;
         }
         const dir = esDirectivo();
@@ -590,6 +605,10 @@
             <td class="p-3">${f.acceso
               ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Con contraseña</span><span class="block text-[10px] text-slate-400 mt-0.5">Por ${esc(f.acceso_por || '—')}</span>`
               : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">Sin contraseña</span>'}</td>
+            <td class="p-3">${alumnosActivo === false ? '<span class="text-[11px] text-slate-400">Falta activar (SQL 07)</span>'
+              : accesosAlumnos.has(String(f.documento))
+                ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Con contraseña</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">Sin contraseña</span>'}</td>
             <td class="p-3 ${dir ? '' : 'hidden'}"><span class="codigo text-[#10224a]">${esc(f.codigo)}</span></td>
             <td class="p-3">${!dir ? `<span class="text-xs text-slate-600">${f.acudientes || 'Ninguno'}</span>` : f.acudientesLista.length ? f.acudientesLista.map(a => `
               <div class="flex items-center gap-2 text-xs ${a.activo ? '' : 'line-through text-slate-400'}">
@@ -597,6 +616,7 @@
                 <button class="text-red-600 hover:underline" data-quitar="${a.id}" data-doc="${esc(f.documento)}" title="Desvincular de este estudiante">Quitar</button>
               </div>`).join('') : '<span class="text-xs text-amber-700">Ninguno aún</span>'}</td>
             <td class="p-3 text-right whitespace-nowrap space-x-2 font-semibold">
+              ${alumnosActivo !== false ? `<button class="text-indigo-700 hover:underline" data-clave-alumno="${esc(f.documento)}">${accesosAlumnos.has(String(f.documento)) ? 'Clave del estudiante' : 'Crear clave del estudiante'}</button>` : ''}
               ${dir || !f.acceso || f.acceso_mio ? `<button class="text-emerald-700 hover:underline" data-clave="${esc(f.documento)}">${f.acceso ? 'Cambiar contraseña' : 'Asignar contraseña'}</button>` : ''}
               ${dir ? `<button class="text-blue-700 hover:underline" data-entregar="${esc(f.documento)}">Código</button>
               <button class="text-amber-700 hover:underline" data-regenerar="${esc(f.documento)}">Nuevo código</button>` : ''}
@@ -609,6 +629,7 @@
         if (!b) return;
         try {
           if (b.dataset.clave) return abrirEstudiante(familias.find(x => x.documento === b.dataset.clave));
+          if (b.dataset.claveAlumno) return claveDeAlumno(familias.find(x => x.documento === b.dataset.claveAlumno));
           if (b.dataset.entregar) {
             const f = familias.find(x => x.documento === b.dataset.entregar);
             return mostrarCodigo('Código de ' + f.nombre, 'Curso ' + f.curso + ' · para el acudiente', f.codigo, mensajeFamilia(f), '', tirillasFamilias([f]));
@@ -673,6 +694,43 @@
           $('errorEstudiante').textContent = err.message;
           $('errorEstudiante').classList.remove('hidden');
         } finally { btn.disabled = false; }
+      });
+
+      // ----- Contraseñas de estudiantes (su propia cuenta: "Estudiantes" al ingresar) -----
+      const instruccionAlumno = () => `Entre a ${urlPlataforma()}?app=familias → elija "Estudiantes" → su documento y su contraseña.`;
+      function tirillasAlumnos(lista) {
+        return encabezadoImpresion('Acceso de estudiantes a su aula virtual') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + lista.map(a => `
+          <div class="tirilla" style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px">
+            <strong style="font-size:13px">${esc(a.nombre)}</strong> · Curso ${esc(a.curso)}<br>
+            Documento: <strong>${esc(a.documento)}</strong><br>
+            Contraseña: <span style="font:800 20px monospace;letter-spacing:3px">${esc(a.clave)}</span><br>
+            <span style="color:#475569">${esc(instruccionAlumno())}</span>
+          </div>`).join('') + '</div>';
+      }
+      async function claveDeAlumno(f) {
+        if (!f) return;
+        const tiene = accesosAlumnos.has(String(f.documento));
+        if (tiene && !confirm(`${f.nombre} ya tiene contraseña. ¿Crear una nueva? La anterior deja de servir.`)) return;
+        const clave = claveAleatoria();
+        const r = await Suite.llamar('suite_staff_acceso_alumno', { p_documento: f.documento, p_clave: clave });
+        await cargarFamilias();
+        mostrarCodigo('Acceso de ' + r.nombre, 'Entregue estos datos al estudiante', clave,
+          `${r.nombre}: ya puede entrar a su aula virtual del ${COLEGIO} (materias, tareas y notas).\n1) ${instruccionAlumno()}\n2) Documento: ${r.documento}\n3) Contraseña: ${clave}`,
+          '', tirillasAlumnos([{ ...r, clave }]));
+      }
+      $('btnClavesCurso').addEventListener('click', async () => {
+        const curso = $('filtroCurso').value;
+        if (!curso) return Suite.aviso('Primero elija el curso en "Todos los cursos".', 'info');
+        if (alumnosActivo === false) return Suite.aviso('Falta ejecutar supabase/07_estudiantes_y_aula.sql en Supabase.', 'alerta');
+        if (!confirm(`¿Crear la contraseña de cada estudiante del curso ${curso} que aún no tenga?\nLos que ya tienen no cambian.`)) return;
+        try {
+          const lista = await Suite.llamar('suite_staff_claves_curso', { p_curso: curso, p_todos: false }) || [];
+          await cargarFamilias();
+          if (!lista.length) return Suite.aviso(`Todos los estudiantes del curso ${curso} ya tienen contraseña.`, 'info');
+          Suite.aviso(`${lista.length} contraseña(s) creadas. Imprima las tirillas y entréguelas.`, 'ok');
+          imprimir(tirillasAlumnos(lista));
+        } catch (err) { Suite.aviso(err.message, 'error'); }
       });
 
       function tirillasFamilias(lista) {

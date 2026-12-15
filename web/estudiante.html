@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1733" />
+  <title>Mi aula</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/suite.js"></script>
+  <link rel="stylesheet" href="assets/suite.css" />
+  <style>
+    body { padding-bottom: env(safe-area-inset-bottom); }
+    .tarjeta-materia { transition: transform .12s ease, box-shadow .12s ease; }
+    .tarjeta-materia:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(15, 23, 42, .12); }
+    .nav-item[aria-current="page"] { background: #eff6ff; color: #1d4ed8; }
+    .nav-item[aria-current="page"] svg { color: #1d4ed8; }
+    .pest[aria-selected="true"] { border-color: currentColor; color: #0f172a; }
+    @media (max-width: 767px) { main { padding-bottom: 84px; } }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <div class="max-w-7xl mx-auto md:flex md:gap-6 md:px-4 md:py-6">
+    <!-- Menú lateral (computador) -->
+    <nav class="hidden md:flex flex-col gap-1 w-56 shrink-0 sticky top-20 self-start bg-white rounded-2xl border border-slate-200 p-3 shadow-sm" aria-label="Mi aula">
+      <div class="px-2 pb-3 mb-1 border-b border-slate-100">
+        <p id="navNombre" class="font-extrabold text-slate-900 leading-tight"></p>
+        <p id="navCurso" class="text-xs text-slate-500"></p>
+      </div>
+      <button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50" data-ir="tablero">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Tablero</button>
+      <button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50" data-ir="porhacer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Por hacer <span id="navPendientes" class="ml-auto text-[10px] font-bold bg-rose-600 text-white rounded-full px-1.5 hidden"></span></button>
+      <button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50" data-ir="calificaciones">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>Calificaciones</button>
+      <button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50" data-ir="avisos">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>Comunicados</button>
+      <button class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50" data-ir="cuenta">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Mi cuenta</button>
+    </nav>
+
+    <main id="vista" class="flex-1 min-w-0 px-4 py-5 md:p-0"></main>
+  </div>
+
+  <!-- Menú inferior (celular) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-4 text-[11px] font-semibold text-slate-500 pb-[env(safe-area-inset-bottom)]" aria-label="Mi aula">
+    <button class="nav-item flex flex-col items-center gap-0.5 py-2" data-ir="tablero"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Tablero</button>
+    <button class="nav-item relative flex flex-col items-center gap-0.5 py-2" data-ir="porhacer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Por hacer<span id="navPendientesMovil" class="absolute top-1 right-[28%] text-[9px] font-bold bg-rose-600 text-white rounded-full px-1 hidden"></span></button>
+    <button class="nav-item flex flex-col items-center gap-0.5 py-2" data-ir="calificaciones"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>Notas</button>
+    <button class="nav-item flex flex-col items-center gap-0.5 py-2" data-ir="avisos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>Avisos</button>
+  </nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => Suite.esc(v);
+const CFG = window.SUITE_CONFIG || {};
+const COLORES = ['#1d4ed8', '#047857', '#b45309', '#be123c', '#7c3aed', '#0e7490', '#4d7c0f', '#c2410c', '#9d174d', '#334155'];
+const colorDe = txt => COLORES[[...String(txt || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORES.length];
+const clave = t => Suite.claveTexto(t);
+const f1 = v => (Math.round(Number(v) * 10 + 1e-9) / 10).toFixed(1);
+const esUrl = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim());
+const PERIODOS = ['PERIODO I', 'PERIODO II', 'PERIODO III', 'PERIODO IV'];
+const ICONO = { tarea: '📝', material: '📚', anuncio: '📣' };
+const BAJO = 3.0;
+
+let cliente, est, D = { materias: [], tareas: [], entregas: [], evaluaciones: [], notas: [], comunicados: [], actividades: [], director: '' };
+
+// ---------------- Fechas
+function fechaCorta(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }); }
+function fechaHora(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+function vence(t) {
+  if (!t.fecha_entrega) return { texto: 'Sin fecha límite', clase: 'bg-slate-100 text-slate-600', orden: 9e15 };
+  const ms = new Date(t.fecha_entrega) - new Date();
+  const dias = Math.ceil(ms / 86400000);
+  if (ms < 0) return { texto: 'Vencida · ' + fechaCorta(t.fecha_entrega), clase: 'bg-red-100 text-red-800', orden: new Date(t.fecha_entrega).getTime() };
+  if (dias <= 1) return { texto: 'Vence ' + (new Date(t.fecha_entrega).toDateString() === new Date().toDateString() ? 'hoy' : 'mañana') + ' ' + new Date(t.fecha_entrega).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), clase: 'bg-amber-100 text-amber-900', orden: new Date(t.fecha_entrega).getTime() };
+  return { texto: `Vence en ${dias} días · ${fechaCorta(t.fecha_entrega)}`, clase: 'bg-blue-50 text-blue-800', orden: new Date(t.fecha_entrega).getTime() };
+}
+
+// ---------------- Datos
+async function consultar(tabla, armar) {
+  try { const r = await armar(cliente.from(tabla)); return r.error ? [] : (r.data || []); } catch (e) { return []; }
+}
+
+async function cargarTodo() {
+  const C = Suite.colegioId(), A = CFG.ANIO_LECTIVO;
+  const grado = Suite.gradoDeCurso(est.curso);
+  const hoy = new Date(); const hoyIso = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const [carga, tareas, entregas, evals, notas, coms, acts, dirs] = await Promise.all([
+    consultar('notas_carga_academica', q => q.select('asignatura, area, docente_nombre, intensidad_horaria').eq('colegio_id', C).eq('anio', A).eq('curso', est.curso)),
+    consultar('aula_tareas', q => q.select('*').eq('colegio_id', C).eq('curso', est.curso).eq('publicada', true).order('created_at', { ascending: false })),
+    consultar('aula_entregas', q => q.select('*').eq('documento', est.documento)),
+    consultar('evaluaciones', q => q.select('codigo_corto, titulo, asignatura, grado, created_at, meta:contenido_json->meta').eq('activa', true).order('created_at', { ascending: false }).limit(300)),
+    consultar('notas_calificaciones', q => q.select('asignatura, area, periodo, nota_definitiva, nota_cognitiva, nota_procedimental, nota_socioemocional, fallas, desempeno, docente_nombre, anio').eq('colegio_id', C).eq('documento_estudiante', est.documento)),
+    consultar('comunicados', q => q.select('*').eq('curso', est.curso).order('id', { ascending: false }).limit(60)),
+    consultar('cronograma_actividades', q => q.select('titulo, descripcion, fecha_inicio, hora_actividad, lugar, publico_objetivo').eq('colegio_id', C).gte('fecha_inicio', hoyIso).order('fecha_inicio', { ascending: true }).limit(20)),
+    consultar('obs_directores_grupo', q => q.select('grupo, docente_nombre').eq('colegio_id', C).eq('grupo', est.curso))
+  ]);
+  // Materias: carga académica + las que tengan tareas o notas
+  const mapa = new Map();
+  const agregar = (asig, docente, area) => { const k = clave(asig); if (!k) return; if (!mapa.has(k)) mapa.set(k, { asignatura: String(asig).trim(), docente: docente || '', area: area || '' }); else if (docente && !mapa.get(k).docente) mapa.get(k).docente = docente; };
+  carga.forEach(c => agregar(c.asignatura, c.docente_nombre, c.area));
+  tareas.forEach(t => agregar(t.asignatura, t.docente_nombre));
+  notas.filter(n => !n.anio || Number(n.anio) === Number(A)).forEach(n => agregar(n.asignatura, n.docente_nombre, n.area));
+  D.materias = [...mapa.values()].sort((a, b) => a.asignatura.localeCompare(b.asignatura, 'es'));
+  D.tareas = tareas;
+  D.entregas = entregas;
+  D.evaluaciones = evals.filter(ev => {
+    const cursos = ev.meta && Array.isArray(ev.meta.cursos_habilitados) ? ev.meta.cursos_habilitados.map(c => String(c).trim().toUpperCase()) : [];
+    if (cursos.length) return cursos.includes(String(est.curso).trim().toUpperCase());
+    return grado !== '' && String(ev.grado || '').replace(/\D/g, '') === String(grado);
+  });
+  D.notas = notas.filter(n => !n.anio || Number(n.anio) === Number(A));
+  D.comunicados = coms.filter(c => c.destino_codigo === 'TODOS' || !c.destino_codigo || String(c.destino_codigo) === String(est.documento));
+  D.actividades = acts.filter(a => !/docente/i.test(a.publico_objetivo || ''));
+  D.director = (dirs[0] && dirs[0].docente_nombre) || '';
+}
+
+const entregaDe = t => D.entregas.find(e => e.tarea_id === t.id);
+const pendientes = () => D.tareas.filter(t => t.tipo === 'tarea' && (!entregaDe(t) || entregaDe(t).estado === 'Devuelta'))
+  .sort((a, b) => vence(a).orden - vence(b).orden);
+const materiaDe = asig => D.materias.find(m => clave(m.asignatura) === clave(asig)) || { asignatura: asig, docente: '' };
+function notaActual(asig) {
+  const ns = D.notas.filter(n => clave(n.asignatura) === clave(asig)).sort((a, b) => PERIODOS.indexOf(b.periodo) - PERIODOS.indexOf(a.periodo));
+  return ns[0] ? { nota: Number(ns[0].nota_definitiva), periodo: ns[0].periodo } : null;
+}
+
+// ---------------- Navegación
+let vistaActual = 'tablero';
+function ir(vista, dato) {
+  vistaActual = vista;
+  document.querySelectorAll('.nav-item').forEach(b => b.setAttribute('aria-current', b.dataset.ir === (vista === 'materia' || vista === 'tarea' ? 'tablero' : vista) ? 'page' : 'false'));
+  const url = new URL(location.href);
+  ['tarea', 'materia', 'ver'].forEach(k => url.searchParams.delete(k));
+  if (vista === 'tarea') url.searchParams.set('tarea', dato);
+  else if (vista === 'materia') url.searchParams.set('materia', dato);
+  else if (vista !== 'tablero') url.searchParams.set('ver', vista);
+  history.replaceState(null, '', url);
+  ({ tablero: verTablero, porhacer: verPorHacer, calificaciones: verCalificaciones, avisos: verAvisos, cuenta: verCuenta, materia: verMateria, tarea: verTarea })[vista](dato);
+  window.scrollTo({ top: 0 });
+}
+
+function contarPendientes() {
+  const n = pendientes().length;
+  [['navPendientes', n], ['navPendientesMovil', n]].forEach(([id, v]) => { const el = $(id); el.textContent = v; el.classList.toggle('hidden', !v); });
+}
+
+// ---------------- Componentes
+function filaTarea(t, conMateria = true) {
+  const e = entregaDe(t);
+  const v = vence(t);
+  const estado = !e ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${v.clase}">${esc(v.texto)}</span>`
+    : e.estado === 'Calificada' ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✔ Calificada${e.nota != null ? ' · ' + esc(f1(e.nota)) : ''}</span>`
+    : e.estado === 'Devuelta' ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">↩ Devuelta: corregir</span>'
+    : '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">✔ Entregada</span>';
+  return `<button class="w-full text-left flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50" data-tarea="${t.id}">
+    <span class="w-1.5 self-stretch rounded-full" style="background:${colorDe(t.asignatura)}"></span>
+    <span class="text-lg">${ICONO[t.tipo] || '📝'}</span>
+    <span class="min-w-0 flex-1"><span class="block font-bold text-slate-900 truncate">${esc(t.titulo)}</span>
+      <span class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
+        ${conMateria ? `<span class="text-xs text-slate-500 truncate">${esc(t.asignatura)}</span>` : ''}
+        ${t.tipo === 'tarea' ? estado : `<span class="text-[11px] text-slate-400">${esc(fechaCorta(t.created_at))}</span>`}
+      </span></span>
+  </button>`;
+}
+
+function tarjetasEvaluaciones(lista) {
+  return lista.map(ev => `
+    <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
+      <div class="min-w-0"><p class="font-bold text-slate-900 truncate">🧪 ${esc(ev.titulo || ev.asignatura || 'Evaluación')}</p>
+        <p class="text-[11px] text-slate-500">${esc(ev.asignatura || '')}${ev.meta && ev.meta.tiempo_minutos ? ' · ' + esc(ev.meta.tiempo_minutos) + ' min' : ''}</p></div>
+      <a href="evaluaciones.html?eval=${encodeURIComponent(ev.codigo_corto)}&doc=${encodeURIComponent(est.documento)}" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg">Presentar</a>
+    </div>`).join('');
+}
+
+// ---------------- Vistas
+function verTablero() {
+  const h = new Date().getHours();
+  const saludo = h < 12 ? 'Buenos días' : h < 18 ? 'Buenas tardes' : 'Buenas noches';
+  const nombre = String(est.nombre || '').split(/\s+/).filter(Boolean);
+  const pend = pendientes();
+  const recientes = D.tareas.filter(t => t.tipo !== 'tarea').slice(0, 4);
+  $('vista').innerHTML = `
+    <section class="rounded-3xl p-5 sm:p-6 text-white bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-800 shadow-lg">
+      <p class="text-sm text-blue-200">${saludo},</p>
+      <h1 class="text-2xl font-extrabold">${esc(nombre.slice(-2).join(' ') || est.nombre)} 👋</h1>
+      <p class="text-sm text-blue-100 mt-1">Curso ${esc(est.curso)}${D.director ? ' · Director(a) de grupo: ' + esc(D.director) : ''}</p>
+      <div class="flex flex-wrap gap-2 mt-4 text-xs font-bold">
+        <span class="bg-white/15 rounded-full px-3 py-1">${D.materias.length} materias</span>
+        <span class="bg-white/15 rounded-full px-3 py-1">${pend.length} ${pend.length === 1 ? 'tarea' : 'tareas'} por hacer</span>
+        <span class="bg-white/15 rounded-full px-3 py-1">${D.evaluaciones.length} ${D.evaluaciones.length === 1 ? 'evaluación disponible' : 'evaluaciones disponibles'}</span>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-5 mt-5">
+      <section>
+        <h2 class="text-sm font-bold uppercase tracking-wide text-slate-500 mb-3">Mis materias</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${D.materias.length ? D.materias.map(m => {
+            const nt = notaActual(m.asignatura);
+            const np = pend.filter(t => clave(t.asignatura) === clave(m.asignatura)).length;
+            return `<button class="tarjeta-materia text-left bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm" data-materia="${esc(m.asignatura)}">
+              <div class="h-24 p-4 text-white relative" style="background:linear-gradient(135deg, ${colorDe(m.asignatura)}, ${colorDe(m.asignatura)}bb)">
+                <p class="font-extrabold text-lg leading-tight ${nt ? 'pr-14' : ''}">${esc(m.asignatura)}</p>
+                <p class="text-xs opacity-90 truncate">${esc(m.docente || m.area || '')}</p>
+                ${nt ? `<span class="absolute top-3 right-3 bg-white/95 text-slate-900 rounded-lg px-2 py-0.5 text-sm font-extrabold ${nt.nota < BAJO ? '!text-red-700' : ''}">${esc(f1(nt.nota))}</span>` : ''}
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between text-xs">
+                <span class="${np ? 'text-rose-700 font-bold' : 'text-slate-500'}">${np ? np + ' por hacer' : 'Al día ✓'}</span>
+                <span class="text-slate-400">Ver materia →</span>
+              </div>
+            </button>`;
+          }).join('') : '<p class="text-sm text-slate-500 col-span-full bg-white rounded-2xl p-6 border border-slate-200">Aún no hay materias asignadas a tu curso.</p>'}
+        </div>
+
+        ${recientes.length ? `<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500 mt-6 mb-2">Lo más reciente de tus profes</h2>
+          <div class="bg-white rounded-2xl border border-slate-200 p-2 space-y-1">${recientes.map(t => filaTarea(t)).join('')}</div>` : ''}
+      </section>
+
+      <aside class="space-y-5">
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2"><h2 class="font-extrabold text-slate-900">Por hacer</h2>
+            <button class="text-xs font-bold text-blue-700 hover:underline" data-ir="porhacer">Ver todo</button></div>
+          ${pend.length ? `<div class="space-y-1">${pend.slice(0, 6).map(t => filaTarea(t)).join('')}</div>` : '<p class="text-sm text-emerald-700 font-semibold py-2">¡Estás al día! 🎉</p>'}
+          ${D.evaluaciones.length ? `<h3 class="text-xs font-bold uppercase text-slate-500 mt-4 mb-2">Evaluaciones en línea</h3><div class="space-y-2">${tarjetasEvaluaciones(D.evaluaciones.slice(0, 3))}</div>` : ''}
+        </section>
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h2 class="font-extrabold text-slate-900 mb-2">Próximas actividades</h2>
+          ${D.actividades.length ? D.actividades.slice(0, 5).map(a => `
+            <div class="py-2 border-b border-slate-100 last:border-0 text-sm">
+              <p class="font-bold text-slate-900">${esc(a.titulo)}</p>
+              <p class="text-xs text-slate-500">${esc(fechaCorta(a.fecha_inicio + 'T12:00:00'))}${a.hora_actividad ? ' · ' + esc(a.hora_actividad) : ''}${a.lugar ? ' · ' + esc(a.lugar) : ''}</p>
+            </div>`).join('') : '<p class="text-sm text-slate-500">No hay actividades programadas.</p>'}
+        </section>
+      </aside>
+    </div>`;
+}
+
+function verPorHacer() {
+  const pend = pendientes();
+  const hechas = D.tareas.filter(t => t.tipo === 'tarea' && entregaDe(t) && entregaDe(t).estado !== 'Devuelta');
+  $('vista').innerHTML = `
+    <h1 class="text-2xl font-extrabold text-slate-900 mb-4">Por hacer</h1>
+    <section class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+      ${pend.length ? pend.map(t => filaTarea(t)).join('') : '<p class="p-4 text-emerald-700 font-semibold">¡No tienes tareas pendientes! 🎉</p>'}
+    </section>
+    ${D.evaluaciones.length ? `<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500 mt-6 mb-2">Evaluaciones en línea</h2><div class="space-y-2">${tarjetasEvaluaciones(D.evaluaciones)}</div>` : ''}
+    ${hechas.length ? `<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500 mt-6 mb-2">Entregadas</h2>
+      <section class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">${hechas.map(t => filaTarea(t)).join('')}</section>` : ''}`;
+}
+
+let pestMateria = 'inicio';
+function verMateria(asig) {
+  const m = materiaDe(asig);
+  const color = colorDe(m.asignatura);
+  const deMateria = D.tareas.filter(t => clave(t.asignatura) === clave(m.asignatura));
+  const tareas = deMateria.filter(t => t.tipo === 'tarea');
+  const stream = deMateria.filter(t => t.tipo !== 'tarea');
+  const evals = D.evaluaciones.filter(ev => clave(ev.asignatura) === clave(m.asignatura));
+  const notas = D.notas.filter(n => clave(n.asignatura) === clave(m.asignatura)).sort((a, b) => PERIODOS.indexOf(a.periodo) - PERIODOS.indexOf(b.periodo));
+  const pest = (id, txt, n) => `<button class="pest px-3 py-2 border-b-2 border-transparent font-semibold text-slate-500 hover:text-slate-800" role="tab" data-pest="${id}" aria-selected="${pestMateria === id}">${txt}${n ? ` <span class="text-[10px] bg-slate-200 rounded-full px-1.5">${n}</span>` : ''}</button>`;
+  const cuerpo = {
+    inicio: stream.length ? stream.map(t => `
+        <article class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="text-[11px] font-bold uppercase" style="color:${color}">${ICONO[t.tipo]} ${t.tipo === 'material' ? 'Material' : 'Anuncio'} · ${esc(fechaHora(t.created_at))}</p>
+          <h3 class="font-extrabold text-slate-900 mt-0.5">${esc(t.titulo)}</h3>
+          ${t.instrucciones ? `<p class="whitespace-pre-line text-sm text-slate-700 mt-1">${esc(t.instrucciones)}</p>` : ''}
+          ${esUrl(t.enlace) ? `<a href="${esc(t.enlace)}" target="_blank" rel="noopener" class="inline-block mt-2 text-sm font-semibold text-blue-700 underline">🔗 Abrir</a>` : ''}
+        </article>`).join('') : '<p class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-5">Aún no hay anuncios ni materiales en esta materia.</p>',
+    tareas: tareas.length ? `<div class="bg-white rounded-2xl border border-slate-200 p-2">${tareas.map(t => filaTarea(t, false)).join('')}</div>` : '<p class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-5">No hay tareas en esta materia.</p>',
+    evaluaciones: evals.length ? `<div class="space-y-2">${tarjetasEvaluaciones(evals)}</div>` : '<p class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-5">No hay evaluaciones disponibles en esta materia.</p>',
+    notas: notas.length ? `<div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto"><table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="text-left p-3">Periodo</th><th class="p-3">Saber</th><th class="p-3">Hacer</th><th class="p-3">Ser</th><th class="p-3">Definitiva</th><th class="p-3">Fallas</th></tr></thead>
+        <tbody>${notas.map(n => `<tr class="border-t border-slate-100 text-center"><td class="p-3 text-left font-semibold">${esc(n.periodo)}</td>
+          <td class="p-3">${n.nota_cognitiva != null ? esc(f1(n.nota_cognitiva)) : '—'}</td><td class="p-3">${n.nota_procedimental != null ? esc(f1(n.nota_procedimental)) : '—'}</td>
+          <td class="p-3">${n.nota_socioemocional != null ? esc(f1(n.nota_socioemocional)) : '—'}</td>
+          <td class="p-3 font-extrabold ${Number(n.nota_definitiva) < BAJO ? 'text-red-700' : 'text-slate-900'}">${esc(f1(n.nota_definitiva))}</td><td class="p-3">${esc(n.fallas || 0)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-5">Aún no hay notas registradas en esta materia.</p>'
+  }[pestMateria];
+  $('vista').innerHTML = `
+    <button class="text-sm font-semibold text-slate-500 hover:text-slate-900 mb-3" data-ir="tablero">← Tablero</button>
+    <section class="rounded-3xl p-5 text-white shadow-md" style="background:linear-gradient(135deg, ${color}, ${color}cc)">
+      <h1 class="text-2xl font-extrabold">${esc(m.asignatura)}</h1>
+      <p class="text-sm opacity-90">${esc(m.docente || '')}${m.docente ? ' · ' : ''}Curso ${esc(est.curso)}</p>
+    </section>
+    <div class="flex gap-1 border-b border-slate-200 mt-4 mb-4 overflow-x-auto text-sm" role="tablist" style="color:${color}">
+      ${pest('inicio', 'Inicio', stream.length)}${pest('tareas', 'Tareas', tareas.length)}${pest('evaluaciones', 'Evaluaciones', evals.length)}${pest('notas', 'Notas', 0)}
+    </div>
+    <div class="space-y-3">${cuerpo}</div>`;
+  $('vista').querySelectorAll('[data-pest]').forEach(b => b.addEventListener('click', () => { pestMateria = b.dataset.pest; verMateria(asig); }));
+}
+
+function verTarea(id) {
+  const t = D.tareas.find(x => x.id === id);
+  if (!t) { $('vista').innerHTML = '<p class="bg-white rounded-2xl border border-slate-200 p-6 text-slate-600">Esta publicación ya no está disponible.</p>'; return; }
+  const e = entregaDe(t);
+  const color = colorDe(t.asignatura);
+  const puedeEntregar = t.tipo === 'tarea' && (!e || e.estado !== 'Calificada');
+  $('vista').innerHTML = `
+    <button class="text-sm font-semibold text-slate-500 hover:text-slate-900 mb-3" data-materia="${esc(t.asignatura)}">← ${esc(t.asignatura)}</button>
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+      <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-[11px] font-bold uppercase" style="color:${color}">${ICONO[t.tipo]} ${esc(t.asignatura)} · ${esc(t.docente_nombre || '')}</p>
+        <h1 class="text-xl font-extrabold text-slate-900 mt-1">${esc(t.titulo)}</h1>
+        ${t.tipo === 'tarea' ? `<div class="flex flex-wrap gap-2 mt-2 text-xs">
+            <span class="font-bold px-2 py-0.5 rounded-full ${vence(t).clase}">${esc(t.fecha_entrega ? 'Entrega: ' + fechaHora(t.fecha_entrega) : 'Sin fecha límite')}</span>
+            <span class="font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Nota máxima ${esc(f1(t.nota_maxima || 5))}</span>
+            ${t.periodo ? `<span class="font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${esc(t.periodo)}</span>` : ''}</div>` : ''}
+        ${t.instrucciones ? `<p class="whitespace-pre-line text-slate-700 mt-4 leading-relaxed">${esc(t.instrucciones)}</p>` : ''}
+        ${esUrl(t.enlace) ? `<a href="${esc(t.enlace)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-4 font-semibold text-blue-700 underline">🔗 Abrir el material de la tarea</a>` : ''}
+      </article>
+      ${t.tipo === 'tarea' ? `<aside class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h2 class="font-extrabold text-slate-900">Tu entrega</h2>
+        ${e ? `<p class="text-xs text-slate-500">Estado: <b class="${e.estado === 'Calificada' ? 'text-emerald-700' : e.estado === 'Devuelta' ? 'text-amber-700' : 'text-blue-700'}">${esc(e.estado)}</b> · ${esc(fechaHora(e.entregada_en))}
+            ${t.fecha_entrega && new Date(e.entregada_en) > new Date(t.fecha_entrega) ? ' · <b class="text-red-700">entregada tarde</b>' : ''}</p>` : '<p class="text-xs text-slate-500">Aún no has entregado.</p>'}
+        ${e && e.estado === 'Calificada' ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+            <p class="text-xs font-bold uppercase text-emerald-800">Calificación</p>
+            <p class="text-3xl font-extrabold ${Number(e.nota) < BAJO ? 'text-red-700' : 'text-emerald-800'}">${e.nota != null ? esc(f1(e.nota)) : '—'}<span class="text-sm text-slate-500 font-semibold"> / ${esc(f1(t.nota_maxima || 5))}</span></p></div>` : ''}
+        ${e && e.comentario ? `<div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm"><p class="text-xs font-bold uppercase text-slate-500">Comentario del docente</p><p class="whitespace-pre-line">${esc(e.comentario)}</p></div>` : ''}
+        ${e && (e.texto || e.enlace) ? `<div class="text-sm space-y-1"><p class="text-xs font-bold uppercase text-slate-500">Lo que entregaste</p>
+            ${e.texto ? `<p class="whitespace-pre-line text-slate-700">${esc(e.texto)}</p>` : ''}
+            ${esUrl(e.enlace) ? `<a href="${esc(e.enlace)}" target="_blank" rel="noopener" class="text-blue-700 underline font-semibold">🔗 Tu enlace</a>` : ''}</div>` : ''}
+        ${puedeEntregar ? `<form id="formEntrega" class="space-y-2 pt-1" novalidate>
+            <label for="eTexto" class="block text-xs font-bold text-slate-700">Respuesta</label>
+            <textarea id="eTexto" rows="5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" placeholder="Escribe tu respuesta o un comentario para tu profe">${esc(e && e.estado === 'Devuelta' ? e.texto || '' : '')}</textarea>
+            <label for="eEnlace" class="block text-xs font-bold text-slate-700">Enlace de tu trabajo (opcional)</label>
+            <input id="eEnlace" type="url" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" placeholder="https:// (Drive, Docs, video…)" value="${esc(e && e.estado === 'Devuelta' ? e.enlace || '' : '')}" />
+            <p id="eError" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+            <button id="btnEntregar" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl">${e ? 'Volver a entregar' : 'Entregar tarea'}</button>
+          </form>` : ''}
+      </aside>` : ''}
+    </div>`;
+  const form = $('formEntrega');
+  if (form) form.addEventListener('submit', ev => { ev.preventDefault(); entregar(t); });
+}
+
+async function entregar(t) {
+  const texto = $('eTexto').value.trim();
+  const enlace = $('eEnlace').value.trim();
+  const err = $('eError');
+  if (!texto && !enlace) { err.textContent = 'Escribe tu respuesta o pega el enlace de tu trabajo.'; err.classList.remove('hidden'); return; }
+  if (enlace && !esUrl(enlace)) { err.textContent = 'El enlace debe empezar por https://'; err.classList.remove('hidden'); return; }
+  const btn = $('btnEntregar'); btn.disabled = true; btn.textContent = 'Enviando…';
+  const previa = entregaDe(t);
+  const datos = { texto: texto || null, enlace: enlace || null, estado: 'Entregada', entregada_en: new Date().toISOString() };
+  const r = previa
+    ? await cliente.from('aula_entregas').update(datos).eq('id', previa.id)
+    : await cliente.from('aula_entregas').insert([{ ...datos, colegio_id: Suite.colegioId(), tarea_id: t.id, documento: est.documento }]);
+  if (r.error) {
+    btn.disabled = false; btn.textContent = previa ? 'Volver a entregar' : 'Entregar tarea';
+    err.textContent = 'No se pudo entregar: ' + r.error.message; err.classList.remove('hidden');
+    return;
+  }
+  Suite.aviso('✓ Tarea entregada. Tu profe recibió el aviso.', 'ok');
+  D.entregas = await consultar('aula_entregas', q => q.select('*').eq('documento', est.documento));
+  contarPendientes();
+  verTarea(t.id);
+}
+
+function verCalificaciones() {
+  const materias = [...new Set(D.notas.map(n => n.asignatura))].sort((a, b) => a.localeCompare(b, 'es'));
+  const celda = (asig, per) => { const n = D.notas.find(x => x.asignatura === asig && x.periodo === per); return n ? Number(n.nota_definitiva) : null; };
+  const filas = materias.map(a => {
+    const vals = PERIODOS.map(p => celda(a, p));
+    const con = vals.filter(v => v != null);
+    return { a, vals, prom: con.length ? con.reduce((x, y) => x + y, 0) / con.length : null };
+  });
+  const promGeneral = filas.filter(f => f.prom != null);
+  const pg = promGeneral.length ? promGeneral.reduce((x, f) => x + f.prom, 0) / promGeneral.length : null;
+  const tareasCal = D.entregas.filter(e => e.estado === 'Calificada' && e.nota != null);
+  $('vista').innerHTML = `
+    <h1 class="text-2xl font-extrabold text-slate-900 mb-1">Calificaciones</h1>
+    <p class="text-sm text-slate-500 mb-4">Año ${esc(CFG.ANIO_LECTIVO || '')} · escala 1.0 a 5.0 (aprueba con 3.0)</p>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-xs text-slate-500">Promedio general</p><p class="text-2xl font-extrabold ${pg != null && pg < BAJO ? 'text-red-700' : 'text-slate-900'}">${pg != null ? esc(f1(pg)) : '—'}</p></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-xs text-slate-500">Materias en bajo</p><p class="text-2xl font-extrabold ${filas.some(f => f.prom != null && f.prom < BAJO) ? 'text-red-700' : 'text-emerald-700'}">${filas.filter(f => f.prom != null && f.prom < BAJO).length}</p></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-xs text-slate-500">Tareas calificadas</p><p class="text-2xl font-extrabold text-slate-900">${tareasCal.length}</p></div>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="text-left p-3">Materia</th>${PERIODOS.map(p => `<th class="p-3">${p.replace('PERIODO ', 'P')}</th>`).join('')}<th class="p-3">Promedio</th></tr></thead>
+        <tbody>${filas.length ? filas.map(f => `<tr class="border-t border-slate-100 text-center">
+          <td class="p-3 text-left"><button class="font-semibold text-slate-900 hover:underline" data-materia="${esc(f.a)}"><span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${colorDe(f.a)}"></span>${esc(f.a)}</button></td>
+          ${f.vals.map(v => `<td class="p-3 ${v != null && v < BAJO ? 'text-red-700 font-bold' : ''}">${v != null ? esc(f1(v)) : '—'}</td>`).join('')}
+          <td class="p-3 font-extrabold ${f.prom != null && f.prom < BAJO ? 'text-red-700' : 'text-slate-900'}">${f.prom != null ? esc(f1(f.prom)) : '—'}</td></tr>`).join('')
+          : '<tr><td colspan="6" class="p-6 text-center text-slate-500">Aún no hay notas registradas.</td></tr>'}</tbody>
+      </table>
+    </div>
+    ${tareasCal.length ? `<h2 class="text-sm font-bold uppercase tracking-wide text-slate-500 mt-6 mb-2">Notas de tareas</h2>
+      <div class="bg-white rounded-2xl border border-slate-200 p-2">${tareasCal.map(e => D.tareas.find(t => t.id === e.tarea_id)).filter(Boolean).map(t => filaTarea(t)).join('')}</div>` : ''}`;
+}
+
+function verAvisos() {
+  const tipo = t => { const x = String(t || '').toLowerCase(); return x.includes('citac') ? '⚠️ Citación' : x.includes('circular') ? '📢 Circular' : '✉️ Comunicado'; };
+  const anuncios = D.tareas.filter(t => t.tipo === 'anuncio');
+  $('vista').innerHTML = `
+    <h1 class="text-2xl font-extrabold text-slate-900 mb-4">Comunicados</h1>
+    <div class="space-y-3">
+      ${anuncios.map(t => `<article class="bg-white rounded-2xl border border-slate-200 p-4"><p class="text-[11px] font-bold uppercase" style="color:${colorDe(t.asignatura)}">📣 ${esc(t.asignatura)} · ${esc(fechaHora(t.created_at))}</p>
+        <h3 class="font-extrabold text-slate-900">${esc(t.titulo)}</h3>${t.instrucciones ? `<p class="whitespace-pre-line text-sm text-slate-700 mt-1">${esc(t.instrucciones)}</p>` : ''}</article>`).join('')}
+      ${D.comunicados.map(c => `<article class="bg-white rounded-2xl border border-slate-200 p-4">
+        <p class="text-[11px] font-bold uppercase text-blue-700">${tipo(c.tipo)} · ${esc(c.fecha || '')}</p>
+        <h3 class="font-extrabold text-slate-900">${esc(c.asunto)}</h3>
+        <p class="text-xs text-slate-500">De: ${esc(c.docente && c.docente !== 'Docente' ? c.docente : 'Colegio')}</p>
+        <p class="text-sm text-slate-700 mt-1 whitespace-pre-line">${esc(c.contenido)}</p></article>`).join('')}
+      ${!anuncios.length && !D.comunicados.length ? '<p class="bg-white rounded-2xl border border-slate-200 p-6 text-slate-500">No hay comunicados.</p>' : ''}
+    </div>`;
+}
+
+function verCuenta() {
+  $('vista').innerHTML = `
+    <h1 class="text-2xl font-extrabold text-slate-900 mb-4">Mi cuenta</h1>
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 max-w-md space-y-1 text-sm">
+      <p><b>${esc(est.nombre)}</b></p><p class="text-slate-500">Documento ${esc(est.documento)} · Curso ${esc(est.curso)}</p>
+    </section>
+    <form id="formClave" class="bg-white rounded-2xl border border-slate-200 p-5 max-w-md space-y-3 mt-4 text-sm" novalidate>
+      <h2 class="font-extrabold text-slate-900">Cambiar mi contraseña</h2>
+      <input id="cActual" type="password" autocomplete="current-password" placeholder="Contraseña actual" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+      <input id="cNueva" type="password" autocomplete="new-password" placeholder="Contraseña nueva (mínimo 6)" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+      <p id="cMsg" class="hidden text-xs rounded-lg px-3 py-2"></p>
+      <button class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl">Cambiar contraseña</button>
+    </form>`;
+  $('formClave').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const msg = $('cMsg');
+    try {
+      if ($('cNueva').value.length < 6) throw new Error('La contraseña nueva debe tener al menos 6 caracteres.');
+      await Suite.cuentas.cambiarClave($('cActual').value, $('cNueva').value);
+      msg.className = 'text-xs rounded-lg px-3 py-2 bg-emerald-50 text-emerald-800'; msg.textContent = '✓ Contraseña cambiada.';
+      $('cActual').value = $('cNueva').value = '';
+    } catch (e) { msg.className = 'text-xs rounded-lg px-3 py-2 bg-red-50 text-red-700'; msg.textContent = e.message; }
+  });
+}
+
+// ---------------- Eventos
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-ir],[data-materia],[data-tarea]');
+  if (!b) return;
+  if (b.dataset.tarea) return ir('tarea', b.dataset.tarea);
+  if (b.dataset.materia) { pestMateria = 'inicio'; return ir('materia', b.dataset.materia); }
+  if (b.dataset.ir) return ir(b.dataset.ir);
+});
+
+async function iniciar(s) {
+  cliente = Suite.db();
+  est = s.estudiante || (s.estudiantes || [])[0];
+  if (!cliente || !est) { $('vista').innerHTML = '<p class="bg-white rounded-2xl p-6">No se encontraron los datos del estudiante. Vuelva a ingresar.</p>'; return; }
+  $('navNombre').textContent = est.nombre;
+  $('navCurso').textContent = 'Curso ' + est.curso;
+  $('vista').innerHTML = '<p class="text-slate-500 p-6">Cargando tu aula…</p>';
+  await cargarTodo();
+  contarPendientes();
+  const p = new URLSearchParams(location.search);
+  if (p.get('tarea')) ir('tarea', p.get('tarea'));
+  else if (p.get('materia')) ir('materia', p.get('materia'));
+  else if (['porhacer', 'calificaciones', 'avisos', 'cuenta'].includes(p.get('ver'))) ir(p.get('ver'));
+  else ir('tablero');
+  // Al volver a la app, se actualiza
+  Suite.refrescarCada(async () => { await cargarTodo(); contarPendientes(); if (vistaActual === 'tablero' || vistaActual === 'porhacer') ir(vistaActual); }, 120000);
+}
+
+Suite.integrar({ entrar: (rol, s) => iniciar(s) });
+</script>
+</body>
+</html>

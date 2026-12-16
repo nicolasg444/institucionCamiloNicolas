@@ -670,6 +670,16 @@
       return llamar('suite_login', { p_colegio: colegioId(), p_tipo: tipo, p_documento: String(documento || '').trim(), p_clave: clave })
         .then(guardarSesionCuentas);
     },
+    // Estudiante y acudiente que tenían contraseñas distintas: activan una sola con el código del estudiante
+    estadoAcceso: function (documento) {
+      return llamar('suite_estado_acceso', { p_colegio: colegioId(), p_documento: String(documento || '').trim() })
+        .then(function (r) { return { activar: Boolean(r && r.activar) }; })
+        .catch(function () { return { activar: false }; });
+    },
+    activarUnica: function (documento, codigo, clave, perfil) {
+      return llamar('suite_activar_clave_unica', { p_colegio: colegioId(), p_documento: String(documento || '').trim(),
+        p_codigo: String(codigo || '').trim(), p_clave: clave, p_perfil: perfil }).then(guardarSesionCuentas);
+    },
     activar: function (tipo, documento, codigo, clave) {
       return llamar('suite_activar', { p_colegio: colegioId(), p_tipo: tipo, p_documento: String(documento || '').trim(),
         p_codigo: String(codigo || '').trim(), p_clave: clave }).then(guardarSesionCuentas);

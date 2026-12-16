@@ -104,8 +104,9 @@
     <!-- ================= FAMILIAS ================= -->
     <section id="vistaFamilias" class="hidden space-y-4">
       <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-sm text-blue-950 leading-relaxed">
-        <strong>¿Cómo entran?</strong> La <strong>familia</strong> y el <strong>estudiante</strong> entran con el documento del estudiante, cada uno con <strong>su propia contraseña</strong>
-        (el estudiante elige "Estudiantes" al ingresar y ve su aula: materias, tareas y notas).<br>
+        <strong>¿Cómo entran?</strong> El <strong>acudiente</strong> y el <strong>estudiante</strong> usan el <strong>documento del estudiante</strong> y <strong>la misma contraseña</strong>:
+        el acudiente elige "Acudientes" (comunicados, citaciones, mensajes) y el estudiante elige "Estudiantes" (su aula: materias, tareas y notas).
+        Si se asigna o cambia la contraseña de uno, queda igual para el otro.<br>
         <strong>Familia:</strong> con el documento del estudiante y una contraseña.
         Use <strong>"+ Crear estudiante"</strong> o <strong>"Asignar contraseña"</strong> y entregue esos datos a la familia (impresos o por WhatsApp).
         <span data-solo-directivo><br>También puede entregar el <strong>código</strong> del estudiante: con él, la familia crea su propia contraseña en
@@ -137,7 +138,7 @@
                 <th class="text-left p-3">Estudiante</th>
                 <th class="text-left p-3">Curso</th>
                 <th class="text-left p-3">Acceso de la familia</th>
-                <th class="text-left p-3">Acceso del estudiante</th>
+                <th class="text-left p-3">Aula del estudiante</th>
                 <th class="text-left p-3" data-solo-directivo>Código</th>
                 <th class="text-left p-3">Acudientes con cuenta propia</th>
                 <th class="text-right p-3">Acciones</th>
@@ -681,7 +682,7 @@
           });
           cerrar('modalEstudiante');
           await cargarFamilias();
-          const msg = `Familia de ${r.nombre}: ya puede recibir las circulares, citaciones y comunicados del ${COLEGIO}.\n` +
+          const msg = `Familia de ${r.nombre}: ya puede recibir las circulares, citaciones y comunicados del ${COLEGIO}. El estudiante entra a su aula con la misma contraseña (perfil "Estudiantes").\n` +
             `1) Entre a ${urlPlataforma()}?app=familias\n2) Documento del estudiante: ${r.documento}\n3) Contraseña: ${clave}\n4) Toque "Ingresar"\n` +
             `(No use "Soy familia nueva": ya tiene su cuenta.) Puede cambiar la contraseña en "Mi cuenta".`;
           mostrarCodigo('Acceso de ' + r.nombre, 'Entregue estos datos a la familia', clave, msg, $('eTelefono').value,
@@ -697,9 +698,9 @@
       });
 
       // ----- Contraseñas de estudiantes (su propia cuenta: "Estudiantes" al ingresar) -----
-      const instruccionAlumno = () => `Entre a ${urlPlataforma()}?app=familias → elija "Estudiantes" → su documento y su contraseña.`;
+      const instruccionAlumno = () => `Entre a ${urlPlataforma()}?app=familias. Estudiante: elija "Estudiantes". Acudiente: elija "Acudientes". Ambos con el documento del estudiante y esta misma contraseña.`;
       function tirillasAlumnos(lista) {
-        return encabezadoImpresion('Acceso de estudiantes a su aula virtual') +
+        return encabezadoImpresion('Acceso del estudiante y su acudiente a la plataforma') +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + lista.map(a => `
           <div class="tirilla" style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px">
             <strong style="font-size:13px">${esc(a.nombre)}</strong> · Curso ${esc(a.curso)}<br>
@@ -716,7 +717,7 @@
         const r = await Suite.llamar('suite_staff_acceso_alumno', { p_documento: f.documento, p_clave: clave });
         await cargarFamilias();
         mostrarCodigo('Acceso de ' + r.nombre, 'Entregue estos datos al estudiante', clave,
-          `${r.nombre}: ya puede entrar a su aula virtual del ${COLEGIO} (materias, tareas y notas).\n1) ${instruccionAlumno()}\n2) Documento: ${r.documento}\n3) Contraseña: ${clave}`,
+          `${r.nombre} y su acudiente ya pueden entrar a la plataforma del ${COLEGIO}: el estudiante a su aula (materias, tareas y notas) y el acudiente a comunicados y citaciones.\n1) ${instruccionAlumno()}\n2) Documento: ${r.documento}\n3) Contraseña: ${clave}`,
           '', tirillasAlumnos([{ ...r, clave }]));
       }
       $('btnClavesCurso').addEventListener('click', async () => {

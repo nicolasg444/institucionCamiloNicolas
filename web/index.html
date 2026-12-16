@@ -24,8 +24,6 @@
       clip-path: polygon(50% 0, 100% 14%, 100% 58%, 50% 100%, 0 58%, 0 14%);
       background: linear-gradient(180deg, #f2b632, #d99a12);
     }
-    .perfil[aria-checked="true"] { border-color: #10224a; background: #10224a; color: #fff; box-shadow: 0 8px 20px rgba(16, 34, 74, .25); }
-    .perfil[aria-checked="true"] .perfil-sub { color: #cbd5e1; }
     .modulo { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
     .modulo:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(15, 23, 42, .09); border-color: #c7d2fe; }
     .modulo:hover .modulo-flecha { opacity: 1; transform: translateX(0); }
@@ -60,12 +58,33 @@
         radial-gradient(500px 260px at 0% 100%, rgba(242,182,50,.07), transparent 60%), #f7f8fc; }
     .tarjeta-form { background: #fff; border: 1px solid #e6eaf2; border-radius: 24px; padding: 32px; box-shadow: 0 30px 60px -32px rgba(15,23,42,.35); }
     @media (max-width: 640px) { .tarjeta-form { padding: 22px; border-radius: 20px; } }
-    .perfil { position: relative; display: flex; gap: 10px; align-items: flex-start; transition: all .2s ease; }
-    .perfil:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -14px rgba(15,23,42,.4); }
-    .perfil .perfil-icono { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; background: #eef2ff; color: #1e3a8a; transition: all .2s; }
-    .perfil[aria-checked="true"] { background: linear-gradient(135deg, #10224a, #1e40af) !important; border-color: transparent !important; }
-    .perfil[aria-checked="true"] .perfil-icono { background: rgba(255,255,255,.14); color: #fbbf24; }
-    .perfil[aria-checked="true"]::after { content: '✓'; position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 800; color: #fbbf24; }
+    /* Selector de perfil: control segmentado (una sola fila, limpio) */
+    .perfiles { display: grid; gap: 4px; padding: 4px; border-radius: 14px; background: #eef1f6; border: 1px solid #e3e8f0; }
+    .perfil { appearance: none; border: 0; background: transparent; cursor: pointer; border-radius: 11px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      padding: 12px 6px 10px; color: #64748b; font: inherit; transition: background .18s ease, color .18s ease, box-shadow .18s ease; }
+    .perfil:hover { color: #0f172a; background: rgba(255, 255, 255, .55); }
+    .perfil:focus-visible { outline: 2px solid #1e40af; outline-offset: 2px; }
+    .perfil .perfil-icono { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      background: #e2e7ef; color: #475569; transition: all .18s ease; }
+    .perfil .perfil-nombre { font-size: 13px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
+    .perfil[aria-checked="true"] { background: #fff; color: #10224a;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 8px 18px -10px rgba(16, 34, 74, .45); }
+    .perfil[aria-checked="true"] .perfil-icono { background: linear-gradient(135deg, #10224a, #1e40af); color: #fbbf24; }
+    .perfil-descripcion { margin-top: 8px; font-size: 12.5px; color: #64748b; min-height: 1.2em; }
+    /* Campos con ícono */
+    .campo-icono { position: relative; }
+    .campo-icono > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; transition: color .15s; }
+    .campo-icono:focus-within > svg { color: #1e40af; }
+    .campo.con-icono { padding-left: 42px !important; }
+    /* Panel institucional */
+    .rasgo { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 16px;
+      background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .10); backdrop-filter: blur(6px); }
+    .rasgo-icono { width: 38px; height: 38px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, rgba(242, 182, 50, .95), rgba(217, 154, 18, .95)); color: #0b1733; box-shadow: 0 10px 20px -12px rgba(242, 182, 50, .9); }
+    .sello { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; padding: 6px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .10); }
+    .pie-login { margin-top: 18px; text-align: center; font-size: 11.5px; color: #94a3b8; }
     .campo { border-radius: 12px !important; padding: 12px 14px !important; background: #fbfcfe !important; }
     .campo:focus { background: #fff !important; }
     .boton-principal { position: relative; overflow: hidden; background: linear-gradient(135deg, #10224a, #1e40af) !important; box-shadow: 0 14px 28px -14px rgba(30,64,175,.8) !important; transition: transform .15s, box-shadow .2s, filter .2s !important; }
@@ -124,11 +143,25 @@
           Matrícula, notas, asistencia, convivencia, inclusión y comunicación con las familias,
           conectados a una misma base de datos y con un único inicio de sesión.
         </p>
-        <ul id="marcaLista" class="entrada entrada-3 mt-8 space-y-3 text-sm text-slate-200">
-          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Un directorio de estudiantes compartido por todos los módulos</li>
-          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Permisos por perfil: directivos, orientación, docentes y familias</li>
-          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>Acceso desde computador o celular, sin instalar nada</li>
-        </ul>
+        <div id="marcaLista" class="entrada entrada-3 mt-8 grid gap-3">
+          <div class="rasgo">
+            <span class="rasgo-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span>
+            <span><b class="block text-[15px]">Gestión académica completa</b><span class="text-sm text-slate-300">Notas, boletines, asistencia, comisiones y planes de mejoramiento.</span></span>
+          </div>
+          <div class="rasgo">
+            <span class="rasgo-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+            <span><b class="block text-[15px]">Aula virtual para estudiantes</b><span class="text-sm text-slate-300">Materias, tareas, evaluaciones en línea y calificaciones.</span></span>
+          </div>
+          <div class="rasgo">
+            <span class="rasgo-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            <span><b class="block text-[15px]">Familias conectadas</b><span class="text-sm text-slate-300">Circulares, citaciones, firmas y notificaciones al instante.</span></span>
+          </div>
+        </div>
+        <div class="entrada entrada-4 mt-6 flex flex-wrap gap-2">
+          <span class="sello">🔒 Datos protegidos · Ley 1581</span>
+          <span class="sello">👥 Acceso según el perfil</span>
+          <span class="sello">📱 Computador y celular</span>
+        </div>
       </div>
 
       <p class="text-xs text-slate-400"><span data-lema></span> · <span data-ciudad></span></p>
@@ -146,20 +179,24 @@
         </div>
 
         <p id="avisoLogin" class="hidden mb-5 text-sm text-blue-900 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2.5"></p>
-        <img id="logoNexoAula" src="assets/nexoaula-logo.png" alt="NexoAula · Soluciones educativas y analítica de datos" width="640" height="519" class="block w-56 sm:w-64 h-auto mx-auto mb-6" />
-        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Bienvenido a NexoAula</h2>
+        <img id="logoNexoAula" src="assets/nexoaula-logo.png" alt="NexoAula · Soluciones educativas y analítica de datos" width="640" height="519" class="block w-40 sm:w-44 h-auto mx-auto mb-5" />
+        <h2 id="tituloAcceso" class="text-2xl font-extrabold tracking-tight text-slate-900">Iniciar sesión</h2>
         <p id="subtituloAcceso" class="text-sm text-slate-500 mt-1">Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.</p>
 
         <form id="formLogin" class="mt-7 space-y-5" novalidate>
           <fieldset id="grupoPerfiles">
-            <legend class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Perfil</legend>
-            <div id="perfiles" role="radiogroup" class="grid grid-cols-2 gap-2.5"></div>
+            <legend class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">¿Cómo ingresa?</legend>
+            <div id="perfiles" role="radiogroup" class="perfiles"></div>
+            <p id="perfilDescripcion" class="perfil-descripcion" aria-live="polite"></p>
           </fieldset>
 
           <!-- Modo cuentas: documento propio -->
           <div id="grupoDocPropio" class="hidden">
             <label for="inDocPropio" id="lblDocPropio" class="block text-sm font-semibold text-slate-700 mb-1.5">Número de documento</label>
-            <input id="inDocPropio" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo" placeholder="Sin puntos ni espacios" />
+            <div class="campo-icono">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.2"/><path d="M14 10h4M14 14h4"/></svg>
+              <input id="inDocPropio" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo con-icono" placeholder="Sin puntos ni espacios" />
+            </div>
           </div>
 
           <!-- Personal institucional -->
@@ -185,7 +222,8 @@
           <div>
             <label for="inClave" class="block text-sm font-semibold text-slate-700 mb-1.5">Contraseña</label>
             <div class="relative">
-              <input id="inClave" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo pr-20" placeholder="••••••••••" />
+              <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <input id="inClave" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" class="campo con-icono pr-20" placeholder="••••••••••" />
               <button type="button" id="btnVerClave" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-md">Mostrar</button>
             </div>
           </div>
@@ -202,7 +240,7 @@
               <button type="button" id="btnIrOlvido" class="text-sm font-semibold text-blue-700 hover:underline">¿Olvidó su contraseña?</button>
               <button type="button" id="btnIrActivar" class="text-sm font-semibold text-blue-700 hover:underline">Tengo un código de activación</button>
             </div>
-            <p id="ayudaEstudiante" class="hidden text-sm text-slate-500">¿No tiene contraseña o la olvidó? Pídala a su director(a) de grupo o a coordinación.</p>
+            <p id="ayudaEstudiante" class="hidden text-sm text-slate-500">Usa tu documento y la <b>misma contraseña de tu acudiente</b>. ¿No la tienes? Pídela a tu director(a) de grupo o a coordinación.</p>
             <button type="button" id="btnIrEmergencia" class="hidden block mx-auto text-xs text-slate-500 hover:text-slate-800 hover:underline">Acceso de emergencia para administración</button>
             <button type="button" id="btnIrRegistro" class="hidden w-full border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold py-2.5 rounded-xl transition">
               Soy familia nueva: crear mi cuenta
@@ -212,6 +250,11 @@
 
         <!-- ACTIVAR CUENTA CON CÓDIGO -->
         <form id="formActivar" class="hidden mt-7 space-y-4" novalidate>
+          <div id="avisoActivarUnica" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-sm text-amber-900 leading-relaxed">
+            <strong>Active su acceso con código.</strong> El estudiante y su acudiente ahora entran con <strong>la misma contraseña</strong>.
+            Como tenían contraseñas distintas, cree aquí la nueva con el <strong>código del estudiante</strong> que entrega el colegio:
+            servirá para los dos.
+          </div>
           <div class="bg-slate-100 rounded-xl p-3.5 text-sm text-slate-600 leading-relaxed">
             El colegio le entregó un <strong>código de 6 letras y números</strong>. Con él usted crea su propia contraseña.
             Si lo perdió, pida uno nuevo en secretaría.
@@ -549,9 +592,9 @@
       ];
       // Con cuentas individuales el perfil exacto lo sabe la base de datos
       const PERFILES_CUENTAS = [
-        { id: 'personal', titulo: 'Personal del colegio', sub: 'Directivos, docentes y orientación', icono: 'staff' },
-        { id: 'familia',  titulo: 'Acudientes',           sub: 'Madres, padres y acudientes', icono: 'familia' },
-        { id: 'estudiante', titulo: 'Estudiantes',         sub: 'Mis materias, tareas y notas', icono: 'estudiante' }
+        { id: 'personal', titulo: 'Personal del colegio', corto: 'Personal', sub: 'Directivos, docentes y orientación del colegio.', icono: 'staff' },
+        { id: 'familia',  titulo: 'Acudientes', corto: 'Acudientes', sub: 'Madres, padres y acudientes: comunicados, citaciones y mensajes.', icono: 'familia' },
+        { id: 'estudiante', titulo: 'Estudiantes', corto: 'Estudiantes', sub: 'Tu aula: materias, tareas, evaluaciones y notas.', icono: 'estudiante' }
       ];
       const ICONO_PERFIL = {
         staff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
@@ -596,9 +639,11 @@
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
         const marca = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
         marca('marcaTitulo', 'Su colegio, <span class="text-amber-300">en su celular.</span>');
-        marca('marcaTexto', 'Las circulares, citaciones y comunicados que le envían el colegio y los docentes de su hijo(a).');
-        marca('marcaLista', ['Comunicados y citaciones al instante', 'Comunicados de los docentes de su hijo(a)', 'Escríbale al docente que necesite']
-          .map(t => `<li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-amber-300">✓</span>${t}</li>`).join(''));
+        marca('marcaTexto', 'Acudientes y estudiantes: comunicados, citaciones, tareas y notas, en un solo lugar.');
+        marca('marcaLista', [['📢', 'Comunicados y citaciones al instante', 'Lo que le envían el colegio y los docentes.'],
+          ['🎒', 'El aula del estudiante', 'Materias, tareas, evaluaciones y calificaciones.'],
+          ['✍️', 'Firmas y mensajes', 'Firme actas y escríbale al docente desde el celular.']]
+          .map(([i, t, d]) => `<div class="rasgo"><span class="rasgo-icono">${i}</span><span><b class="block text-[15px]">${t}</b><span class="text-sm text-slate-300">${d}</span></span></div>`).join(''));
       }
 
       // ---------------------------------------------------------------------
@@ -615,15 +660,16 @@
       const esEstudiante = () => perfilSel === 'estudiante';
 
       function pintarPerfiles() {
-        document.getElementById('perfiles').innerHTML = listaPerfiles().map(p => `
-          <button type="button" role="radio" aria-checked="${p.id === perfilSel}" data-perfil="${p.id}"
-            class="perfil text-left border border-slate-200 bg-white rounded-xl px-3.5 py-3 transition hover:border-slate-400">
-            ${p.icono ? `<span class="perfil-icono">${ICONO_PERFIL[p.icono]}</span>` : ''}
-            <span class="min-w-0"><span class="block text-sm font-bold">${p.titulo}</span>
-            <span class="perfil-sub block text-[11px] text-slate-500 leading-snug mt-0.5">${p.sub}</span></span>
+        const lista = listaPerfiles();
+        document.getElementById('perfiles').innerHTML = lista.map(p => `
+          <button type="button" role="radio" aria-checked="${p.id === perfilSel}" data-perfil="${p.id}" class="perfil" title="${p.sub}">
+            <span class="perfil-icono">${ICONO_PERFIL[p.icono] || ICONO_PERFIL.staff}</span>
+            <span class="perfil-nombre">${p.corto || p.titulo}</span>
           </button>`).join('');
+        document.getElementById('perfiles').style.gridTemplateColumns = `repeat(${lista.length}, minmax(0, 1fr))`;
+        const elegido = lista.find(p => p.id === perfilSel);
+        document.getElementById('perfilDescripcion').textContent = elegido ? elegido.sub : '';
         document.getElementById('grupoPerfiles').classList.toggle('hidden', APP_FAMILIAS && MODO !== 'cuentas');
-        document.getElementById('perfiles').className = 'grid gap-2.5 ' + (listaPerfiles().length === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2');
         document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
           perfilSel = b.dataset.perfil;
           pintarPerfiles();
@@ -649,7 +695,7 @@
         document.getElementById('btnIrEmergencia').classList.toggle('hidden', !cuentas || fam || est);
         // Estudiantes: la contraseña la da el colegio (director de grupo); no hay activación ni correo
         document.getElementById('btnIrOlvido').classList.toggle('hidden', est);
-        document.getElementById('btnIrActivar').classList.toggle('hidden', est);
+        document.getElementById('btnIrActivar').classList.toggle('hidden', false);
         document.getElementById('ayudaEstudiante').classList.toggle('hidden', !(cuentas && est));
         document.getElementById('lblAcDocumento').textContent = etiqueta;
         document.getElementById('inClave').placeholder = cuentas ? 'Su contraseña' : (fam ? 'Clave de familias' : '••••••••••');
@@ -658,6 +704,7 @@
 
       // Cambia entre: iniciar sesión, activar con código y registro de familia
       function mostrarPanel(panel) {
+        document.getElementById('avisoActivarUnica').classList.add('hidden');
         document.getElementById('formLogin').classList.toggle('hidden', panel !== 'login');
         document.getElementById('formActivar').classList.toggle('hidden', panel !== 'activar');
         document.getElementById('panelRegistro').classList.toggle('hidden', panel !== 'registro');
@@ -665,7 +712,7 @@
         document.getElementById('formOlvido').classList.toggle('hidden', panel !== 'olvido');
         document.getElementById('formRestablecer').classList.toggle('hidden', panel !== 'restablecer');
         const textos = {
-          login: ['Bienvenido a NexoAula', APP_FAMILIAS ? 'Portal de familias y estudiantes: elija cómo entra e ingrese con el documento del estudiante y su contraseña.' : 'Ingrese una sola vez: tendrá acceso a todos los módulos de su perfil.'],
+          login: ['Iniciar sesión', APP_FAMILIAS ? 'Portal de familias y estudiantes: elija cómo entra e ingrese con el documento del estudiante y su contraseña.' : 'Elija cómo ingresa y escriba su documento y contraseña.'],
           activar: ['Activar mi cuenta', esFamilia() ? 'Para familias que pidieron un código nuevo en el colegio.' : 'Para el personal del colegio: primera vez o contraseña olvidada.'],
           registro: ['Crear cuenta de familia', 'Toma menos de un minuto. Solo la necesita crear una vez.'],
           emergencia: ['Acceso de emergencia', 'Recupere la administración de la plataforma.'],
@@ -758,6 +805,17 @@
         if (a !== b) throw new Error('Las dos contraseñas no coinciden.');
       }
 
+      // ---- Contraseña única de estudiante y acudiente: activar con el código del estudiante
+      let activacionUnica = false;
+      function irActivacionUnica(doc) {
+        activacionUnica = true;
+        document.getElementById('acDocumento').value = doc || document.getElementById('inDocPropio').value;
+        mostrarPanel('activar');
+        document.getElementById('avisoActivarUnica').classList.remove('hidden');
+        document.getElementById('lblAcDocumento').textContent = 'Documento del estudiante';
+        setTimeout(() => document.getElementById('acCodigo').focus(), 50);
+      }
+
       // ---- Activar cuenta con código
       document.getElementById('formActivar').addEventListener('submit', e => {
         e.preventDefault();
@@ -767,6 +825,15 @@
             const clave = document.getElementById('acClave').value;
             const acDoc = document.getElementById('acDocumento').value.trim();
             const acCod = document.getElementById('acCodigo').value.trim();
+            if (!document.getElementById('avisoActivarUnica').classList.contains('hidden') || esEstudiante() || ((esFamilia()) && (await Suite.cuentas.estadoAcceso(acDoc)).activar)) {
+              validarClaves(clave, document.getElementById('acClave2').value);
+              await Suite.cuentas.activarUnica(acDoc, acCod, clave, esEstudiante() ? 'estudiante' : 'familia');
+              ['acClave', 'acClave2', 'acCodigo'].forEach(id => document.getElementById(id).value = '');
+              activacionUnica = false;
+              Suite.aviso('¡Listo! El estudiante y su acudiente ya entran con esta contraseña.', 'exito');
+              entrarTrasLogin();
+              return;
+            }
             if (esFamilia() && await entrarConClaveDelColegio(acDoc, acCod)) return;
             validarClaves(clave, document.getElementById('acClave2').value);
             try {
@@ -894,6 +961,10 @@
             const doc = document.getElementById('inDocPropio').value.trim();
             if (!doc) throw new Error('Escriba su número de documento.');
             if (!document.getElementById('inClave').value) throw new Error('Escriba su contraseña.');
+            if ((esFamilia() || esEstudiante()) && (await Suite.cuentas.estadoAcceso(doc)).activar) {
+              irActivacionUnica(doc);
+              return;
+            }
             await Suite.cuentas.ingresar(esFamilia() ? 'familia' : esEstudiante() ? 'estudiante' : 'personal', doc, document.getElementById('inClave').value);
             document.getElementById('inClave').value = '';
             localStorage.setItem('suite_ultimo_documento', doc);

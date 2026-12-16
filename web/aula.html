@@ -376,7 +376,7 @@ Los que ya tienen no cambian. Se imprimen tirillas para entregar.`)) return;
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${lista.map(a => `<div style="border:1.5px dashed #94a3b8;border-radius:10px;padding:12px;font-size:12px;break-inside:avoid">
         <strong style="font-size:13px">${esc(a.nombre)}</strong><br>Documento: <strong>${esc(a.documento)}</strong><br>
         Contraseña: <span style="font:800 20px monospace;letter-spacing:3px">${esc(a.clave)}</span><br>
-        <span style="color:#475569">Entre a ${esc(url)} → "Estudiantes" → documento y contraseña.</span></div>`).join('')}</div>
+        <span style="color:#475569">Entre a ${esc(url)}. Estudiante: "Estudiantes"; acudiente: "Acudientes". Ambos con este documento y esta contraseña.</span></div>`).join('')}</div>
       <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);
     w.document.close();
     Suite.aviso(`${lista.length} contraseña(s) creadas.`, 'ok');
